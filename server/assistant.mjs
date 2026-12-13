@@ -1,3 +1,4 @@
+import { repoGrantSql } from './project-github.mjs';
 import { savedKey } from './personal-connections.mjs';
 import { json } from './http.mjs';
 import { studioPersonId, studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
@@ -46,6 +47,12 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     if (credential) {
       reserve.sql+=' AND EXISTS(SELECT 1 FROM personal_connections WHERE user_id=? AND provider=? AND revision=?)';
       reserve.args.push(actor.userId,config.provider,credential);
+    }
+    const grant=actor.skill.grant;
+    if (grant) {
+      reserve.sql+=` AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='projects')
+        AND EXISTS(SELECT 1 FROM (${repoGrantSql}) WHERE grant_id=? AND repository=? AND id=?)`;
+      reserve.args.push(studio,studio,grant.grant_id,grant.repository,grant.id);
     }
     if (documents.length) {
       reserve.sql+=` AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='documents')`;

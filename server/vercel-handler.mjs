@@ -48,7 +48,7 @@ export function createVercelHandler({env=process.env,database=getDatabase,networ
       if (guest && url.pathname==='/api/studios' && request.method==='PUT') {
         return json({message:'Гостевой доступ позволяет подключаться к студиям по приглашению.'},403);
       }
-      if (url.pathname==='/api/project-github') return await projectGitHubRoute(request,url,db,session.email,network);
+      if (url.pathname==='/api/project-github') return await projectGitHubRoute(request,url,db,session.email,network,'',env);
       const headers=new Headers(request.headers);
       headers.set('oai-authenticated-user-id',session.user_id);
       headers.set('oai-authenticated-user-email',session.email);

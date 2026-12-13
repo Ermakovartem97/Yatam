@@ -55,7 +55,9 @@ function editor(s,data,agents,saved) {
       <details open><summary>Источники MCP · только чтение</summary>
       <div class="skill-docs">${data.documents.map(d=>`<label class="skill-check"><input type="checkbox" name="sources" value="${d.id}" ${s.sources?.includes(d.id)?'checked':''}>${esc(d.title)} · v${d.version}</label>`).join('') ||
       (data.documentsEnabled?routeLink('Открой документы и опубликуй копию для студии','documents'):'Документы отключены. Сохранение сбросит выбор источников.')}</div>
-      <p class="meta">До пяти документов студии. В пробу попадут первые 3 200 символов каждого.</p></details>
+      <p class="meta">До пяти документов студии. В пробу попадут первые 3 200 символов каждого.</p>
+      <label>GitHub и Vercel<select name="github">${options(Object.fromEntries(data.repositories.map(g=>[g.key,g.repository])),s.sources?.find(x=>x.startsWith('github:')),'Без репозитория')}</select></label>
+      <p class="meta">${data.repositories.length?'Последние коммиты, PR и статус сборки. Проверь текст до отправки.':'Разреши чтение MCP в проекте на вкладке GitHub.'}</p></details>
       <label class="skill-check"><input type="checkbox" name="suggest" ${s.suggest?'checked':''}>Предлагать правки выделенного текста по @упоминанию</label>
       <button class="button primary" type="submit">${s.version?'Сохранить версию':'Сохранить и проверить'}</button>
       <p role="alert" hidden></p>
@@ -131,7 +133,7 @@ async function mount(panel,id) {
     form.inert=true;
     try {
       const result=await aiRequest('skills',{...base,action:'save',name:values.get('name'),instruction:values.get('instruction'),
-        agent:agent.value,sources:values.getAll('sources'),suggest:values.has('suggest'),
+        agent:agent.value,sources:[...values.getAll('sources'),values.get('github')].filter(Boolean),suggest:values.has('suggest'),
         provider:provider.value || null,model:provider.value?model.value:null});
       delete form.dataset.studioDraft;
       if (panel.isConnected) current?render():navigate('skills/'+result.id);

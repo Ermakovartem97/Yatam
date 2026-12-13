@@ -1,3 +1,4 @@
+import { releaseLine } from './release.js';
 import { githubRepository } from '../core/github-repository.js';
 import { lookup, persist } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
@@ -15,8 +16,10 @@ function repositoryForm(project,repository) {
     <label>Публичный репозиторий
       <input name="repository" required maxlength="180" value="${esc(repository)}" placeholder="владелец/репозиторий" spellcheck="false" autocapitalize="off">
     </label>
+    <label class="github-grant"><input name="mcp" type="checkbox" ${project.githubMcp?'checked':''}>Разрешить чтение через MCP</label>
+    <p class="meta">Участники смогут выбрать в навыках названия PR, сообщения коммитов и статус Vercel. Код и ключи не передаются.</p>
     <div class="github-controls">
-      <button type="submit" class="button ${repository?'':'primary'}">${repository?'Сменить репозиторий':'Привязать'}</button>
+      <button type="submit" class="button ${repository?'':'primary'}">${repository?'Сохранить':'Привязать'}</button>
       ${repository?button('Отвязать','projects:github-unlink','','quiet'):''}
     </div>
     <p class="meta github-feedback" role="status" hidden></p>
@@ -32,6 +35,7 @@ export function projectGitHub(project) {
       <div><h2>${external(githubUrl(repository),repository)}</h2><p class="meta" data-github-meta>Публичный репозиторий</p></div>
       ${button('Обновить','projects:github-refresh','','quiet')}
     </div>
+    <p class="meta">MCP · ${project.githubMcp?'Только чтение':'Выключен'}</p>
     ${canWork()?`<details class="github-settings"><summary>Настроить привязку</summary>${repositoryForm(project,repository)}</details>`:''}
   </section>
   <div data-github-activity="${esc(project.id)}" role="region" aria-label="Активность GitHub" aria-busy="true">
@@ -67,7 +71,7 @@ function activityPanel(result) {
     item.message || 'Коммит без сообщения',item.author,item.date));
   const pulls=result.pulls.map(item=>activityRow(repo+'/pull/'+item.number,'#'+item.number,
     item.title,item.author,item.date,badge(...statuses[item.status])));
-  return `<div class="github-activity-grid">
+  return `${releaseLine(result.deployment,result.repository)}<div class="github-activity-grid">
     ${card('Последние коммиты',list(commits,'В основной ветке пока нет коммитов.'),
       external(repo+'/commits/','Все коммиты','github-list-link'),'github-feed')}
     ${card('Пулл-реквесты',list(pulls,'У репозитория пока нет пулл-реквестов.'),
@@ -109,13 +113,19 @@ export async function saveGitHub(context,form,unlink=false) {
   feedback.textContent=unlink?'Сохраняю…':'Проверяю репозиторий…';
   form.setAttribute('aria-busy','true');
   try {
-    const repository=unlink?'':(await request(endpoint(projectId),{repository:form.elements.repository.value.trim()})).repository;
+    const previous=lookup('projects',projectId)?.githubRepository;
+    const value=form.elements.repository.value.trim();
+    const allow=form.elements.mcp.checked;
+    const repository=unlink?'':previous && value===previous && !allow?previous:(await request(endpoint(projectId),{repository:value})).repository;
     if (!form.isConnected || form.hasAttribute('data-studio-paused') || !lookup('projects',projectId) || !canWork()) return;
     const saved=await persist(state=>{
       const project=state.projects.find(item=>item.id===projectId);
+      if (repository && allow) {
+        if (!project.githubMcp || project.githubRepository!==repository) project.githubMcp=crypto.randomUUID();
+      } else delete project.githubMcp;
       if (repository) project.githubRepository=repository;
       else delete project.githubRepository;
-    },repository?'Репозиторий привязан':'Репозиторий отвязан',['projects']);
+    },!repository?'Репозиторий отвязан':previous===repository?'Настройки GitHub сохранены':'Репозиторий привязан',['projects']);
     if (saved && form.isConnected) context.refresh();
     else feedback.textContent='Привязка не сохранилась. Попробуй ещё раз.';
   } catch (error) {

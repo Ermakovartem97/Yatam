@@ -20,6 +20,11 @@ globalThis.fetch=(url,options)=>{
   if (String(url).startsWith('https://api.github.com/repos/owner/repo')) {
     const sha='a'.repeat(40);
     if (url.endsWith('owner/repo')) return Response.json({full_name:'owner/repo',private:false});
+    if (url.includes('commits?')) return Response.json([{sha,commit:{message:'Release '.repeat(24)}}]);
+    if (url.includes('pulls?')) return Response.json([{number:17,title:'Уточнить описание '.repeat(12),state:'closed'}]);
+    if (url.includes('deployments?')) return Response.json([{sha,id:5,creator:{login:'vercel[bot]'},environment:'Production'}]);
+    if (url.includes('deployments/5/statuses')) return Response.json([{state:'success',environment_url:'https://demo.vercel.app'}]);
+    if (url.endsWith('/status')) return Response.json({statuses:[{context:'Vercel',state:'success',target_url:'https://vercel.com/team/app/deploy'}]});
     if (url.endsWith('pulls/17')) return Response.json({state:'closed',number:17,head:{sha}});
     if (url.includes('check-runs')) return Response.json({total_count:1,check_runs:[{status:'completed',conclusion:'success'}]});
     return Response.json({sha});

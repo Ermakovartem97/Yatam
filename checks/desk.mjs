@@ -47,8 +47,11 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('[data-focus-day][aria-pressed=true]');
   await go('[data-task-links] summary');
   await a.select('select[name=blockedBy]','block');
-  await a.type('[name=pullRef]','#17');
-  await a.type('[name=commitRef]','abcdef0');
+  await go('[data-pick-git]');
+  await a.waitForSelector('[data-fill=pullRef]');
+  await a.select('[data-fill=pullRef]','17');
+  await a.select('[data-fill=commitRef]','a'.repeat(40));
+  assert.equal(await a.$eval('[name=pullRef]',el=>el.value),'17');
   await go('.task-modal [type=submit]');
   await a.waitForSelector('dialog[open]',{hidden:true});
   await a.goto(url+'#overview');
@@ -57,6 +60,9 @@ export async function checkDesk(a,origin) {
   assert.equal(await a.$eval('[data-focus] a[data-ref]',n=>n.href),'https://github.com/owner/repo/pull/17');
   await a.waitForSelector('[data-focus] [data-check=passed]');
   assert.match(await a.$eval('[data-focus]',el=>el.textContent),/закрыт/);
+  const deployed='[data-release=success] a[href="https://demo.vercel.app"]';
+  await a.waitForSelector(deployed);
+  assert.equal((await a.$$('[data-focus] .release-line')).length,1);
   await a.setViewport({width:360,height:800});
   await a.goto(url+'#inbox');
   await a.waitForSelector('.mail-item[data-read=true]');
@@ -66,9 +72,29 @@ export async function checkDesk(a,origin) {
     assert.ok(await a.evaluate(s=>document.activeElement.matches(s),selector));
   }
   assert.ok(await a.$eval('.task-modal-body',el=>el.scrollWidth<=el.clientWidth+1));
+  await a.waitForSelector('dialog '+deployed);
   await go('.task-modal-close');
   await go('.mail-head summary');
   await go('[data-mute=assigned]');
   await a.waitForSelector('.mail-item',{hidden:true});
+  await a.goto(url+'#project/p/github');
+  await a.waitForSelector(deployed);
+  await go('.github-settings summary');
+  await go('input[name=mcp]');
+  await go('.github-controls [type=submit]');
+  await a.waitForFunction(()=>document.querySelector('.github-connection')?.textContent.includes('Только чтение'));
+  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await a.goto(url+'#skills/dev');
+  await a.waitForSelector('[name=github] option:nth-child(2)');
+  assert.equal(await a.$eval('[name=github] option:nth-child(2)',el=>el.textContent),'owner/repo');
+  await a.goto(url+'#project/p/github');
+  await go('.github-settings summary');
+  await go('input[name=mcp]');
+  await go('.github-controls [type=submit]');
+  await a.waitForFunction(()=>document.querySelector('.github-connection')?.textContent.includes('Выключен'));
+  await a.goto(url+'#skills/dev');
+  await a.waitForSelector('[name=github]');
+  assert.equal((await a.$$('[name=github] option')).length,1);
+  console.log('Integrations: picker, deployment link, mobile view and MCP grant removal passed.');
   console.log('Desk: personal focus, inbox settings, dependencies, GitHub links and mobile controls passed.');
 }

@@ -1738,3 +1738,104 @@ test('1.6 · PR и проверки коммита не меняют задач�
   assert.equal((await log()).task,null);
   assert.equal((await log()).project,null);
 });
+
+test('1.7 · PR, сборка по SHA слияния, безопасные ссылки и отзыв проекта',async t=>{
+  const head='a'.repeat(40),sha='b'.repeat(40),live='c'.repeat(40),calls=[];
+  const production={...env,VERCEL_ENV:'production',VERCEL_GIT_REPO_OWNER:'owner',VERCEL_GIT_REPO_SLUG:'repo',VERCEL_GIT_COMMIT_SHA:live,VERCEL_URL:'release.vercel.app'};
+  const {call,write,access,workspace}=await setup(t,{env:production,network:async(url,options)=>{
+    calls.push(url);
+    assert.equal(options.headers.Authorization,undefined);
+    let response;
+    if (url.endsWith('owner/repo')) response={full_name:'owner/repo',private:false};
+    if (url.endsWith('/pulls/7')) response={state:'closed',number:7,merged_at:'2026-12-14',head:{sha:head},merge_commit_sha:sha};
+    if (url.endsWith('/commits/'+head)) response={sha:head};
+    if (url.endsWith('/commits/'+live)) response={sha:live};
+    if (url.includes('/commits/'+head+'/check-runs')) response={total_count:1,check_runs:[{status:'completed',conclusion:'success'}]};
+    if (url.includes('deployments?sha='+sha)) response=[{id:12,sha,environment:'Production',creator:{login:'vercel[bot]'}}];
+    if (url.includes('/deployments/12/statuses')) response=[{state:'success',environment_url:'https://demo.vercel.app/?token=private'}];
+    if (url.endsWith('/commits/'+sha+'/status')) response={statuses:[{context:'Vercel',state:'success',target_url:'https://vercel.com/team/app/deploy'}]};
+    if (url.endsWith('/commits/'+head+'/status')) response={statuses:[{context:'Vercel',state:'success',target_url:'https://vercel.com.evil.example/a'}]};
+    return Response.json(response ?? []);
+  }});
+  await write({...empty(),projects:[{...project,githubRepository:'owner/repo'}],tasks:[{...task,pullRef:'7',refRepo:'owner/repo'}]},0,['projects','tasks']);
+  const path='/api/project-github?studio=main&project=project&ref=';
+  const pr=await (await call(path+'pull/7')).json();
+  assert.equal(pr.status,'merged');
+  assert.equal(pr.state,'passed');
+  assert.deepEqual(pr.deployment,{state:'success',sha,environment:'Production',site:'https://demo.vercel.app',details:'https://vercel.com/team/app/deploy'});
+  const other=await (await call(path+'commit/'+head)).json();
+  assert.equal(other.deployment.site,null);
+  assert.equal(other.deployment.details,null);
+  assert.equal(other.deployment.state,'unknown');
+  const current=await (await call(path+'commit/'+live)).json();
+  assert.equal(current.deployment.site,'https://release.vercel.app');
+  assert.equal((await (await workspace()).json()).data.tasks[0].stage,'todo');
+  const before=calls.length;
+  await access({action:'modules',hiddenModules:['projects']});
+  assert.equal((await call(path+'pull/7')).status,403);
+  assert.equal(calls.length,before);
+});
+
+test('1.7 · источник GitHub через MCP, только чтение, отзыв и повторная привязка',async t=>{
+  let hits=0,models=0,privateRepo=false;
+  const sha='a'.repeat(40);
+  const {call,write,workspace,access}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider:'OpenRouter',model:'test',key:'test'}}})},network:async(url,init)=>{
+    if (url.endsWith('/chat/completions')) {
+      models++;
+      assert.match(init.body,/Update site/);
+      return Response.json({choices:[{message:{content:'Ответ'}}],usage:{cost:0.01}});
+    }
+    hits++;
+    assert.equal(init.headers.Authorization,undefined);
+    if (url.endsWith('owner/repo')) return Response.json({full_name:'owner/repo',private:privateRepo,default_branch:'main'});
+    if (url.includes('commits?')) return Response.json([{sha,commit:{message:'Update site\nDo not share',author:{name:'Hidden author'}}}]);
+    if (url.endsWith('/status')) return Response.json({statuses:[{context:'Vercel',state:'pending',target_url:'https://vercel.com/team/site/abc'}]});
+    return Response.json([]);
+  }});
+  const link=async grant=>{
+    const {revision}=await (await workspace()).json();
+    assert.ok((await write({...empty(),projects:[{...project,githubRepository:'owner/repo',githubMcp:grant}]},revision,['projects'])).ok);
+  };
+  await link(randomUUID());
+  const path='/api/workspace?studio=main&view=';
+  const ask=(body,who='owner')=>call(path+'skills',who,body);
+  await call(path+'agents','owner',{name:'Итоги',persona:'Редактор',revision:0,connection:'default',enabled:true,managersOnly:false});
+  const agent=(await (await call(path+'agents')).json()).agents[0].id;
+  const {repositories}=await (await ask()).json();
+  const draft={action:'save',name:'Релиз',version:0,instruction:'Подведи итоги',agent,suggest:false,sources:[repositories[0].key]};
+  const skill=await (await ask(draft)).json();
+  assert.equal(skill.version,1);
+  const rpc=async(method,uri,who='owner')=>(await call(path+'mcp&skill='+skill.id+'&version=1',who,{method,params:{uri},jsonrpc:'2.0',id:1},'POST')).json();
+  const uri=(await rpc('resources/list')).result.resources[0].uri;
+  assert.ok((await rpc('tools/call',uri)).error);
+  assert.ok((await rpc('resources/read',uri,'member')).error);
+  assert.equal(hits,0);
+  const snapshot=(await rpc('resources/read',uri)).result.contents[0];
+  assert.equal(JSON.parse(snapshot.text).vercel.state,'pending');
+  assert.doesNotMatch(snapshot.text,/Do not share|Hidden author/);
+  const preview=async()=> {
+    const input={...skill,question:'Сводка'};
+    const {preview,nonce,digest}=await (await ask({...input,action:'preview'})).json();
+    assert.match(preview.prompt,/Update site/);
+    return {...input,action:'run',nonce,digest};
+  };
+  const first=await preview();
+  assert.equal(models,0);
+  assert.ok((await ask(first)).ok);
+  const pending=await preview();
+  privateRepo=true;
+  assert.ok((await rpc('resources/read',uri)).error);
+  privateRepo=false;
+  await access({action:'modules',hiddenModules:['projects']});
+  const before=hits;
+  assert.ok((await rpc('resources/read',uri)).error);
+  await access({action:'modules',hiddenModules:[]});
+  await link(null);
+  assert.equal((await ask(pending)).status,409);
+  assert.ok((await rpc('resources/read',uri)).error);
+  await link(randomUUID());
+  assert.equal((await rpc('resources/list')).result.resources.length,0);
+  assert.ok((await rpc('resources/read',uri)).error);
+  assert.equal(hits,before);
+  assert.equal(models,1);
+});

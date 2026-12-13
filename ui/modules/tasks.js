@@ -1,4 +1,4 @@
-import { blocker,checkRefs,linkFields,taskSignals } from './task-links.js';
+import { bindPicker,blocker,checkRefs,linkFields,taskSignals } from './task-links.js';
 import { priorities,setFocus } from './inbox.js';
 import { bindPlanJournal, journalPanel } from '../core/plan-tools.js';
 import { parseTasks } from './task-csv.js';
@@ -384,6 +384,7 @@ function openTaskDialog(task,project,stage) {
   if (isEdit) lockLinkedFields(form,'tasks',task.id);
   lockStudioForm(form);
   void bindAssigneeField(form);
+  bindPicker(form);
   bindTaskSubtasks(form);
   bindTaskDiscussion(form,dialog);
   if (isEdit) {

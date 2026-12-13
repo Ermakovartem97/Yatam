@@ -39,3 +39,19 @@ button.widget-tile { color:var(--subtle) }
   .mail-item { display:grid; grid-template-columns:minmax(0,1fr) }
   .mail-item [data-mark] { justify-self:start }
 }
+
+.release-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:.8rem; color:var(--muted); overflow-wrap:anywhere }
+.release-line strong { color:var(--subtle) }
+.release-line strong::before { content:""; display:inline-block; margin-right:8px; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid currentColor }
+.release-line[data-release=success] strong { color:var(--green) }
+.release-line:is([data-release=error],[data-release=failure]) strong { color:var(--red) }
+.release-line a { color:var(--purple); text-decoration:none }
+.release-line a:hover { text-decoration:underline }
+[data-github-activity]>.release-line { margin-bottom:12px; padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:12px }
+.task-signals>.release-wrap { flex:1 0 100%; padding:8px; white-space:normal; overflow:visible }
+.task-signals .release-line { gap:8px; font-size:.76rem }
+.github-repository-form .github-grant { display:flex; gap:8px; align-items:center; margin-top:4px }
+.github-grant input { width:auto }
+.git-fields :is([data-pick-git],[data-git-options]) { grid-column:1/-1; min-width:0 }
+[data-git-options] label { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) }
+[data-git-options]:empty { display:none }

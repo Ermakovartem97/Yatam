@@ -1,3 +1,4 @@
+import { releaseLine } from './release.js';
 import { githubRepository } from '../core/github-repository.js';
 import { data } from '../core/store.js';
 import { esc,options } from '../core/ui.js';
@@ -18,7 +19,9 @@ export function linkFields(task,project) {
     <label>Для начала нужно завершить<select name="blockedBy">${options(blocked,task.blockedBy,'Нет зависимости')}</select></label>
     ${isModuleEnabled('projects')?`<div class="git-fields"><p class="meta" data-repository>${esc(repo || 'Привяжи публичный репозиторий в проекте.')}</p>
       <label>Пулл-реквест<input name="pullRef" placeholder="#42 или URL" maxlength="260" value="${esc(task.pullRef)}"></label>
-      <label>Коммит<input name="commitRef" placeholder="SHA или URL" maxlength="300" value="${esc(task.commitRef)}"></label></div>`:''}</details>`;
+      <label>Коммит<input name="commitRef" placeholder="SHA или URL" maxlength="300" value="${esc(task.commitRef)}"></label>
+      <button type="button" class="button quiet" data-pick-git>Выбрать из GitHub</button>
+      <div data-git-options aria-live="polite"></div></div>`:''}</details>`;
 }
 
 export function validateLinks(values,id) {
@@ -67,10 +70,45 @@ export function checkRefs(root) {
     link.dataset.checked='';
     const url=studioEndpoint('/api/project-github')+'&project='+encodeURIComponent(link.dataset.project)+'&ref='+encodeURIComponent(link.dataset.ref);
     if (!pending.has(url)) pending.set(url,fetch(url).then(r=>r.ok?r.json():{}).catch(()=>({})).finally(()=>pending.delete(url)));
-    pending.get(url).then(({status,state})=>{
-      if (!link.isConnected) return;
+    pending.get(url).then(({status,state,deployment,repository})=>{
+      if (!link.isConnected || repository && !link.href.startsWith('https://github.com/'+repository+'/')) return;
       link.querySelector('small').textContent=' · '+[statuses[status],states[state] || 'нет связи'].filter(Boolean).join(' · ');
       link.dataset.check=state || 'unknown';
+      const signals=link.closest('.task-signals');
+      if (deployment && !signals.querySelector('[data-sha="'+deployment.sha+'"]')) {
+        const html=releaseLine(deployment,repository,!link.closest('.task-modal'));
+        if (html) signals.insertAdjacentHTML('beforeend','<div class="release-wrap" data-sha="'+deployment.sha+'">'+html+'</div>');
+      }
     });
   }
+}
+
+export function bindPicker(form) {
+  const button=form.querySelector('[data-pick-git]');
+  if (!button) return;
+  const panel=form.querySelector('[data-git-options]');
+  const fields=form.elements;
+  fields.project.addEventListener('change',()=>panel.replaceChildren());
+  button.onclick=async()=>{
+    const id=fields.project.value,repo=repository(id);
+    if (!repo) { panel.textContent='Выбери проект с привязанным репозиторием в дополнительных полях.'; return; }
+    button.disabled=true;
+    panel.textContent='Читаю GitHub…';
+    try {
+      const response=await fetch(studioEndpoint('/api/project-github')+'&project='+encodeURIComponent(id));
+      const result=await response.json();
+      if (id!==fields.project.value) return;
+      if (!response.ok || repo!==result.repository) throw Error(result.message || 'Репозиторий изменился.');
+      const picks=(key,items,title)=>items.length?`<label>${title}<select data-fill="${key}">${options(Object.fromEntries(items),null,'Выбери из последних')}</select></label>`:'';
+      panel.innerHTML=picks('pullRef',result.pulls.map(p=>[p.number,'#'+p.number+' · '+p.title]),'Пулл-реквесты')+
+        picks('commitRef',result.commits.map(c=>[c.sha,c.sha.slice(0,7)+' · '+c.message]),'Коммиты') || 'Пока нет коммитов и PR.';
+      panel.onchange=e=>{
+        const target=fields.namedItem(e.target.dataset.fill);
+        if (!target || !e.target.value) return;
+        target.value=e.target.value;
+        target.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+    } catch (e) { panel.textContent=e.message; }
+    finally { button.disabled=false; }
+  };
 }
