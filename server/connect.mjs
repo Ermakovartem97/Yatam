@@ -29,12 +29,21 @@ export async function connect(request,db,access,email,userId,creator) {
   const ids=[access.id,userId,task];
   const guard=params(access,email,creator,task);
   if (request.method==='GET') {
-    const row=await db.prepare(`SELECT id,state,label,answer,expires_at AS expires FROM studio_connect
-      WHERE ${key} AND expires_at>? AND ${allowed}`).bind(...ids,Date.now(),...guard).first();
-    return json(row ?? {state:'empty'});
+    const now=Date.now();
+    const {results}=await db.prepare(`SELECT id,state,label,answer,expires_at AS expires,created_at AS created,
+      started_at AS started,finished_at AS ended FROM studio_connect WHERE ${key} AND ${allowed}
+      UNION ALL SELECT id,state,label,NULL,NULL,created_at,started_at,ended_at FROM connect_history
+      WHERE ${key} AND ended_at>? AND ${allowed} ORDER BY expires DESC,ended DESC LIMIT 21`)
+      .bind(...ids,...guard,...ids,now-30*86400000,...guard).all();
+    const live=results[0]?.expires!=null && results[0].expires>now ? results.shift():null;
+    const history=results.slice(0,20).map(({state,created,started,ended,expires,label})=>({
+      state:state==='claimed'?'unknown':state==='pending'?'expired':state,created,started,label,ended:ended??expires
+    }));
+    return json({...live,state:live?.state??'empty',history});
   }
   if (body?.action==='cancel' && typeof body.id==='string') {
-    const result=await db.prepare(`DELETE FROM studio_connect WHERE ${key} AND id=?`).bind(...ids,body.id).run();
+    const result=await db.prepare(`DELETE FROM studio_connect WHERE ${key} AND id=? AND (? IS NULL OR state=?)`)
+      .bind(...ids,body.id,body.state??null,body.state??null).run();
     return result.meta.changes?json({state:'empty'}):expired();
   }
   const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
@@ -55,13 +64,13 @@ export async function connect(request,db,access,email,userId,creator) {
   const id=crypto.randomUUID(), code=device?undefined:token(), expires=Date.now()+(device?1800000:600000);
   await db.prepare('DELETE FROM studio_connect WHERE expires_at<=?').bind(Date.now()).run();
   const result=await db.prepare(`INSERT INTO studio_connect
-    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision)
-    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,? WHERE ${allowed}
+    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision,created_at)
+    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,? WHERE ${allowed}
       AND (? IS NULL OR EXISTS (SELECT 1 FROM connect_devices WHERE id=? AND user_id=?))
       AND (? IS NULL OR EXISTS (SELECT 1 FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))
     ON CONFLICT(studio_id,user_id,task_id) DO NOTHING`)
     .bind(...ids,email,access.role,id,code?await digest(code):null,agent?agent.persona+'\n\n'+prompt:prompt,expires,
-      device?.id??null,label,agent?.id??null,agent?.revision??null,...guard,device?.id??null,device?.id??null,userId,
+      device?.id??null,label,agent?.id??null,agent?.revision??null,Date.now(),...guard,device?.id??null,device?.id??null,userId,
       agent?.id??null,access.id,agent?.id??null,agent?.revision??null).run();
   return result.meta.changes?json({id,state:'pending',label,code,expires}):
     json({message:'Обнови статус или проверь, что задача сохранена.'},409);
@@ -79,23 +88,36 @@ export async function connectClient(request,db,creator='') {
   const row=await db.prepare('SELECT * FROM studio_connect WHERE token_hash=?').bind(hash).first();
   if (!row) return expired();
   const guard=params({id:row.studio_id,role:row.role},row.email,creator,row.task_id);
+  // Grant at most one start. A lost response must never grant a second execution.
+  if (body.action==='start') {
+    const now=Date.now();
+    const result=await db.prepare(`UPDATE studio_connect SET started_at=?,expires_at=?
+      WHERE token_hash=? AND state='claimed' AND started_at IS NULL AND expires_at>? AND ${allowed}`)
+      .bind(now,now+86400000,hash,now,...guard).run();
+    return result.meta.changes?json({started:true}):expired();
+  }
   if (body.action==='verify' && row.device_id) {
-    const active=await db.prepare(`SELECT 1 FROM studio_connect WHERE token_hash=? AND state='claimed'
+    const active=await db.prepare(`SELECT 1 FROM studio_connect WHERE token_hash=? AND state='claimed' AND started_at IS NULL
       AND expires_at>? AND ${allowed}`).bind(hash,Date.now(),...guard).first();
     return active?json({active:true}):expired();
   }
   const claim=body.action==='claim';
   const answer=typeof body.answer==='string'?body.answer.trim():'';
-  if (!claim && body.action!=='decline' && !(body.action==='finish' && answer && answer.length<=12000)) {
+  if (!claim && body.action!=='unknown' && body.action!=='decline' && !(body.action==='finish' && answer && answer.length<=12000)) {
     return json({message:'Нужен ответ до 12 000 символов.'},400);
   }
   const receipt=claim?token():null;
-  const state=claim?'claimed':body.action==='finish'?'done':'declined';
-  const result=await db.prepare(`UPDATE studio_connect SET state=?,token_hash=?,prompt=NULL,answer=?,expires_at=?
+  const state=claim?'claimed':body.action==='finish'?'done':body.action==='unknown'?'unknown':'declined';
+  const result=await db.prepare(`UPDATE studio_connect SET state=?,token_hash=?,prompt=NULL,answer=?,expires_at=?,finished_at=?
     WHERE token_hash=? AND state=? AND expires_at>? AND ${allowed}`)
-    .bind(state,claim?await digest(receipt):null,state==='done'?answer:null,Date.now()+(claim?1800000:86400000),
-      hash,claim?'pending':'claimed',Date.now(),...guard).run();
-  if (!result.meta.changes) return expired();
+    .bind(state,claim?await digest(receipt):hash,state==='done'?answer:null,Date.now()+(claim?1800000:86400000),
+      claim?null:Date.now(),hash,claim?'pending':'claimed',Date.now(),...guard).run();
+  if (!result.meta.changes) {
+    // A retry can acknowledge the exact same result, never replace it or extend its lifetime.
+    if (!claim && await db.prepare(`SELECT 1 FROM studio_connect WHERE token_hash=? AND started_at IS NOT NULL AND state=? AND answer IS ?
+        AND expires_at>? AND ${allowed}`).bind(hash,state,state==='done'?answer:null,Date.now(),...guard).first()) return json({state});
+    return expired();
+  }
   return json(claim?{prompt:row.prompt,receipt}:{state});
 }
 

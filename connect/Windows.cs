@@ -21,6 +21,7 @@ class Connect : ApplicationContext {
     readonly NotifyIcon icon=new NotifyIcon();
     readonly Timer timer=new Timer {Interval=25000};
     readonly ToolStripMenuItem status=new ToolStripMenuItem {Enabled=false};
+    readonly ToolStripMenuItem saved=new ToolStripMenuItem("Сохранённое задание");
     readonly ToolStripMenuItem diagnostics=new ToolStripMenuItem("Диагностика подключения");
     readonly ToolStripMenuItem check=new ToolStripMenuItem("Проверить задания");
     readonly ToolStripMenuItem pause=new ToolStripMenuItem("Пауза");
@@ -28,7 +29,7 @@ class Connect : ApplicationContext {
     string secret,id,name;
     bool busy,paused;
     class Device { public string secret,id,name; }
-    class Reply { public string account=null,id=null,name=null,label=null,prompt=null,receipt=null; }
+    class Reply { public bool started=false; public string state=null; public string account=null,id=null,name=null,label=null,prompt=null,receipt=null; }
     class SetupError : Exception { public SetupError(string text):base(text) {} }
     class Session { public bool ready=false; }
     class Disconnected : Exception {}
@@ -51,6 +52,8 @@ class Connect : ApplicationContext {
         var menu=new ContextMenuStrip();
         menu.Items.Add(status);
         menu.Items.Add("Открыть Yatam",null,(s,e)=>Process.Start(Site));
+        menu.Items.Add(saved);
+        saved.Click+=(s,e)=>InspectPending();
         menu.Items.Add(diagnostics);
         diagnostics.Click+=(s,e)=>Diagnose();
         menu.Items.Add(check);
@@ -79,9 +82,13 @@ class Connect : ApplicationContext {
             var device=Json.Deserialize<Device>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FileName),null,DataProtectionScope.CurrentUser)));
             secret=device.secret; id=device.id; name=device.name;
         } catch { id=null; }
-        Set(id==null?"Нет подключения":"Проверяем связь");
+        if(File.Exists(PendingFile)) {
+            try { pending=LoadDelivery(PendingFile); blocked=pending.device!=id; }
+            catch { blocked=true; MessageBox.Show("Не удалось прочитать сохранённое задание. Файл оставлен без изменений.","Yatam Connect"); }
+        }
+        Set(blocked?"Проверь сохранённое задание":id==null?"Нет подключения":"Проверяем связь");
         var start=new Timer {Interval=200};
-        start.Tick+=(s,e)=>{ start.Dispose(); if(id==null) Manage(); else Tick(); };
+        start.Tick+=(s,e)=>{ start.Dispose(); if(!blocked && id==null) Manage(); else Tick(); };
         start.Start();
         timer.Start();
     }
@@ -94,7 +101,9 @@ class Connect : ApplicationContext {
         status.Text=text.Replace("&","&&");
         icon.Text="Yatam Connect · "+text.Substring(0,Math.Min(text.Length,44));
         pause.Enabled=id!=null && !busy;
-        check.Enabled=pause.Enabled && !paused;
+        check.Enabled=pause.Enabled && !paused && !blocked;
+        saved.Visible=pending!=null;
+        saved.Enabled=!busy;
         diagnostics.Enabled=!busy;
         link.Enabled=!busy;
         link.Text=id==null?"Подключить":"Отключить компьютер";
@@ -104,11 +113,14 @@ class Connect : ApplicationContext {
         using(var data=new StringContent(Json.Serialize(body),Encoding.UTF8,"application/json"))
         using(var response=await Http.PutAsync(Site+"/api/workspace?view=connect-client",data)) {
             if(response.StatusCode==HttpStatusCode.Unauthorized) throw new Disconnected();
+            if(response.StatusCode==HttpStatusCode.Conflict || response.StatusCode==HttpStatusCode.Forbidden ||
+                response.StatusCode==HttpStatusCode.BadRequest || response.StatusCode==HttpStatusCode.Gone) throw new Rejected();
             response.EnsureSuccessStatusCode();
             return Json.Deserialize<Reply>(await response.Content.ReadAsStringAsync());
         }
     }
     void Clear() {
+        if(pending!=null) blocked=true;
         secret=id=name=null; paused=false;
         if(File.Exists(FileName)) File.Delete(FileName);
     }
@@ -147,39 +159,119 @@ class Connect : ApplicationContext {
         finally { busy=false; Set(id==null?"Нет подключения":paused?"На паузе":name); }
     }
 
-    async void Tick() {
-        if(busy || paused || id==null) return;
+    static readonly string PendingFile=Path.Combine(Folder,"pending.dat");
+    class Delivery { public string action,code,answer,device; }
+    class Rejected : Exception {}
+    Delivery pending;
+    bool blocked;
+
+    static void SaveDelivery(string path,Delivery item) {
+        var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.Serialize(item)),null,DataProtectionScope.CurrentUser);
+        string temporary=path+".tmp";
+        using(var file=new FileStream(temporary,FileMode.Create,FileAccess.Write,FileShare.None)) {
+            file.Write(bytes,0,bytes.Length);
+            file.Flush(true);
+        }
+        if(File.Exists(path)) File.Replace(temporary,path,null);
+        else File.Move(temporary,path);
+    }
+    static Delivery LoadDelivery(string path) {
+        return Json.Deserialize<Delivery>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser)));
+    }
+    void Stage(string action,string code,string answer=null) {
+        pending=new Delivery {action=action,code=code,answer=answer,device=id};
+        SaveDelivery(PendingFile,pending);
+    }
+    void Forget() {
+        File.Delete(PendingFile);
+        pending=null; blocked=false;
+    }
+    void InspectPending() {
+        if(busy || pending==null) return;
+        if(pending.action=="review" && pending.device==id && !paused && pending.answer.Length<=12000) { blocked=false; Tick(); return; }
         busy=true;
-        Set("Проверяем задания");
+        Set("Сохранённое задание");
+        try {
+            var text=pending.answer ?? "Запуск мог состояться. Проверь историю задания перед новым запросом.";
+            if(Confirm("Сохранённое задание",text+"\r\n\r\nСкопируй нужный текст перед удалением. Это удалит локальную копию и остановит доставку.","Удалить копию")) Forget();
+        } catch { MessageBox.Show("Не удалось удалить локальную копию.","Yatam Connect"); }
+        finally { busy=false; Set(paused?"На паузе":id==null?"Нет подключения":"Проверяем связь"); }
+        Tick();
+    }
+    async Task<string> Deliver() {
+        if(pending.action=="review") {
+            if(pending.answer.Length>12000) {
+                blocked=true;
+                MessageBox.Show("Ответ длиннее 12 000 символов. Скопируй его через меню «Сохранённое задание».","Yatam Connect");
+                return "Ответ сохранён на компьютере";
+            }
+            bool approved=Confirm("Вернуть ответ в Yatam?",pending.answer+"\r\n\r\nПри обрыве связи Connect повторит только доставку. Чтобы оставить ответ на компьютере, нажми «Отмена».","Вернуть ответ");
+            if(!approved && !Confirm("Удалить ответ без отправки?","Если закроешь это окно, ответ останется в Connect. Вернуться к нему можно из трея.","Удалить ответ")) {
+                blocked=true;
+                return "Ответ ждёт проверки";
+            }
+            Stage(approved?"finish":"decline",pending.code,approved?pending.answer:null);
+        }
+        var item=pending;
+        var reply=await Send(new {item.action,item.code,item.answer});
+        var expected=item.action=="finish"?"done":item.action=="decline"?"declined":"unknown";
+        if(reply==null || reply.state!=expected) throw new HttpRequestException();
+        Forget();
+        return expected=="done"?"Ответ доставлен":expected=="unknown"?"Результат неизвестен":"Ответ не отправлен";
+    }
+    async Task Execute(Reply job) {
+        if(!Confirm("Передать запрос в Codex?",job.label+"\r\nБудет использован лимит ChatGPT.\r\n\r\n"+job.prompt,"Запустить")) {
+            Stage("decline",job.receipt);
+            return;
+        }
+        Set("Проверяем вход в Codex");
+        try { await Task.Run(()=>Login()); }
+        catch(Exception error) {
+            Stage("decline",job.receipt);
+            MessageBox.Show(error is SetupError?error.Message:"Проверь вход в меню диагностики.","Yatam Connect");
+            return;
+        }
+        // A restart can only report uncertainty or deliver saved text. Never persist an executable prompt.
+        Stage("unknown",job.receipt);
+        var permission=await Send(new {action="start",code=job.receipt});
+        if(permission==null || !permission.started) throw new Rejected();
+        Set("Codex работает");
+        string text;
+        try {
+            text=await Task.Run(()=>Run(job.prompt));
+            if(text.Length==0) throw new SetupError("Codex вернул пустой ответ.");
+        } catch(Exception error) {
+            MessageBox.Show(error is SetupError?error.Message:"Запуск прервался. Проверь расход лимита перед новым заданием.","Yatam Connect");
+            return;
+        }
+        Stage("review",job.receipt,text);
+    }
+    async void Tick() {
+        if(busy || paused || id==null || blocked) return;
+        busy=true;
+        Set(pending==null?"Проверяем задания":"Восстанавливаем передачу");
         string result=name+" · На связи";
         try {
-            var job=await Send(new {action="poll",secret,id});
-            if(job.receipt==null) return;
-            Set("Ждём подтверждения");
-            string answer=null;
-            try {
-                if(Confirm("Передать запрос в Codex?",job.label+"\r\nБудет использован лимит ChatGPT.\r\n\r\n"+job.prompt,"Запустить")) {
-                    Set("Codex работает");
-                    await Task.Run(()=>Login());
-                    await Send(new {action="verify",code=job.receipt});
-                    var text=await Task.Run(()=>Run(job.prompt));
-                    if(text.Length==0) throw new SetupError("Codex вернул пустой ответ.");
-                    if(text.Length>12000) throw new SetupError("Ответ длиннее 12 000 символов. Попроси более короткий ответ.");
-                    if(Confirm("Вернуть ответ в Yatam?",text,"Вернуть ответ")) answer=text;
-                }
-            } catch(HttpRequestException) { throw; }
-            catch(TaskCanceledException) { throw; }
-            catch(SetupError error) { MessageBox.Show(error.Message,"Yatam Connect"); }
-            catch(TimeoutException) { MessageBox.Show("Codex не ответил вовремя. Перед новым запуском проверь задание.","Yatam Connect"); }
-            catch { MessageBox.Show("Не удалось выполнить задание. Открой диагностику в меню Connect.","Yatam Connect"); }
-            await Send(new {action=answer==null?"decline":"finish",code=job.receipt,answer});
-            result=answer==null?"Ответ не отправлен":"Ответ доставлен";
+            if(pending==null) {
+                var job=await Send(new {action="poll",secret,id});
+                if(job.receipt==null) return;
+                Set("Ждём подтверждения");
+                await Execute(job);
+            }
+            result=await Deliver();
         } catch(Disconnected) {
             Clear(); result="Устройство отключено";
             icon.ShowBalloonTip(4000,"Yatam Connect",result,ToolTipIcon.Info);
-        } catch {
-            result="Нет связи или задание отменено";
-            if(status.Text!="Проверяем задания") MessageBox.Show("Проверь статус в задаче. Не удалось подтвердить доставку.","Yatam Connect");
+        } catch(Rejected) {
+            blocked=true;
+            result="Доставка остановлена";
+            icon.ShowBalloonTip(6000,result,"Задание недоступно. Проверь «Сохранённое задание» в трее.",ToolTipIcon.Warning);
+        } catch(Exception error) {
+            if(error is IOException || error is UnauthorizedAccessException || error is CryptographicException) {
+                blocked=true;
+                result="Ошибка локального хранения";
+                MessageBox.Show("Не закрывай Connect. Проверь доступ к профилю Windows и скопируй ответ через «Сохранённое задание».","Yatam Connect");
+            } else result=pending==null?"Нет связи · повтор через 25 с":"Повтор доставки через 25 с";
         } finally { busy=false; Set(result); }
     }
 

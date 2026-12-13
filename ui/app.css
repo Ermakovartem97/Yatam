@@ -984,6 +984,10 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-target] p { grid-column:1/-1; margin:0; overflow-wrap:anywhere; white-space:pre-wrap }
 [data-target] [data-preview] { max-height:9em; overflow:auto }
 [data-connect] .actions { flex-wrap:wrap }
+[data-job-log] { border-top:1px solid var(--line); padding-top:10px; font-size:.84rem }
+[data-job-log] summary { cursor:pointer; font-weight:500 }
+[data-jobs] { max-height:190px; overflow:auto; margin:6px 0 }
+[data-jobs]>div { display:grid; gap:3px; padding:7px 0; overflow-wrap:anywhere }
 
 .task-comparison { width:100%; table-layout:fixed; color:var(--text); font-weight:400; margin:10px 0; font-size:.84rem }
 .task-comparison td { white-space:pre-wrap; overflow-wrap:anywhere; vertical-align:top; padding:7px; border-bottom:1px solid var(--line) }

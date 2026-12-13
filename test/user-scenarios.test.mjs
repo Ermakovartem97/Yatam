@@ -1007,3 +1007,75 @@ test('Модули · архив, задачи, сервисы, модели и 
   assert.deepEqual((await (await workspace()).json()).data,bulk);
   assert.equal((await call(recordPath,'member',{revision,action:'update',kind:'ideas',id:idea.id,value:idea})).status,409);
 });
+
+test('Connect · обрыв до и после записи ответа не повторяет запуск или оплату',async t=>{
+  const {runConnect}=await import('../connect/cli.mjs');
+  const {call,write,db}=await setup(t);
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  const path='/api/workspace?studio=main&view=connect&task=task';
+  const client=body=>call('/api/workspace?view=connect-client','none',body);
+  const status=async(who='member')=>(await call(path,who)).json();
+  const job=await (await call(path,'member',{action:'create',prompt:'Личный запрос'})).json();
+  let runs=0,starts=0,finishes=0,receipt;
+  await runConnect({
+    ask:async q=>q.includes('Одноразовый')?job.code:'да',log:()=>{},
+    run:async()=>{ runs++;return 'Личный результат'; },
+    request:async body=>{
+      if(body.action==='start') { starts++;receipt=body.code; }
+      if(body.action==='finish' && ++finishes===1) throw Error('offline');
+      assert.ok(finishes<=3);
+      const response=await client(body);
+      if(body.action==='finish' && finishes===2) throw Error('lost acknowledgement');
+      if(!response.ok) throw Object.assign(Error('rejected'),{final:true});
+      return response.json();
+    },
+  });
+  assert.deepEqual([runs,starts,finishes],[1,1,3]);
+  const final=await status();
+  assert.equal(final.answer,'Личный результат');
+  assert.ok(final.started && final.ended>=final.started);
+  assert.equal((await client({action:'start',code:receipt})).status,409);
+  assert.equal((await client({action:'finish',code:receipt,answer:'Другой вывод'})).status,409);
+  assert.equal((await call(path,'member',{action:'cancel',id:job.id,state:'claimed'})).status,409);
+  assert.deepEqual(await status(),final);
+  assert.ok((await call(path,'member',{action:'cancel',id:job.id,state:'done'})).ok);
+  const journal=await status();
+  assert.equal(journal.history[0].state,'done');
+  assert.doesNotMatch(JSON.stringify(journal),/Личный|receipt|answer|prompt/);
+  assert.deepEqual((await status('admin')).history,[]);
+  assert.equal((await client({action:'finish',code:receipt,answer:final.answer})).status,409);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM connect_history").first()).n,1);
+});
+
+test('Connect · однократное разрешение запуска, неизвестный исход и ограничение истории',async t=>{
+  const {call,write,db}=await setup(t);
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  const path='/api/workspace?studio=main&view=connect&task=task';
+  const client=body=>call('/api/workspace?view=connect-client','none',body);
+  const create=async()=> (await call(path,'owner',{action:'create',prompt:'Проверить'})).json();
+  const job=await create();
+  const {receipt:code}=await (await client({action:'claim',code:job.code})).json();
+  const start=()=>client({action:'start',code});
+  const concurrent=await Promise.all([start(),start()]);
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await client({action:'claim',code:job.code})).status,409);
+  assert.equal((await call(path,'owner',{action:'create',prompt:'Ещё раз'})).status,409);
+  assert.ok((await client({action:'unknown',code})).ok);
+  assert.equal((await start()).status,409);
+  assert.ok((await call(path,'owner',{action:'cancel',id:job.id})).ok);
+  const get=async()=> (await call(path)).json();
+  assert.equal((await get()).history[0].state,'unknown');
+  const abandoned=await create();
+  await client({action:'claim',code:abandoned.code});
+  await db.prepare('UPDATE studio_connect SET expires_at=?').bind(Date.now()-1000).run();
+  assert.equal((await get()).state,'empty');
+  assert.equal((await get()).history.length,2);
+  for(let i=0;i<21;i++){
+    const {id}=await create();
+    assert.ok((await call(path,'owner',{id,action:'cancel'})).ok);
+  }
+  assert.equal((await get()).history.length,20);
+  assert.equal((await db.prepare('SELECT count(*) n FROM connect_history').first()).n,20);
+  await db.prepare('UPDATE connect_history SET ended_at=0').run();
+  assert.deepEqual((await get()).history,[]);
+});

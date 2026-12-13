@@ -47,19 +47,28 @@ export async function runConnect({ask,log,request,run=execute}) {
   if (!/^[a-f0-9]{32}$/.test(code)) throw new Error('Неверный формат кода.');
   const job=await request({action:'claim',code});
   const confirm=async question=>(await ask(question+' [да/Нет] ')).trim().toLowerCase()==='да';
-  let answer;
+  let answer,started=false;
   try {
     log('\nЗапрос из задачи\n'+clean(job.prompt)+'\n──── Конец запроса ────');
     if (await confirm('Передать текст в Codex с расходом лимита ChatGPT?')) {
+      const permission=await request({action:'start',code:job.receipt});
+      if (!permission.started) throw Error('Запуск не подтверждён.');
+      started=true;
       answer=await run(job.prompt);
       log('\nОтвет Codex\n'+answer+'\n──── Конец ответа ────');
       if (!await confirm('Вернуть ответ в Yatam для личного просмотра?')) answer=null;
     }
   } catch (error) {
-    await request({action:'decline',code:job.receipt}).catch(()=>{});
+    await request({action:started?'unknown':'decline',code:job.receipt}).catch(()=>{});
     throw error;
   }
-  await request({action:answer?'finish':'decline',code:job.receipt,answer});
+  const delivery={action:answer?'finish':'decline',code:job.receipt,answer};
+  for (;;) {
+    try { await request(delivery); break; }
+    catch (error) {
+      if (!answer || error.final || !await confirm('Доставка не подтверждена. Сохрани текст из терминала. Повторить только доставку без запуска Codex?')) throw error;
+    }
+  }
   log(answer?'Нажми «Проверить статус» в задаче.':'Ответ не отправлен.');
 }
 
@@ -78,7 +87,7 @@ async function main() {
       method:'PUT',redirect:'error',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
     });
-    if (!response.ok) throw new Error('Проверь код, срок действия и доступ к задаче в Yatam.');
+    if (!response.ok) throw Object.assign(new Error('Проверь код, срок действия и доступ к задаче в Yatam.'),{final:[400,401,403,409,410].includes(response.status)});
     return response.json();
   }
   console.log('Yatam Connect · '+origin);

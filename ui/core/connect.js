@@ -15,6 +15,11 @@ export const connectPanel=`<div data-connect hidden>
     ${button('Отменить','','data-cancel-code hidden')}
   </div>
   <div data-state class="day-answer" aria-live="polite"></div>
+  <details data-job-log hidden>
+    <summary>История заданий</summary>
+    <div data-jobs></div>
+    <small class="meta">Только твои задания за 30 дней. Тексты запросов и ответов в историю не входят.</small>
+  </details>
 </div>`;
 
 export function bindConnect(panel,task,prompt,answer,copy,select) {
@@ -26,6 +31,21 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const computer=box.querySelector('[data-computer]');
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
+  const journal=box.querySelector('[data-job-log]');
+  const names={done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
+  const date=ms=>new Date(ms).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  function showHistory(items=[]) {
+    journal.hidden=!items.length;
+    journal.querySelector('summary').textContent='История заданий · '+items.length;
+    journal.querySelector('[data-jobs]').replaceChildren(...items.map(item=>{
+      const row=document.createElement('div'),label=document.createElement('span'),time=document.createElement('small');
+      label.textContent=(item.label || 'Вручную')+' · '+names[item.state];
+      time.className='meta';
+      time.textContent=date(item.ended)+(item.started?' · запуск '+date(item.started):'');
+      row.append(label,time);
+      return row;
+    }));
+  }
   function describe() {
     const linked=Boolean(computer.value);
     box.querySelector('[data-persona]').hidden=!linked;
@@ -38,7 +58,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   computer.onchange=runner.onchange=describe;
   function watch() {
     clearTimeout(timer);
-    if (!local || !current.label || !['claimed','pending'].includes(current.state)) return;
+    if (!local || !['claimed','pending'].includes(current.state)) return;
     timer=setTimeout(()=>{
       if (!panel.isConnected || !panel.open || !local) return;
       if (document.hidden || select.disabled) watch();
@@ -58,23 +78,33 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       box.querySelector('[data-target]').hidden=Boolean(row.id);
       if (row.id===current.id && row.state==='pending') row.code=current.code;
       current=row;
+      const log=row.history || [];
+      showHistory(row.ended?[row,...log].slice(0,20):log);
       create.hidden=Boolean(row.id);
       cancel.hidden=!row.id;
       clipboard.hidden=!row.code;
       clipboard.textContent='Скопировать код';
-      cancel.textContent=['done','declined'].includes(row.state)?'Удалить результат':'Отменить передачу';
-      const until=row.expires && new Date(row.expires).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+      cancel.textContent=['done','declined','unknown'].includes(row.state)?'Закрыть задание':'Отменить передачу';
+      const until=row.expires && date(row.expires);
       status.textContent={
-        empty:'',
+        empty:row.history?.[0]?.state==='unknown'?'Предыдущий запуск мог использовать лимит. Проверь сохранённый ответ в Connect перед новым запуском.':'',
         pending:row.label?row.label+' · В очереди до '+until:row.code?'Код до '+until+' · '+row.code:'Код уже создан. Если потерял его, отмени передачу и создай новый.',
-        claimed:'Компьютер получил запрос. Ждём ответ до '+until+'. Отмена заблокирует возврат ответа, но не остановит Codex.',
-        done:'Личный ответ · доступен 24 часа с момента получения.',
-        declined:'Ответ не отправлен. Удали результат, чтобы попробовать снова.'
+        claimed:row.started && Date.now()-row.started>300000?'Доставка не подтверждена. Проверь сохранённый ответ в Connect. Ждём до '+until+'.':
+          row.started?'Запуск разрешён '+date(row.started)+'. Ждём результат до '+until+'. При обрыве связи Connect повторит только доставку.':
+          'Запрос получен. Ждём подтверждения на компьютере до '+until+'.',
+        done:'Личный ответ · доступен до '+until+'.',
+        unknown:'Результат неизвестен. Проверь Connect и расход лимита. Автоматического перезапуска не будет.',
+        declined:'Ответ не отправлен. Закрой задание, чтобы создать новое.'
       }[row.state];
       if (row.label && row.state!=='pending') status.textContent=row.label+' · '+status.textContent;
       answer.textContent=row.answer || '';
       copy.hidden=!row.answer;
-    } catch (error) { if (request===version) status.textContent=error.message; }
+    } catch (error) {
+      if (request===version) {
+        status.textContent='Статус не подтверждён. '+(error instanceof TypeError?'Проверь соединение.':error.message);
+        if (!current.id) create.hidden=true;
+      }
+    }
     finally {
       if (request===version) watch();
       if (!quiet) {
@@ -84,11 +114,17 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     }
   }
   create.onclick=()=>{
+    if (current.history?.[0]?.state==='unknown' && !confirm('Предыдущий запрос мог использовать лимит. Создать новое задание с отдельным расходом?')) return;
     const agent=computer.value && agents.find(a=>a.id===runner.value);
     update({action:'create',task,prompt:prompt.value,device:computer.value || undefined,
       agent:agent?.id,revision:agent?.revision});
   };
-  cancel.onclick=()=>update({action:'cancel',task,id:current.id});
+  cancel.onclick=async()=>{
+    if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенный Codex. Продолжить?')) return;
+    if (current.state==='done' && !confirm('Удалить личный ответ? В истории останется только статус.')) return;
+    await update({action:'cancel',task,id:current.id,state:current.state});
+    if (local) await update();
+  };
   clipboard.onclick=async()=>{
     try { await navigator.clipboard.writeText(current.code); clipboard.textContent='Скопировано'; }
     catch { clipboard.textContent='Выдели код вручную'; }

@@ -81,8 +81,27 @@ try {
   const latest=await (await fetch(endpoint)).json();
   assert.equal(latest.data.ideas.at(-1).title,'Standalone idea');
   assert.equal(latest.data.tasks.at(-1).title,last.title);
+  const post=async(view,body)=>{
+    const response=await fetch(endpoint+'&view='+view,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const entry=await post('connect',{task:'one',action:'create',prompt:'private'});
+  const {receipt}=await post('connect-client',{action:'claim',code:entry.code});
+  await post('connect-client',{action:'start',code:receipt});
+  await post('connect-client',{action:'finish',code:receipt,answer:'private result'});
+  await post('connect',{action:'cancel',task:'one',id:entry.id,state:'done'});
+  await edit(a,'one','saved title');
+  await a.click('dialog [data-assistant] summary');
+  await a.waitForSelector('dialog [data-agent]:enabled');
+  await a.select('dialog [data-agent]','connect');
+  await a.waitForSelector('dialog [data-job-log] summary',{visible:true});
+  await a.click('dialog [data-job-log] summary');
+  const log=await a.$eval('dialog [data-jobs]',node=>node.innerText);
+  assert.match(log,/Доставлено/);
+  assert.doesNotMatch(log,/private/);
   assert.deepEqual(errors,[]);
-  console.log('Concurrent writes, comparison, draft retention CSV and independent idea creation passed.');
+  console.log('Concurrent writes, comparison, draft retention, CSV, independent idea creation and Connect history passed.');
 } finally {
   await browser.close();
   await unlink(csv).catch(()=>{});
