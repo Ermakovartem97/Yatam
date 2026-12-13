@@ -115,11 +115,28 @@ try {
   assert.match(await a.$eval('dialog [data-help]',el=>el.innerText),/обучения/);
   assert.ok(await a.$eval('dialog [data-connect]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<390));
   await a.setViewport({width:1280,height:900});
+  await a.click('dialog [data-intent] button:last-child');
   await a.click('dialog [data-create-code]');
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
   const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});
   assert.equal(picked.engine,'opencode');
-  await a.keyboard.press('Escape');
+  assert.match(picked.prompt,/Составь план/);
+  await post('connect-client',{action:'start',code:picked.receipt});
+  await post('connect-client',{action:'finish',code:picked.receipt,answer:'- Проверить форму регистрации с очень длинным адресом электронной почты и убедиться, что сообщение об ошибке видно целиком\n- Проверить пароль'});
+  await a.click('dialog [data-refresh-code]');
+  const check='dialog [data-review] label:last-of-type input';
+  await a.waitForSelector(check,{visible:true});
+  await a.focus(check);
+  await a.keyboard.press('Space');
+  await a.waitForSelector('dialog [data-accept]',{visible:true});
+  for (const width of [390,1280]) {
+    await a.setViewport({width,height:900});
+    assert.ok(await a.$eval('dialog [data-review]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<innerWidth));
+  }
+  await a.click('dialog [data-accept]');
+  await a.waitForSelector('dialog[open]',{hidden:true});
+  const afterPlan=await (await fetch(endpoint)).json();
+  assert.deepEqual(afterPlan.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль']);
   await a.goto(origin+'/?studio=main#profile/team');
   await a.waitForSelector('[data-agents=studio] > summary',{visible:true});
   await a.focus('[data-agents=studio] > summary');

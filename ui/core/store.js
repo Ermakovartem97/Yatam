@@ -95,7 +95,7 @@ function compareTask(original,draft,current) {
   message.scrollIntoView({block:'nearest'});
 }
 
-async function persist(change, message='Изменения сохранены', required=[],moveId=null) {
+async function persist(change, message='Изменения сохранены', required=[],moveId=null,review=null) {
   if (!canWork()) { report(new Error('У тебя доступ только на просмотр.')); return false; }
   if (saving || !data) return false;
   const updated = structuredClone(data);
@@ -118,7 +118,8 @@ async function persist(change, message='Изменения сохранены', 
     const record=singleRecordChange(storedData,payload,scope);
     const full=()=>request('PUT',{revision,scope,keepTasks:Boolean(keepTasks),data:keepTasks?{...payload,tasks:undefined}:payload});
     let result;
-    if (task) result=await request('PUT',{revision,...task},'&view=task');
+    if (review && !task) throw Error('Сохрани остальные изменения отдельно и повторно проверь план.');
+    if (task) result=await request('PUT',{revision,...task,review},'&view=task');
     else if (record) {
       try { result=await request('PUT',{revision,...record},'&view=record'); }
       catch (error) {
@@ -183,4 +184,4 @@ export function clearWorkspace() {
   status.textContent='';
 }
 
-export { data, lookup, persist, report, saving, upsert };
+export { revision, data, lookup, persist, report, saving, upsert };

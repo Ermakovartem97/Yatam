@@ -1154,3 +1154,45 @@ test('Журнал API сохраняет тип ошибки, без содер
     assert.doesNotMatch(JSON.stringify(runs),/confidential/);
   }
 });
+
+test('Поручение Connect · проверка версии, выбор шагов, отмена и однократное принятие',async t=>{
+  const {call,write,workspace}=await setup(t);
+  const card={...task,subtasks:[{id:'a',title:'Открыть форму',done:true}]};
+  assert.ok((await write({...empty(),tasks:[card]},0,['tasks'])).ok);
+  const base='/api/workspace?studio=main&view=';
+  const jobs=base+'connect&task=task';
+  const client=body=>call('/api/workspace?view=connect-client','none',body);
+  const status=async()=> (await call(jobs,'member')).json();
+  const create={action:'create',task:'task',prompt:'Составь план',plan:true,version:1};
+  const run=async()=>{
+    const job=await (await call(jobs,'member',create)).json();
+    const {receipt:code}=await (await client({action:'claim',code:job.code})).json();
+    assert.ok((await client({action:'start',code})).ok);
+    const finish={action:'finish',code,answer:'Введение\n- ОТКРЫТЬ форму\n- Проверить ввод\n2. Сравнить\n- проверить ввод\n- '+'X'.repeat(181)};
+    assert.ok((await client(finish)).ok);
+    assert.ok((await client(finish)).ok);
+    return status();
+  };
+  const submit=(job,who='member',current=card,revision=1)=>call(base+'task',who,{action:'update',revision,
+    task:{...current,subtasks:[...current.subtasks,{title:'Сравнить',id:job.id+':1',done:false}]},
+    review:{id:job.id,indices:[1],version:job.review.version}});
+  const rejected=await run();
+  assert.ok((await call(jobs,'member',{action:'cancel',id:rejected.id,state:'done',reject:true})).ok);
+  assert.equal((await status()).history[0].state,'rejected');
+  assert.equal((await submit(rejected)).status,409);
+  const result=await run();
+  assert.deepEqual(result.review.choices,['Проверить ввод','Сравнить']);
+  assert.equal((await submit(result,'admin')).status,409);
+  const changed={...card,title:'Новая форма'};
+  assert.ok((await call(base+'task','owner',{action:'update',revision:1,task:changed})).ok);
+  assert.equal((await submit(result,'member',changed,2)).status,409);
+  const fresh=await status();
+  assert.equal(fresh.review.changed,true);
+  const saves=await Promise.all([submit(fresh,'member',changed,2),submit(fresh,'member',changed,2)]);
+  assert.deepEqual(saves.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await status()).history[0].state,'accepted');
+  const saved=(await (await workspace()).json()).data.tasks[0];
+  assert.equal(saved.owner,card.owner);
+  assert.equal(saved.title,changed.title);
+  assert.deepEqual(saved.subtasks.map(s=>s.title),['Открыть форму','Сравнить']);
+});

@@ -342,6 +342,11 @@ document.addEventListener('submit',async event=>{
     values.title=values.title.replace(/\s+/g,' ');
     values.tags=[...new Set(values.tags.split(',').map(tag=>tag.trim()).filter(Boolean))];
     values.subtasks=readTaskSubtasks(form);
+    if (form.plan) {
+      const {id,indices,choices}=form.plan;
+      if (values.subtasks.length+indices.length>50) return report(Error('В задаче может быть до 50 подзадач.'));
+      for (const i of indices) values.subtasks.push({id:id+':'+i,title:choices[i],done:false});
+    }
   }
   if (kind==='service') {
     if (values.url && !/^https?:\/\//i.test(values.url)) { report(new Error('Ссылка должна начинаться с https:// или http://.')); return; }
@@ -358,7 +363,7 @@ document.addEventListener('submit',async event=>{
       return;
     }
     upsert(state,key,{...existing,...values,id:recordId});
-  });
+  },form.plan?'План принят · подзадачи добавлены':undefined,[],null,form.plan?.review);
   if (ok) {
     dialog.close();
     if (kind==='project' && !id && route().page!=='setup') go('project/'+recordId);

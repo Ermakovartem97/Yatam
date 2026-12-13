@@ -1,5 +1,6 @@
 import { aiRequest } from './agents.js';
-import { button, options } from './ui.js';
+import { revision } from './store.js';
+import { button, esc, options } from './ui.js';
 
 export const connectPanel=`<div data-connect hidden>
   <div data-target>
@@ -19,6 +20,7 @@ export const connectPanel=`<div data-connect hidden>
     ${button('Отменить','','data-cancel-code hidden')}
   </div>
   <div data-state class="day-answer" aria-live="polite"></div>
+  <section data-review hidden></section>
   <details data-job-log hidden>
     <summary>История заданий</summary>
     <div data-jobs></div>
@@ -39,7 +41,61 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
   const journal=box.querySelector('[data-job-log]');
-  const names={done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
+  const names={accepted:'Принято · ты',rejected:'Отклонено',done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
+  const intent=panel.querySelector('[data-intent]');
+  const review=box.querySelector('[data-review]');
+  const form=panel.closest('form');
+  const instruction='Составь план. Каждый шаг с критерием готовности напиши отдельной строкой с «- », до 180 символов. Без вступления.';
+  let plan=false;
+  const drafts=[prompt.value];
+  function choosePlan(value) {
+    drafts[Number(plan)]=prompt.value;
+    plan=value;
+    prompt.value=drafts[Number(plan)] ?? [instruction,form.elements.title.value,form.elements.description.value].filter(Boolean).join('\n');
+    [...intent.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(plan))));
+    describe();
+  }
+  intent.children[0].onclick=()=>choosePlan(false);
+  intent.children[1].onclick=()=>choosePlan(true);
+
+  function showReview(row) {
+    intent.hidden=!local || Boolean(row.id);
+    prompt.closest('label').hidden=Boolean(row.id);
+    answer.hidden=Boolean(row.review);
+    review.hidden=!row.review;
+    review.replaceChildren();
+    if (!row.review) return;
+    const {choices,existing,changed,version}=row.review;
+    const stale=version>revision;
+    review.innerHTML=`<strong>Проверка плана</strong>
+      <p class="meta">Сейчас · ${existing.length?existing.map(esc).join(' · '):'подзадач нет'}</p>
+      ${changed || stale?'<p class="plan-warning">'+(stale?'Открой задачу заново, чтобы увидеть изменения.':'Задача изменилась после запуска. Сверь план с новой версией.')+'</p>':''}
+      ${choices.length?'<p class="meta">Выбери новые подзадачи. Исполнитель останется прежним.</p>':'<p class="meta">Новых пунктов не найдено. Проверь текст ответа ниже.</p>'}
+      ${choices.map((title,i)=>`<label><input type="checkbox" value="${i}" ${stale?'disabled':''}><span>${esc(title)}</span></label>`).join('')}
+      <div class="actions">${button('Принять и сохранить задачу','','data-accept hidden','primary')}
+      ${button('На доработку','','data-revise','quiet')}</div>
+      <details data-plan-answer><summary>Полный ответ</summary><div class="day-answer">${esc(row.answer)}</div></details>`;
+    const accept=review.querySelector('[data-accept]');
+    const selected=()=>[...review.querySelectorAll('input:checked')].map(el=>Number(el.value));
+    review.onchange=()=>{accept.hidden=!selected().length;};
+    accept.onclick=()=>{
+      const indices=selected();
+      if (!indices.length || stale) return;
+      form.plan={id:row.id,indices,choices,review:{id:row.id,indices,version}};
+      try { form.requestSubmit(); } finally { delete form.plan; }
+    };
+    review.querySelector('[data-revise]').onclick=async()=>{
+      const draft=[instruction,form.elements.title.value,'Предыдущий вариант:',row.answer,'Что исправить: '].join('\n');
+      if (draft.length>6000) { status.textContent='Ответ слишком длинный. Скопируй нужные пункты в новое поручение.'; return; }
+      if (!confirm('Закрыть этот результат и подготовить новый запрос? Отправку нужно будет подтвердить отдельно.')) return;
+      if (await update({action:'cancel',task,id:row.id,state:'done',reject:true})) {
+        choosePlan(true);
+        prompt.value=draft;
+        prompt.focus();
+        prompt.setSelectionRange(draft.length,draft.length);
+      }
+    };
+  }
   const date=ms=>new Date(ms).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   function showHistory(items=[]) {
     journal.hidden=!items.length;
@@ -67,7 +123,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     }
     const open=engine==='opencode';
     box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || '':'';
-    create.textContent=linked?'Передать на компьютер':'Создать код';
+    create.textContent=linked?(plan?'Поручить план':'Передать на компьютер'):'Создать код';
     box.querySelector('[data-help]').textContent=linked?
       (open?'Бесплатная модель · остаток неизвестен. После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Codex · твой лимит ChatGPT. Модель и остаток лимита определяет клиент. Подтверди запуск и отправку ответа на компьютере.'):
       'Для работы без кодов подключи компьютер в профиле → Подключения. Для ручной передачи запусти npm run connect и введи код.';
@@ -100,26 +156,28 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       if (row.id===current.id && row.state==='pending') row.code=current.code;
       current=row;
       const log=row.history || [];
-      showHistory(row.ended?[row,...log].slice(0,20):log);
+      showReview(row);
+      showHistory(row.ended && !row.review?[row,...log].slice(0,20):log);
       create.hidden=Boolean(row.id);
       cancel.hidden=!row.id;
       clipboard.hidden=!row.code;
       clipboard.textContent='Скопировать код';
-      cancel.textContent=['done','declined','unknown'].includes(row.state)?'Закрыть задание':'Отменить передачу';
+      cancel.textContent=row.review?'Отклонить план':['done','declined','unknown'].includes(row.state)?'Закрыть задание':'Отменить передачу';
       const until=row.expires && date(row.expires);
       status.textContent={
         empty:row.history?.[0]?.state==='unknown'?'Предыдущий запуск мог использовать лимит. Проверь сохранённый ответ в Connect перед новым запуском.':'',
         pending:row.label?row.label+' · В очереди до '+until:row.code?'Код до '+until+' · '+row.code:'Код уже создан. Если потерял его, отмени передачу и создай новый.',
         claimed:row.started && Date.now()-row.started>300000?'Доставка не подтверждена. Проверь сохранённый ответ в Connect. Ждём до '+until+'.':
-          row.started?'Запуск разрешён '+date(row.started)+'. Ждём результат до '+until+'. При обрыве связи Connect повторит только доставку.':
+          row.started?'Выполняется · запуск разрешён '+date(row.started)+'. Ждём результат до '+until+'. При обрыве связи Connect повторит только доставку.':
           'Запрос получен. Ждём подтверждения на компьютере до '+until+'.',
-        done:'Личный ответ · доступен до '+until+'.',
+        done:row.review?'Нужна проверка · до '+until:'Личный ответ · доступен до '+until+'.',
         unknown:'Результат неизвестен. Проверь Connect и расход лимита. Автоматического перезапуска не будет.',
         declined:'Ответ не отправлен. Закрой задание, чтобы создать новое.'
       }[row.state];
       if (row.label && row.state!=='pending') status.textContent=row.label+' · '+status.textContent;
       answer.textContent=row.answer || '';
       copy.hidden=!row.answer;
+      return true;
     } catch (error) {
       if (request===version) {
         status.textContent='Статус не подтверждён. '+(error instanceof TypeError?'Проверь соединение.':error.message);
@@ -135,15 +193,16 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     }
   }
   create.onclick=()=>{
+    if (!prompt.value.trim()) { prompt.focus(); return; }
     if (current.history?.[0]?.state==='unknown' && !confirm('Предыдущий запрос мог использовать лимит. Создать новое задание с отдельным расходом?')) return;
     const agent=computer.value && agents.find(a=>a.id===runner.value);
-    update({action:'create',task,prompt:prompt.value,device:computer.value || undefined,
+    update({action:'create',task,plan,version:revision,prompt:prompt.value,device:computer.value || undefined,
       engine,agent:agent?.id,revision:agent?.revision});
   };
   cancel.onclick=async()=>{
     if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенную программу. Продолжить?')) return;
     if (current.state==='done' && !confirm('Удалить личный ответ? В истории останется только статус.')) return;
-    await update({action:'cancel',task,id:current.id,state:current.state});
+    await update({action:'cancel',task,id:current.id,state:current.state,reject:Boolean(current.review)});
     if (local) await update();
   };
   clipboard.onclick=async()=>{
@@ -154,11 +213,15 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   return async(active,available)=>{
     clearTimeout(timer);
     box.hidden=!active;
+    intent.hidden=true;
+    prompt.closest('label').hidden=false;
+    answer.hidden=false;
+    if (!active && plan) choosePlan(false);
     panel.querySelector('[data-provider-note]').hidden=active;
     panel.querySelector('[data-send]').parentElement.hidden=active;
     if (active!==local) { answer.textContent=''; copy.hidden=true; }
     local=active;
-    if (!active) return;
+    if (!active) { version++; return; }
     agents=available;
     select.disabled=create.disabled=true;
     try {

@@ -996,11 +996,11 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-connect] .actions { flex-wrap:wrap }
 [data-connect] [data-refresh-code] { color:var(--subtle); background:transparent; border-color:transparent }
 [data-connect] [data-refresh-code]:hover { background:var(--hover) }
-[data-job-log] { border-top:1px solid var(--line); padding-top:10px; font-size:.84rem }
-[data-job-log] summary { display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; font-weight:500; color:var(--subtle) }
-[data-job-log] summary:hover { color:var(--ink) }
-[data-job-log] summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 6px 3px auto }
-[data-job-log][open] summary::after { transform:rotate(225deg); margin-bottom:-3px }
+:is([data-job-log],[data-plan-answer]) { border-top:1px solid var(--line); padding-top:10px; font-size:.84rem }
+:is([data-job-log],[data-plan-answer]) summary { display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; font-weight:500; color:var(--subtle) }
+:is([data-job-log],[data-plan-answer]) summary:hover { color:var(--ink) }
+:is([data-job-log],[data-plan-answer]) summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 6px 3px auto }
+:is([data-job-log],[data-plan-answer])[open] summary::after { transform:rotate(225deg); margin-bottom:-3px }
 [data-jobs] { max-height:190px; overflow:auto; margin:6px 0 }
 [data-jobs]>div { display:grid; grid-template-columns:1fr fit-content(48%); gap:3px 8px; padding:8px 0; overflow-wrap:anywhere; border-top:1px solid var(--line) }
 [data-jobs] small { grid-column:1/-1; font-variant-numeric:tabular-nums }
@@ -1020,3 +1020,16 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .agent-budget [data-budget] { width:76px }
 .agent-budget input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--purple) }
 [data-agent-list] [data-jobs] { font-size:.86rem }
+
+[data-intent] { display:flex; gap:4px; background:var(--field); border-radius:8px; padding:4px; border:1px solid var(--line) }
+[data-intent] button { flex:1; padding:7px 4px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:.86rem }
+[data-intent] button:hover { color:var(--ink) }
+[data-intent] button[aria-pressed=true] { background:var(--lav); color:var(--purple); font-weight:600 }
+[data-review] { display:grid; gap:8px; padding:12px; background:var(--field); border:1px solid var(--line); border-radius:10px; font-size:.88rem; overflow-wrap:anywhere }
+[data-review] p { margin:0 }
+[data-review] label { display:flex; align-items:start; gap:8px; padding:8px; border-radius:6px; cursor:pointer }
+[data-review] label:hover { background:var(--hover) }
+[data-review] label:has(:checked) { background:var(--lav); color:var(--ink) }
+[data-review] input[type=checkbox] { flex:none; height:16px; width:16px; min-height:0; margin:1px 0; accent-color:var(--purple) }
+.plan-warning { color:var(--amber) }
+[data-outcome=accepted] { color:var(--green); background:var(--mint) }

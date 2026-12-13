@@ -13,6 +13,7 @@ export function assistantPanel(extra='',task=false) {
       <p class="meta agent-persona" data-instructions hidden></p>
       <div data-report class="day-answer" hidden></div>
       ${extra}
+      ${task?'<div data-intent hidden role="group" aria-label="Результат поручения"><button type="button" aria-pressed="true">Ответ</button><button type="button" aria-pressed="false">План подзадач</button></div>':''}
       <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
       <p class="meta" data-provider-note>Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
       ${task?connectPanel:''}
@@ -24,7 +25,7 @@ export function assistantPanel(extra='',task=false) {
       </div>
       <div class="actions">${button('Отправить запрос','','data-send disabled','primary')}<span class="meta" data-model></span></div>
       <div role="status" class="day-answer"></div>
-      ${task?button('В черновик комментария','','data-to-comment hidden'):''}`,{attributes:'data-assistant',description:task?'Получить предложение по задаче':'Спланировать день или подготовить сводку'});
+      ${task?button('В черновик комментария','','data-to-comment hidden'):''}`,{attributes:'data-assistant',description:task?'Поручить план подзадач или получить ответ':'Спланировать день или подготовить сводку'});
 }
 
 export function bindAssistant(assistant,otherControls=[],form=null) {

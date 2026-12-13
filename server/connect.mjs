@@ -1,3 +1,4 @@
+import { proposedSteps } from './plans.mjs';
 import { taskExists, taskParams } from './tasks.mjs';
 import { visibleAgents } from './agents.mjs';
 import { json } from './http.mjs';
@@ -30,18 +31,35 @@ export async function connect(request,db,access,email,userId,creator) {
   const guard=params(access,email,creator,task);
   if (request.method==='GET') {
     const now=Date.now();
-    const {results}=await db.prepare(`SELECT id,state,label,answer,expires_at AS expires,created_at AS created,
+    const {results}=await db.prepare(`SELECT id,state,label,answer,plan_revision AS planRevision,expires_at AS expires,created_at AS created,
       started_at AS started,finished_at AS ended FROM studio_connect WHERE ${key} AND ${allowed}
-      UNION ALL SELECT id,state,label,NULL,NULL,created_at,started_at,ended_at FROM connect_history
+      UNION ALL SELECT id,state,label,NULL,NULL,NULL,created_at,started_at,ended_at FROM connect_history
       WHERE ${key} AND ended_at>? AND ${allowed} ORDER BY expires DESC,ended DESC LIMIT 21`)
       .bind(...ids,...guard,...ids,now-30*86400000,...guard).all();
     const live=results[0]?.expires!=null && results[0].expires>now ? results.shift():null;
+    if (live?.planRevision!=null && live.state==='done') {
+      const row=await db.prepare('SELECT revision,payload FROM studio_tasks WHERE studio_id=? AND task_id=?').bind(access.id,task).first();
+      if (row) {
+        const card=JSON.parse(row.payload);
+        live.review={version:row.revision,changed:row.revision!==live.planRevision,
+          existing:(card.subtasks??[]).map(s=>s.title),choices:proposedSteps(live.answer,card)};
+      }
+    }
     const history=results.slice(0,20).map(({state,created,started,ended,expires,label})=>({
       state:state==='claimed'?'unknown':state==='pending'?'expired':state,created,started,label,ended:ended??expires
     }));
     return json({...live,state:live?.state??'empty',history});
   }
   if (body?.action==='cancel' && typeof body.id==='string') {
+    if (body.reject===true && body.state==='done') {
+      const [removed]=await db.batch([
+        {sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND state='done' AND plan_revision IS NOT NULL AND ${allowed}`,
+          args:[...ids,body.id,...guard]},
+        {sql:`UPDATE connect_history SET state='rejected',ended_at=? WHERE ${key} AND id=? AND state='done' AND changes()=1`,
+          args:[Date.now(),...ids,body.id]}
+      ]);
+      return removed.rowsAffected?json({state:'empty'}):expired();
+    }
     const result=await db.prepare(`DELETE FROM studio_connect WHERE ${key} AND id=? AND (? IS NULL OR state=?)`)
       .bind(...ids,body.id,body.state??null,body.state??null).run();
     return result.meta.changes?json({state:'empty'}):expired();
@@ -69,16 +87,20 @@ export async function connect(request,db,access,email,userId,creator) {
     }
     label=(engine==='opencode'?(agent?agent.name+' · ':'')+'OpenCode':agent?.name || 'Codex')+' · '+device.name;
   }
+  const plan=body.plan===true;
+  const snapshot=plan && await db.prepare('SELECT revision FROM studio_tasks WHERE studio_id=? AND task_id=?').bind(access.id,task).first();
+  if (plan && (!snapshot || !Number.isSafeInteger(body.version) || body.version<snapshot.revision))
+    return json({message:'Задача изменилась. Открой её заново и проверь текст поручения.'},409);
   const id=crypto.randomUUID(), code=device?undefined:token(), expires=Date.now()+(device?1800000:600000);
   await db.prepare('DELETE FROM studio_connect WHERE expires_at<=?').bind(Date.now()).run();
   const result=await db.prepare(`INSERT INTO studio_connect
-    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision,created_at,engine)
-    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,? WHERE ${allowed}
+    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision,created_at,engine,plan_revision)
+    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,? WHERE ${allowed}
       AND (? IS NULL OR EXISTS (SELECT 1 FROM connect_devices WHERE id=? AND user_id=?))
       AND (? IS NULL OR EXISTS (SELECT 1 FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))
     ON CONFLICT(studio_id,user_id,task_id) DO NOTHING`)
     .bind(...ids,email,access.role,id,code?await digest(code):null,agent?agent.persona+'\n\n'+prompt:prompt,expires,
-      device?.id??null,label,agent?.id??null,agent?.revision??null,Date.now(),engine,...guard,device?.id??null,device?.id??null,userId,
+      device?.id??null,label,agent?.id??null,agent?.revision??null,Date.now(),engine,plan?snapshot.revision:null,...guard,device?.id??null,device?.id??null,userId,
       agent?.id??null,access.id,agent?.id??null,agent?.revision??null).run();
   return result.meta.changes?json({id,state:'pending',label,code,expires}):
     json({message:'Обнови статус или проверь, что задача сохранена.'},409);

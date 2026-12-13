@@ -1,3 +1,4 @@
+import { checkPlan } from './plans.mjs';
 import { json } from './http.mjs';
 import { studioTaskAssignees, studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 
@@ -20,7 +21,7 @@ const conflict=()=>json({code:'workspace_conflict',message:'Карточка и�
 // The snapshot and the task operation are committed in one database batch.
 // A random write ID gates every dependent statement if another transaction wins.
 export async function writeTask(db,access,email,userId,creator,input) {
-  const {revision,task,action,before=null}=input ?? {};
+  const {revision,task,action,before=null,review}=input ?? {};
   const studio=access.id;
   const create=action==='create', remove=action==='delete', move=action==='move';
   if (access.hiddenModules.includes('tasks')) return json({code:'module_disabled',modules:['tasks'],message:'Модуль задач выключен.'},409);
@@ -31,6 +32,7 @@ export async function writeTask(db,access,email,userId,creator,input) {
       (!remove && (typeof task.title!=='string' || !task.title.trim() || invalidSubtasks(task)))) {
     return json({message:'Проверь задачу и её шаги.'},400);
   }
+  if (review && action!=='update') return conflict();
   const permissions=[...studioWriteParams(access,email,creator),studio,0,'["tasks"]'];
   const guard=`${studioWriteAllowed} AND ${workspaceModulesAllowed}`;
   const info=JSON.stringify({at:Date.now(),author:email,modules:['tasks'],card:task.id,operation:crypto.randomUUID()});
@@ -65,6 +67,8 @@ export async function writeTask(db,access,email,userId,creator,input) {
         (create ? row.payload!==null : !row.payload) ||
         (move && before!==null && row.anchor===null) || (remove && row.linked)) return conflict();
     const prior=row.payload && JSON.parse(row.payload);
+    if (review && !await checkPlan(db,studio,userId,prior,task,row.revision,review))
+      return json({message:'План изменился или закрыт. Обнови задачу и повторно проверь выбранные шаги.'},409);
     if (!remove) {
       if (task.assigneeId!==prior?.assigneeId && !await eligible()) return unavailable();
       if (task.project && task.project!==prior?.project && !row.project_exists) return conflict();
@@ -104,6 +108,13 @@ export async function writeTask(db,access,email,userId,creator,input) {
       }
       add('UPDATE studio_tasks SET payload=?,position=?,revision=?,change_info=NULL WHERE studio_id=? AND task_id=?',
         payload,position,next,studio,task.id);
+    }
+    if (review) {
+      // The same transaction consumes the live result, archives it and saves the task.
+      batch[0].sql+=" AND EXISTS(SELECT 1 FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='done' AND expires_at>?)";
+      batch[0].args.push(studio,userId,task.id,review.id,Date.now());
+      add('DELETE FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=? AND id=?',studio,userId,task.id,review.id);
+      add("UPDATE connect_history SET state='accepted',ended_at=? WHERE studio_id=? AND user_id=? AND id=?",Date.now(),studio,userId,review.id);
     }
     const [saved]=await db.batch(batch);
     if (!saved.rowsAffected) continue;
