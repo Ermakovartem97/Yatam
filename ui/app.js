@@ -1,3 +1,4 @@
+import { bindRail } from './core/rail.js';
 import { configureWorkspace, syncWorkspace, report } from './core/store.js';
 import { refreshRail, render } from './core/navigation.js';
 import { bindProfile, loadProfile } from './core/profile.js';
@@ -19,6 +20,7 @@ import './workspace/actions.js';
 import './core/command.js';
 
 if (!await showHostedEntry()) {
+  bindRail();
   bindProfile({refresh:()=>{ render(); renderWidgets(); },renderRail:refreshRail});
   bindStudioTeam(main,refreshRail);
   bindModuleSettings(main,refreshRail);

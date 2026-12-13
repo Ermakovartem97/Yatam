@@ -9,10 +9,10 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <aside class="sidebar">
+  <aside class="sidebar" id="studio-rail">
     <button class="brand" data-route="overview" aria-label="Yatam · Главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span class="brand-name">Yatam</span></button>
     <details class="studio-switcher" id="studio-switcher">
-      <summary aria-label="Сменить студию"><span class="studio-switcher-copy"><small>Сменить студию</small><span class="studio-switcher-name">Выбрать студию</span></span><span class="studio-switcher-arrow" aria-hidden="true"></span></summary>
+      <summary aria-label="Сменить студию"><svg class="studio-symbol" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span class="studio-switcher-copy"><small>Сменить студию</small><span class="studio-switcher-name">Выбрать студию</span></span><span class="studio-switcher-arrow" aria-hidden="true"></span></summary>
       <div class="studio-switcher-menu"><div class="studio-switcher-list"></div><button type="button" class="studio-switch-create" data-studio-create>＋ Создать студию</button><button type="button" class="studio-switch-create" data-studio-directory>Все студии</button><button type="button" class="studio-switch-create" data-studio-directory="join">Подключиться к студии</button></div>
     </details>
     <button class="button command-trigger" type="button" data-action="command" aria-label="Быстрый поиск" aria-keyshortcuts="Control+k Meta+k"><span class="search-glyph" aria-hidden="true"></span><span class="command-label">Поиск</span><kbd aria-hidden="true">Ctrl K</kbd></button>
@@ -33,6 +33,7 @@
       </details>
     </section>
     <header class="topbar">
+      <button id="rail-toggle" type="button" aria-controls="studio-rail" aria-expanded="true" aria-label="Свернуть меню"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
       <div id="crumb"></div>
       <div class="top-actions">
         <button class="button quiet studio-onboarding-profile" type="button" data-route="profile">Личный кабинет</button>

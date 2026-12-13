@@ -75,6 +75,30 @@ try {
   await a.goto(origin+'/?studio=main#tasks');
   await a.waitForSelector('[data-action="tasks:csv"]',{visible:true});
   await a.setViewport({width:1920,height:960});
+  await a.waitForSelector('.rail-link[data-route="project/project"]');
+  const menuWidth=()=>a.$eval('#studio-rail',node=>node.offsetWidth);
+  const expanded=await menuWidth();
+  await a.focus('#rail-toggle');
+  await a.keyboard.press('Enter');
+  assert.ok(await menuWidth()<expanded);
+  await a.reload();
+  await a.waitForSelector('#rail-toggle[aria-expanded="false"]');
+  for (const selector of ['.brand','#studio-switcher summary','.command-trigger','#profile-shortcut','#nav [data-route=tasks]']) {
+    await a.waitForSelector(selector,{visible:true});
+  }
+  await a.click('#rail-toggle');
+  assert.equal(await menuWidth(),expanded);
+  await a.click('.rail-link');
+  await a.waitForSelector('.rail-link[aria-current="location"]');
+  await a.setViewport({width:360,height:720});
+  await a.evaluate(()=>location.hash='finance');
+  await a.waitForSelector('#nav [data-route=finance][aria-current]');
+  assert.ok(await a.$eval('#nav [aria-current]',node=>{
+    const rect=node.getBoundingClientRect();
+    return rect.left>=0 && rect.right<=innerWidth && document.documentElement.scrollWidth===innerWidth;
+  }));
+  await a.setViewport({width:1920,height:960});
+  await a.click('#nav [data-route=tasks]');
   const board='#task-results';
   const card='[data-task-card="one"]';
   const lane=id=>'[data-column="'+id+'"]';

@@ -140,6 +140,15 @@ export default {
     return project ? projectPage(resolvedRecord('projects',project),tab)
       : heading('Проект недоступен','Этот проект больше не найден.', '<button class="button" data-route="projects">К проектам</button>');
   },
+  shortcuts({page,id}) {
+    const links=data.projects.slice(0,5);
+    const current=page==='project' && lookup('projects',id);
+    if (current && !links.some(item=>item.id===id)) links[4]=current;
+    return {title:'К проектам',links:links.map(project=>({
+      route:'project/'+project.id,label:resolvedRecord('projects',project).name,
+      active:page==='project' && project.id===id,
+    }))};
+  },
   routeTitle({id}) { return id ? lookup('projects',id)?.name : undefined; },
   create:{label:'Проект',action:'project'},
   projectSections:{start:{title:'Начало работы',render:projectSetupScreen},map:{title:'Карта сервисов',render:mapPage},github:{title:'GitHub',render:projectGitHub}},

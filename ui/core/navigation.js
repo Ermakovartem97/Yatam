@@ -1,3 +1,4 @@
+import { railIcon, railLinks } from './rail.js';
 import { loadConnections } from './connections.js';
 import { data, persist } from './store.js';
 import { $, badge, button, card, empty, esc, heading, main } from './ui.js';
@@ -70,11 +71,16 @@ export function refreshRail() {
   linkShortcut.hidden=!(settings && current.page!=='module-settings' && active?.records && enabled.includes(active));
   if (linkShortcut.hidden) delete linkShortcut.dataset.route;
   else linkShortcut.dataset.route='module-settings/'+active.id;
-  $('#nav').innerHTML=(enabled.length || settings ? `<div class="nav-caption"><span class="nav-label">Пространство</span>
-    ${settings?`<button type="button" class="nav-module-settings" data-route="profile/modules" aria-label="Настроить модули" title="Настроить модули"><span aria-hidden="true">⚙</span></button>`:''}</div>`:'') + enabled.map(item=>{
+  const nav=$('#nav');
+  nav.innerHTML=(enabled.length || settings ? `<div class="nav-caption"><span class="nav-label">Пространство</span>
+    ${settings?`<button type="button" class="nav-module-settings" data-route="profile/modules" aria-label="Настроить модули" title="Настроить модули">${railIcon('settings')}</button>`:''}</div>`:'') + enabled.map(item=>{
     const count=item.count?.();
-    return `<button class="nav-btn" data-route="${esc(item.id)}" ${active===item?'aria-current="page"':''}><span class="ico" aria-hidden="true">${esc(item.icon)}</span>${esc(item.title)}${count===undefined?'':`<small>${esc(count)}</small>`}</button>`;
-  }).join('');
+    return `<button class="nav-btn" title="${esc(item.title)}" data-route="${esc(item.id)}" ${active===item?'aria-current="page"':''}><span class="ico" aria-hidden="true">${railIcon(item.id,item.icon)}</span><span class="nav-title">${esc(item.title)}</span>${count===undefined?'':`<small>${esc(count)}</small>`}</button>`;
+  }).join('') + railLinks(enabled,current);
+  const selected=nav.querySelector('[aria-current="page"]');
+  if (selected && nav.scrollWidth>nav.clientWidth) {
+    nav.scrollLeft=selected.offsetLeft-nav.offsetLeft+(selected.offsetWidth-nav.clientWidth)/2;
+  }
 }
 
 export function render() {
