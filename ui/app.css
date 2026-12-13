@@ -1106,3 +1106,24 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .plan-field small { display:block; margin-top:2px; font-size:.78rem; color:var(--muted) }
 .plan-field small:nth-of-type(2) { color:var(--green) }
 [data-plan-journal] [data-jobs] { max-height:300px }
+
+/* Keyboard entry and compact Connect actions */
+.skip-main { position:fixed; z-index:9999; inset:8px auto auto 8px; padding:12px 16px; background:var(--raised); color:var(--ink); border:1px solid var(--purple); border-radius:8px }
+.skip-main:not(:focus) { transform:translateY(-160%) }
+summary:focus-visible, [data-review]:focus-visible, #main:focus-visible { outline:2px solid var(--purple); outline-offset:-2px }
+[data-devices], [data-connect] { overflow-wrap:anywhere; min-width:0 }
+[data-devices] .connection-row { justify-content:space-between; gap:8px }
+[data-device-guide] { margin-top:12px; font-size:.86rem }
+[data-device-guide] ol { padding-left:20px; margin:4px 0 12px; color:var(--subtle); line-height:1.55 }
+[data-device-guide] li + li { margin-top:8px }
+[data-device-guide] a, [data-setup] { color:var(--purple); text-underline-offset:4px }
+[data-setup] { grid-column:1/-1; justify-self:start }
+[data-review] [data-count]:empty { display:none }
+[data-review] label:focus-within { outline:2px solid var(--purple) }
+[data-review] label input:focus-visible { outline:none }
+@media (max-width:560px) {
+  [data-connect] .actions, [data-review] .actions { display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
+  :is([data-connect],[data-devices],[data-assistant]) .button { min-height:40px; white-space:normal; height:auto; padding:8px 12px }
+  [data-review] label { min-height:44px }
+  [data-assistant] :is(select,textarea) { max-width:100%; min-width:0 }
+}

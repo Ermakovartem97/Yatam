@@ -24,9 +24,9 @@ export function assistantPanel(extra='',task=false) {
         ${button('Забыть ключ','','data-forget hidden','quiet')}
         <p class="meta">Запрос оплачиваешь ты. Сервер Yatam передаст ключ провайдеру при отправке запроса. В базе ключ не сохраняется.</p>
       </div>
-      <div class="actions">${button('Отправить запрос','','data-send disabled','primary')}<span class="meta" data-model></span></div>
+      <div class="actions">${button('Отправить запрос','','data-send disabled','primary')}<span class="meta" aria-live="polite" data-model></span>${button('Повторить','','data-retry-agents hidden','quiet')}</div>
       ${task?connectPanel:''}
-      <div role="status" class="day-answer"></div>
+      <div role="status" tabindex="-1" class="day-answer"></div>
       ${task?button('В черновик комментария','','data-to-comment hidden'):''}`,{attributes:'data-assistant',description:task?'Поручить план подзадач или получить ответ':'Спланировать день или подготовить сводку'});
 }
 
@@ -70,9 +70,13 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     remember.checked=false;
   }
   forget.onclick=()=>{ tabKeys.delete(keyId); showKey(); key.focus(); };
+  const retry=panel.querySelector('[data-retry-agents]');
+  retry.onclick=loadAgents;
   async function loadAgents() {
     if (!assistant.open) { key.value=''; return; }
     if (busy) return;
+    const returnFocus=document.activeElement===retry;
+    retry.hidden=true;
     connection=null;
     send.disabled=true;
     agentSelect.disabled=true;
@@ -109,7 +113,11 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       agentSelect.onchange=choose;
       agentSelect.disabled=false;
       choose();
-    } catch (error) { model.textContent=error instanceof TypeError?'Нет связи со студией.':error.message; }
+    } catch (error) {
+      model.textContent=error instanceof TypeError?'Нет связи со студией.':error.message;
+      retry.hidden=false;
+    }
+    if (returnFocus && assistant.open && document.activeElement===document.body) (retry.hidden?agentSelect:retry).focus();
   }
   assistant.ontoggle=loadAgents;
   if (assistant.open) loadAgents();
@@ -118,6 +126,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     if (!prompt.value.trim()) return prompt.focus();
     const token=selected?.personal && !credential ? tabKeys.get(keyId) || key.value.trim() : undefined;
     if (selected?.personal && !credential && !token) { key.focus(); return; }
+    const restore=document.activeElement===send;
     const plan=jobs?.request();
     const keep=remember.checked;
     key.value='';
@@ -139,6 +148,14 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       if (plan) { clearTimeout(pending); await jobs.refresh(); }
       if (!panel.hasAttribute('data-job-active')) answer.textContent=error instanceof TypeError?'Нет связи со студией. Проверь статус перед новым запуском.':error.message;
     }
-    finally { clearTimeout(pending); busy=false; controls.forEach(control=>control.disabled=false); }
+    finally {
+      clearTimeout(pending);
+      busy=false;
+      controls.forEach(control=>control.disabled=false);
+      if (restore && panel.open && [document.body,panel.closest('dialog')].includes(document.activeElement)) {
+        const result=panel.querySelector('[data-review]:not([hidden]),[data-job-active] [data-refresh-code]:not([hidden])');
+        (result || answer).focus();
+      }
+    }
   };
 }

@@ -1,3 +1,4 @@
+import { checkUsability, reach } from './usability.mjs';
 import { checkDesk } from './desk.mjs';
 import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
@@ -53,6 +54,7 @@ try {
   const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
   assert.equal(seed.status,200);
   await checkShell(browser,origin);
+  await checkUsability(browser,origin);
   const a=await browser.newPage(),b=await browser.newPage(),errors=[];
   for (const page of [a,b]) {
     page.setDefaultTimeout(10000);
@@ -205,43 +207,60 @@ try {
     body:JSON.stringify({action:'pair',name:'Test PC',hash})});
   const device=await paired.json();
   await post('connect-client',{action:'activate',secret,id:device.id,opencode:true});
-  await edit(a,'one','saved title');
-  await a.click('dialog [data-assistant] summary');
-  await a.waitForSelector('dialog [data-agent]:enabled');
-  await a.select('dialog [data-agent]','connect');
+  await a.bringToFront();
+  await a.goto(origin+'/?studio=main#overview');
+  await a.reload();
+  await reach(a,'.day-switch button:nth-child(2):enabled','Enter');
+  await reach(a,'[data-focus] .row-link[data-id="one"]','Enter');
+  await reach(a,'dialog [data-assistant] summary','Enter');
+  await a.setRequestInterception(true);
+  const offline=req=>req.url().includes('view=devices')?req.abort():req.continue();
+  a.on('request',offline);
+  await reach(a,'dialog [data-agent]:enabled','End');
+  await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('Не удалось загрузить компьютеры'));
+  await a.setRequestInterception(false);
+  a.off('request',offline);
+  await reach(a,'dialog [data-refresh-code]','Enter');
   await a.waitForSelector('dialog [data-job-log] summary',{visible:true});
-  await a.click('dialog [data-job-log] summary');
+  await reach(a,'dialog [data-job-log] summary','Enter');
   const log=await a.$eval('dialog [data-jobs]',node=>node.innerText);
   assert.match(log,/Доставлено/);
   assert.doesNotMatch(log,/private/);
   const program='dialog [data-engine=opencode]';
   await a.waitForSelector(program,{visible:true});
   await a.setViewport({width:390,height:844});
-  await a.focus(program);
+  await reach(a,program);
   await a.keyboard.press('Space');
   await a.waitForSelector(program+'[aria-pressed=true]');
   assert.match(await a.$eval('dialog [data-help]',el=>el.innerText),/обучения/);
   assert.ok(await a.$eval('dialog [data-connect]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<390));
   await a.setViewport({width:1280,height:900});
-  await a.click('dialog [data-intent] button:last-child');
-  await a.click('dialog [data-create-code]');
+  await reach(a,'dialog [data-intent] button:last-child','Space');
+  await reach(a,'dialog [data-create-code]','Enter');
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
   const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});
   assert.equal(picked.engine,'opencode');
   assert.match(picked.prompt,/Составь план/);
   await post('connect-client',{action:'start',code:picked.receipt});
   await post('connect-client',{action:'finish',code:picked.receipt,answer:'- Проверить форму регистрации с очень длинным адресом электронной почты и убедиться, что сообщение об ошибке видно целиком\n- Проверить пароль'});
-  await a.click('dialog [data-refresh-code]');
+  await reach(a,'dialog [data-refresh-code]','Enter');
   const check='dialog [data-review] label:last-of-type input';
   await a.waitForSelector(check,{visible:true});
-  await a.focus(check);
+  assert.ok(await a.$eval('dialog [data-review]',e=>document.activeElement===e));
+  await reach(a,check);
   await a.keyboard.press('Space');
   await a.waitForSelector('dialog [data-accept]',{visible:true});
-  for (const width of [390,1280]) {
+  for (const width of [360,1280]) {
     await a.setViewport({width,height:900});
+    await a.$eval('dialog [data-accept]',el=>el.scrollIntoView({block:'center'}));
+    assert.ok(await a.$eval('dialog [data-accept]',el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=0 && r.right<=innerWidth && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
     assert.ok(await a.$eval('dialog [data-review]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<innerWidth));
   }
-  await a.click('dialog [data-accept]');
+  assert.match(await a.$eval('dialog [data-count]',e=>e.textContent),/1/);
+  await reach(a,'dialog [data-accept]','Enter');
   await a.waitForSelector('dialog[open]',{hidden:true});
   const afterPlan=await (await fetch(endpoint)).json();
   assert.deepEqual(afterPlan.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль']);

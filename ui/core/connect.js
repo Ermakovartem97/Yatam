@@ -13,6 +13,7 @@ export const connectPanel=`<div data-connect hidden>
     </div>
     <p class="meta" data-preview></p>
     <p class="meta" data-help></p>
+    <a data-setup href="#profile/connections" target="_blank" rel="noopener">Подключить компьютер ↗</a>
   </div>
   <div class="actions">
     ${button('Создать код','','data-create-code','primary')}
@@ -21,7 +22,7 @@ export const connectPanel=`<div data-connect hidden>
     ${button('Отменить','','data-cancel-code hidden')}
   </div>
   <div data-state class="day-answer" aria-live="polite"></div>
-  <section data-review hidden></section>
+  <section data-review tabindex="-1" aria-label="Проверка плана" hidden></section>
   <details data-job-log hidden>
     <summary>История заданий</summary>
     <div data-jobs></div>
@@ -85,11 +86,17 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       ${comparison}
       ${choices.length?'<p class="meta">Выбери новые подзадачи. Исполнитель останется прежним.</p>':comparison?'':'<p class="meta">Новых пунктов не найдено. Проверь текст ответа ниже.</p>'}
       ${choices.map((title,i)=>`<label><input type="checkbox" value="${i}" ${stale?'disabled':''}><span>${esc(title)}</span></label>`).join('')}
+      <span class="meta" aria-live="polite" data-count></span>
       <div class="actions">${button('Принять и сохранить задачу','','data-accept hidden','primary')}
       ${button('На доработку','','data-revise','quiet')}</div>
       <details data-plan-answer><summary>Полный ответ</summary><div class="day-answer">${esc(row.answer)}</div></details>`;
     const accept=review.querySelector('[data-accept]');
-    review.onchange=()=>{accept.hidden=!review.querySelector('input:checked');};
+    review.onchange=()=>{
+      const count=review.querySelectorAll('input:checked').length;
+      accept.hidden=!count;
+      review.querySelector('[data-count]').textContent=count?'Выбрано изменений · '+count:'';
+    };
+    review.onchange();
     accept.onclick=()=>{
       const indices=[...review.querySelectorAll('input:checked:not([data-plan-field])')].map(el=>Number(el.value));
       const keys=[...review.querySelectorAll('[data-plan-field]:checked')].map(el=>el.dataset.planField);
@@ -133,6 +140,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   }
   function describe() {
     const linked=Boolean(computer.value);
+    box.querySelector('[data-setup]').hidden=linked;
     box.querySelector('[data-persona]').hidden=box.querySelector('[data-program]').hidden=!linked;
     const available=linked && devices.find(d=>d.id===computer.value)?.opencode;
     if (!available) engine='codex';
@@ -168,6 +176,9 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   async function update(body,quiet=false,initial=null) {
     clearTimeout(timer);
     const request=++version;
+    const origin=document.activeElement;
+    const restore=!quiet && (box.contains(origin) || origin===select);
+    let next=origin;
     if (!quiet) {
       select.disabled=true;
       box.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -181,6 +192,9 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       if (body?.action==='cancel') form.dispatchEvent(new Event('plan-closed'));
       const log=row.history || [];
       showReview(row);
+      if (row.review) next=review;
+      else if (row.id) next=box.querySelector('[data-refresh-code]');
+      else if (origin!==select && !row.id) next=local?create:select;
       showHistory(row.ended && !row.review?[row,...log].slice(0,20):log);
       create.hidden=!local || Boolean(row.id);
       cancel.hidden=!row.id;
@@ -207,6 +221,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       return true;
     } catch (error) {
       if (request===version) {
+        next=box.querySelector('[data-refresh-code]');
         status.textContent='Статус не подтверждён. '+(error instanceof TypeError?'Проверь соединение.':error.message);
         box.hidden=false;
         box.querySelector('[data-refresh-code]').hidden=false;
@@ -218,6 +233,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       if (!quiet && request===version) {
         select.disabled=false;
         box.querySelectorAll('button').forEach(b=>b.disabled=false);
+        if (restore && panel.open && [origin,document.body,form.closest('dialog')].includes(document.activeElement)) next.focus();
       }
     }
   }
@@ -250,15 +266,29 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       describe();
       return update(undefined,false,initial);
     }
+    const restore=select===document.activeElement || box.contains(document.activeElement);
     select.disabled=create.disabled=true;
     try {
-      devices=(await (await fetch('/api/profile?view=devices')).json()).devices;
+      const response=await fetch('/api/profile?view=devices',{cache:'no-store'});
+      if (!response.ok) throw Error();
+      devices=(await response.json()).devices;
+      box.querySelector('[data-refresh-code]').onclick=()=>update();
       computer.innerHTML=options(Object.fromEntries([...devices.map(d=>[d.id,d.name+(Date.now()-d.seen<120000?' · На связи':' · Не в сети')]),['','Вручную · один код']]),computer.value || devices[0]?.id);
       runner.innerHTML=options(Object.fromEntries([['','Без агента'],...agents.map(a=>[a.id,a.name])]),runner.value);
       describe();
       await update(undefined,false,initial);
-    } catch { box.hidden=false; create.hidden=true; status.textContent='Не удалось загрузить компьютеры. Открой помощника ещё раз.'; }
-    finally { select.disabled=false; }
+    } catch {
+      box.hidden=false;
+      box.querySelector('[data-target]').hidden=create.hidden=cancel.hidden=clipboard.hidden=true;
+      status.textContent='Не удалось загрузить компьютеры. Проверь связь и обнови статус.';
+      const retry=box.querySelector('[data-refresh-code]');
+      retry.hidden=retry.disabled=false;
+      retry.onclick=()=>choose(true,available);
+    } finally {
+      select.disabled=false;
+      if (restore && panel.open && [document.body,form.closest('dialog')].includes(document.activeElement))
+        (select.closest('label').hidden?box.querySelector('[data-refresh-code]'):select).focus();
+    }
   }
   return {
     choose,

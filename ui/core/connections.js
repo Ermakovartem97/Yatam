@@ -1,4 +1,4 @@
-import { button, esc } from './ui.js';
+import { button, disclosure, esc } from './ui.js';
 
 export async function personalCatalog(change) {
   const response=await fetch('/api/profile?view=connections',{cache:'no-store',...(change?{
@@ -19,7 +19,7 @@ export async function loadConnections(root,notice='') {
     <section class="connection" data-devices></section>
     <p class="meta connections-status" role="status">Загружаем подключения…</p>`;
   loadDevices(root.querySelector('[data-devices]'));
-  const status=root.querySelector('[role=status]');
+  const status=root.querySelector('.connections-status');
   try {
     const {ready,providers,saved}=await personalCatalog();
     if (request!==root.dataset.request || !status.isConnected) return;
@@ -91,21 +91,45 @@ export async function loadConnections(root,notice='') {
 }
 
 async function loadDevices(box,remove) {
-  box.innerHTML='<strong>Yatam Connect · Windows</strong>　<a href="https://github.com/Ermakovartem97/Yatam/tree/main/connect" target="_blank" rel="noopener">Установить ↗</a>';
+  const restore=box.contains(document.activeElement);
+  box.innerHTML=`<div class="connection-row"><strong>Yatam Connect · Windows</strong>
+    ${button('Обновить','','data-sync-devices disabled','quiet')}</div>
+    <p class="meta" role="status">Проверяем компьютеры…</p>
+    ${disclosure('Подключить компьютер',`
+      <ol>
+        <li>На Windows x64 установи Codex CLI и войди через ChatGPT.</li>
+        <li><a href="https://github.com/Ermakovartem97/Yatam/archive/refs/heads/main.zip">Скачай ZIP с GitHub</a>, распакуй и запусти <code>connect\\install.cmd</code>. Тестовая сборка без подписи. Нужен .NET Framework 4.8.</li>
+        <li>В Connect выбери «Подключить». Сверь код в двух окнах и подтверди аккаунт. Затем обнови список здесь.</li>
+      </ol>
+      <a href="https://github.com/Ermakovartem97/Yatam/tree/main/connect" target="_blank" rel="noopener">Инструкция и OpenCode ↗</a>
+    `,{attributes:'data-device-guide'})}`;
+  const sync=box.querySelector('[data-sync-devices]');
+  const guide=box.querySelector('details');
+  const status=box.querySelector('[role=status]');
+  sync.onclick=()=>loadDevices(box);
   try {
     const path='/api/profile?view=devices';
     if (remove) {
       const result=await fetch(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove',id:remove})});
-      if (!result.ok) throw Error('Не удалось отключить устройство.');
+      if (!result.ok) throw Error();
     }
-    const {devices}=await (await fetch(path)).json();
-    box.insertAdjacentHTML('beforeend',devices.map(d=>`<div class="connection-row"><div>${esc(d.name)}
+    const response=await fetch(path,{cache:'no-store'});
+    if (!response.ok) throw Error();
+    const {devices}=await response.json();
+    status.textContent=devices.length?'Подключено · '+devices.length:'Пока нет компьютеров. Подключи свой, чтобы поручать задачи из браузера без одноразовых кодов.';
+    guide.open=!devices.length;
+    guide.insertAdjacentHTML('beforebegin',devices.map(d=>`<div class="connection-row"><div>${esc(d.name)}
       <div class="meta">${Date.now()-d.seen<120000?'На связи':'Последняя связь · '+new Date(d.seen).toLocaleString('ru')}</div></div>
-      ${button('Отключить','','data-unpair="'+esc(d.id)+'"','danger quiet')}</div>`).join('') ||
-      '<p class="meta">Запусти приложение и подтверди привязку в браузере. Задачи можно будет отправлять из любой твоей студии.</p>');
+      ${button('Отключить','','data-unpair="'+esc(d.id)+'"','danger quiet')}</div>`).join(''));
     box.onclick=e=>{
       const id=e.target.closest('[data-unpair]')?.dataset.unpair;
       if (id && confirm('Отключить компьютер и отменить его незавершённые передачи во всех студиях?')) loadDevices(box,id);
     };
-  } catch { box.insertAdjacentHTML('beforeend','<p>Проверь связь с сервером и открой раздел снова.</p>'); }
+  } catch {
+    status.textContent=remove?'Отключение не подтверждено. Обнови список компьютеров.':'Не удалось проверить компьютеры. Проверь связь и повтори попытку.';
+    sync.textContent='Обновить список';
+  } finally {
+    sync.disabled=false;
+    if (restore && document.activeElement===document.body) sync.focus();
+  }
 }

@@ -52,6 +52,9 @@ class Connect : ApplicationContext {
         var menu=new ContextMenuStrip();
         menu.Items.Add(status);
         menu.Items.Add("Открыть Yatam",null,(s,e)=>Process.Start(Site));
+        menu.Items.Add("Мои подключения",null,(s,e)=>Process.Start(Site.TrimEnd('/')+"/#profile/connections"));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(link);
         menu.Items.Add(saved);
         saved.Click+=(s,e)=>InspectPending();
         menu.Items.Add(diagnostics);
@@ -64,8 +67,8 @@ class Connect : ApplicationContext {
             try { Startup.Set(Application.ExecutablePath,!startup.Checked); }
             catch(Exception) { MessageBox.Show("Windows не разрешила изменить автозапуск.","Yatam Connect"); }
         };
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(startup);
-        menu.Items.Add(link);
         menu.Items.Add("Выход",null,(s,e)=>{ if(!busy || Confirm("Выйти из Connect?","Текущая передача может прерваться.","Выйти")) ExitThread(); });
         icon.ContextMenuStrip=menu;
         using(var tile=new Bitmap(32,32))
@@ -107,6 +110,7 @@ class Connect : ApplicationContext {
     void Set(string text) {
         status.Text=text.Replace("&","&&");
         icon.Text="Yatam Connect · "+text.Substring(0,Math.Min(text.Length,44));
+        pause.Visible=check.Visible=id!=null;
         pause.Enabled=id!=null && !busy;
         check.Enabled=pause.Enabled && !paused && !blocked;
         saved.Visible=pending!=null;

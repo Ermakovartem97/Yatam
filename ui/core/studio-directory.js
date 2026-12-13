@@ -233,6 +233,7 @@ export function bindStudioDirectory() {
     if (!picker.contains(event.target)) picker.open=false;
     if (!event.target.closest('[data-studio-create]') || dialog.open || !canLeaveStudio()) return;
     picker.open=false;
+    picker.querySelector('summary').focus();
     dialog.innerHTML=`<form id="studio-create" class="dialog-inner" data-studio-create-form>
       <h2 id="dialog-title">Новая студия</h2><label>Название<input name="name" required maxlength="80" placeholder="Например, Север" autocomplete="off"></label>
       <p class="dialog-error" data-create-error role="alert" hidden></p><div class="dialog-actions"><div></div><div class="actions">${button('Отмена','close')}<button class="button primary" type="submit">Создать студию</button></div></div></form>`;
@@ -263,6 +264,13 @@ export function bindStudioDirectory() {
     const submit=form.querySelector('button[type="submit"]');
     if (submit.disabled) return;
     const errorField=form.querySelector('[data-create-error]');
+    const name=form.elements.name;
+    if (!name.value.trim()) {
+      errorField.textContent='Укажи название студии.';
+      errorField.hidden=false;
+      name.focus();
+      return;
+    }
     errorField.hidden=true;
     submit.disabled=true;
     const label=submit.textContent;
@@ -272,9 +280,10 @@ export function bindStudioDirectory() {
       const {studio}=await requestDirectory({id:form.dataset.id,name:form.elements.name.value});
       location.assign(studioUrl(studio.id));
     } catch (error) {
-      errorField.textContent=error.message;
+      errorField.textContent=error instanceof TypeError?'Нет связи. Проверь интернет и повтори создание. Название сохранено.':error.message;
       errorField.hidden=false;
       submit.disabled=false;
+      if (form.isConnected) name.focus();
       submit.textContent=label;
     }
   });

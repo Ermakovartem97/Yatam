@@ -12,6 +12,7 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <button type="button" class="skip-main">К содержимому</button>
   <aside class="sidebar" id="studio-rail">
     <button class="brand" data-route="overview" aria-label="Yatam · Главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span class="brand-name">Yatam</span></button>
     <details class="studio-switcher" id="studio-switcher">
@@ -46,7 +47,7 @@
       </div>
     </header>
     <div id="studio-sync-note" class="studio-sync-note" role="status" hidden></div>
-    <main id="main"><p>Загружаю пространство…</p></main>
+    <main id="main" tabindex="-1"><p>Загружаю пространство…</p></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" role="status" hidden></div>

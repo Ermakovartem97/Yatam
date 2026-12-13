@@ -21,6 +21,7 @@ import './workspace/actions.js';
 import './core/command.js';
 
 if (!await showHostedEntry()) {
+  document.querySelector('.skip-main').onclick=()=>main.focus();
   bindRail();
   bindProfile({refresh:()=>{ render(); renderWidgets(); },renderRail:refreshRail});
   bindStudioTeam(main,refreshRail);
