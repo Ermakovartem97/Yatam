@@ -984,3 +984,9 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-target] p { grid-column:1/-1; margin:0; overflow-wrap:anywhere; white-space:pre-wrap }
 [data-target] [data-preview] { max-height:9em; overflow:auto }
 [data-connect] .actions { flex-wrap:wrap }
+
+.task-comparison { width:100%; table-layout:fixed; color:var(--text); font-weight:400; margin:10px 0; font-size:.84rem }
+.task-comparison td { white-space:pre-wrap; overflow-wrap:anywhere; vertical-align:top; padding:7px; border-bottom:1px solid var(--line) }
+.task-comparison tr:first-child { font-weight:600 }
+.task-comparison td:nth-child(3) { background:var(--raised) }
+.task-modal-error:has(.task-comparison) { max-height:35vh; overflow:auto }

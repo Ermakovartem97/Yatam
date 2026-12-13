@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const executablePath=process.env.CHROME_BIN;
+const {default:puppeteer}=await import(executablePath?'puppeteer-core':'puppeteer');
+process.env.STUDIO_DB=':memory:';
+process.env.STUDIO_PORT='4215';
+await import('../local.mjs');
+const origin='http://127.0.0.1:4215';
+const endpoint=origin+'/api/workspace?studio=main';
+const browser=await puppeteer.launch({headless:true,pipe:true,executablePath});
+const folder=await mkdtemp(join(tmpdir(),'yatam-ci-'));
+const csv=join(folder,'tasks.csv');
+try {
+  const state={tasks:[{id:'one',title:'Alpha',stage:'todo',number:1,extra:'keep'},{id:'two',title:'Beta',stage:'todo',number:2}],
+    nextTaskNumber:3,ideas:[],projects:[],services:[],models:{},transactions:[],demo:false};
+  const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
+  assert.equal(seed.status,200);
+  const a=await browser.newPage(),b=await browser.newPage(),errors=[];
+  for (const page of [a,b]) {
+    page.setDefaultTimeout(10000);
+    page.on('pageerror',error=>errors.push(error.message));
+  }
+  async function edit(page,id,title) {
+    await page.bringToFront();
+    await page.goto(origin+'/?studio=main#overview');
+    await page.reload();
+    for (const selector of ['.day-switch button:nth-child(2):enabled','[data-focus] .row-link[data-id="'+id+'"]']) {
+      await page.waitForSelector(selector,{visible:true});
+      await page.click(selector);
+    }
+    await page.waitForSelector('dialog #edit-form button[type=submit]:enabled');
+    await page.$eval('dialog textarea[name=title]',(input,value)=>{
+      input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    },title);
+  }
+  async function save(page) {
+    const response=page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('view=task'));
+    await page.$eval('dialog #edit-form button[type=submit]',button=>button.click());
+    return (await response).status();
+  }
+  await edit(a,'one','first edit');
+  await edit(b,'two','second edit');
+  assert.deepEqual(await Promise.all([save(a),save(b)]),[200,200]);
+  const {data}=await (await fetch(endpoint)).json();
+  assert.deepEqual(data.tasks.map(t=>t.title),['first edit','second edit']);
+  assert.equal(data.tasks[0].extra,'keep');
+  await edit(a,'one','saved title');
+  await edit(b,'one','local draft');
+  assert.equal(await save(a),200);
+  assert.equal(await save(b),409);
+  await b.waitForSelector('.task-comparison',{visible:true});
+  const comparison=await b.$eval('.task-comparison',node=>node.textContent);
+  for (const text of ['first edit','saved title','local draft']) assert.ok(comparison.includes(text));
+  assert.equal(await b.$eval('dialog textarea[name=title]',node=>node.value),'local draft');
+  await writeFile(csv,'Название;Статус\nТест CSV;В работе');
+  await a.bringToFront();
+  await a.goto(origin+'/?studio=main#tasks');
+  await a.waitForSelector('[data-action="tasks:csv"]',{visible:true});
+  await a.click('[data-action="tasks:csv"]');
+  await (await a.waitForSelector('#task-import input[type=file]')).uploadFile(csv);
+  await a.waitForSelector('#task-import [type=submit]:enabled');
+  await a.click('#task-import [type=submit]');
+  await a.waitForSelector('#task-import',{hidden:true});
+  const last=(await (await fetch(endpoint)).json()).data.tasks.at(-1);
+  assert.equal(last.title,'Тест CSV');
+  assert.equal(last.stage,'doing');
+  assert.deepEqual(errors,[]);
+  console.log('Concurrent writes, comparison, draft retention and CSV passed.');
+} finally {
+  await browser.close();
+  await unlink(csv).catch(()=>{});
+  await rmdir(folder);
+}
+process.exit(0);

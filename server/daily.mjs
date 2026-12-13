@@ -18,6 +18,7 @@ function summaryInput(payload,day) {
 }
 
 export async function dailyReports(db,env,network) {
+  await db.prepare('DELETE FROM studio_upload_parts WHERE expires<=?').bind(Date.now()).run();
   await db.prepare('DELETE FROM studio_connect WHERE expires_at<=?').bind(Date.now()).run();
   const day=new Date().toISOString().slice(0,10);
   const {results}=await db.prepare(`SELECT studio_id,id,revision,connection,persona FROM studio_agents

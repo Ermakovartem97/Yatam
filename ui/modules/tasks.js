@@ -1,3 +1,4 @@
+import { parseTasks } from './task-csv.js';
 import { assistantPanel, bindAssistant } from '../core/assistant.js';
 import { data, lookup, persist, report, saving } from '../core/store.js';
 import { badge, button, dialog, dueText, empty, esc, field, heading, localToday, main, options, uid } from '../core/ui.js';
@@ -70,8 +71,52 @@ function recentTasks(rows) {
     </li>`;
   }).join('')}</ul>`;
 }
+function openTaskImport() {
+  if (!canWork()) return;
+  dialog.innerHTML=`<form id="task-import" class="dialog-inner" data-kind="task">
+    <h2>Импорт задач из CSV</h2>
+    <p class="meta">До 1000 новых задач в UTF-8. Разделитель — запятая, точка с запятой или табуляция. Обязательно только «Название».</p>
+    <p class="meta">Дополнительно — Описание, Статус, Проект, Исполнитель, Срок (ГГГГ-ММ-ДД), Тип, Приоритет, Метки.</p>
+    <label>Файл CSV<input type="file" accept=".csv,text/csv" required></label>
+    <p role="status" class="day-answer"></p><p class="dialog-error" role="alert" hidden></p>
+    <div class="dialog-actions">${button('Отмена','close')}<button class="button primary" type="submit" disabled>Добавить задачи</button></div>
+  </form>`;
+  const form=dialog.querySelector('form'),file=form.querySelector('input'),submit=form.querySelector('[type=submit]');
+  const preview=form.querySelector('[role=status]');
+  let tasks=[];
+  file.onchange=async()=>{
+    tasks=[];
+    submit.disabled=true;
+    form.querySelector('.dialog-error').hidden=true;
+    const source=file.files[0];
+    if (!source || source.size>4000000) { preview.textContent='Выбери CSV до 4 МБ.'; return; }
+    try {
+      preview.textContent='Проверяем строки…';
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());
+      const people=await taskPeople();
+      if (source!==file.files[0]) return;
+      tasks=parseTasks(text,{columns:columns(),projects:data.projects,people,types:taskTypes,priorities:taskPriorities});
+      preview.textContent='Новых задач · '+tasks.length+'\n'+tasks.slice(0,5).map(t=>t.title+' · '+columnChoices()[t.stage]).join('\n')+
+        '\nСуществующие задачи останутся. Повторный импорт создаст дубликаты.';
+      submit.textContent='Добавить · '+tasks.length;
+      submit.disabled=false;
+    } catch (error) { preview.textContent=error instanceof TypeError?'Проверь кодировку UTF-8 и соединение.':error.message; }
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if (submit.disabled || !tasks.length || !canWork()) return;
+    file.disabled=true;
+    const ok=await persist(state=>{
+      for (const task of tasks) state.tasks.push({...task,id:uid(),number:state.nextTaskNumber++});
+    },'Добавлено задач · '+tasks.length,['tasks']);
+    file.disabled=false;
+    if (ok) { if (form.isConnected) dialog.close(); render(); }
+  };
+  dialog.showModal();
+}
+
 function tasksPage() {
-  return heading('Задачи','',button('＋ Задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
+  return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('＋ Задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
 }
 
 function ownerKey(task) {
@@ -492,7 +537,7 @@ document.addEventListener('pointerup',async event=>{
 export { assignTaskNumbers, defaultColumns, doneColumn, openColumnDialog, openTaskDialog, focusTasks, recentTasks, saveColumn, setTaskStage, suppressTaskClickUntil, taskResults, taskScope };
 
 export default {
-  id:'tasks', title:'Задачи', icon:'☑', render:tasksPage,
+  id:'tasks', title:'Задачи', icon:'☑', render:tasksPage, actions:{csv:openTaskImport},
   records:{
     collection:'tasks',title:'title',
     fields:{

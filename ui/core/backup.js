@@ -1,4 +1,5 @@
-import { archiveLimit, unpackedLimit, unpackBackup } from './backup-format.js';
+import { upload, requestError } from './transfer.js';
+import { unpackedLimit, unpackBackup } from './backup-format.js';
 import { button, dialog } from './ui.js';
 
 export const restoreButton=()=>button('Восстановить из файла','','data-import-studio','quiet');
@@ -13,7 +14,7 @@ export async function saveArchive(response,id) {
 }
 
 async function preview(file) {
-  if (!file || file.size>archiveLimit) throw Error('Выбери файл до 4,2 МБ.');
+  if (!file || file.size>unpackedLimit) throw Error('Выбери файл до 120 МБ.');
   const magic=new Uint8Array(await file.slice(0,2).arrayBuffer());
   let stream=file.stream();
   if (magic[0]===31 && magic[1]===139) stream=stream.pipeThrough(new DecompressionStream('gzip'));
@@ -66,7 +67,7 @@ export function openBackup() {
         'Комментариев с архивом '+copy.comments.length+' · Версий в истории '+copy.history.length+' · Агентов '+copy.agents.length].join('\n');
       status.textContent=copy.legacy?'Старый JSON содержит только модули. Обсуждений, истории и контрольной суммы нет.':'Контрольная сумма совпала.';
       submit.disabled=false;
-    } catch { status.textContent='Выбери целую копию .yatam или прежний JSON Yatam до 4,2 МБ.'; }
+    } catch { status.textContent='Выбери целую копию .yatam или прежний JSON Yatam до 120 МБ.'; }
   };
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -76,9 +77,9 @@ export function openBackup() {
     dialog.addEventListener('cancel',prevent);
     status.textContent='Восстанавливаем данные…';
     try {
-      const response=await fetch('/api/studios?view=restore&name='+encodeURIComponent(name.value.trim()),{
-        method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:input.files[0]});
-      const result=await response.json();
+      const response=await upload('/api/studios?view=restore&name='+encodeURIComponent(name.value.trim()),input.files[0],'application/octet-stream');
+      const result=await response.json().catch(()=>null);
+      if (!response.ok || !result) throw requestError(response,result);
       if (!response.ok || !result.studio?.id) throw Error(result.message || 'Ошибка при восстановлении.');
       location.assign('/?studio='+encodeURIComponent(result.studio.id)+'#overview');
     } catch (error) {

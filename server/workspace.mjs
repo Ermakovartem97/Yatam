@@ -1,3 +1,4 @@
+import { readPage, receive } from './transfer.mjs';
 import { downloadBackup, restoreBackup } from './backup.mjs';
 import { writeTask, invalidSubtasks } from './tasks.mjs';
 import { connect, connectClient, devices } from './connect.mjs';
@@ -7,7 +8,7 @@ import { changeStudioAccess, createStudio, getStudioAccess, initialStudioId, lis
   memberChangedStructure, normalizeStudioEmail, studioAccessResponse, studioManagers, studioTaskAssignees,
   studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 import { personalProfile } from './studio-profile.mjs';
-import { history, workspaceLimit } from './history.mjs';
+import { history } from './history.mjs';
 import { agents } from './agents.mjs';
 import { assistant } from './assistant.mjs';
 import { taskComments } from './task-comments.mjs';
@@ -87,6 +88,7 @@ export default {
         const view=url.searchParams.get('view');
         if (view==='connect-client') return await connectClient(request,db,initialCreator);
         if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
+        if (view==='page' && request.method==='GET') return await readPage(db,studioId,url);
         if (view==='backup') return await downloadBackup(request,db,access,email,initialCreator);
         if (view==='history') return await history(request,db,access,email,initialCreator);
         if (view==='agent-people' && request.method==='GET' && access.role!=='viewer') {
@@ -111,14 +113,23 @@ export default {
         if (since!==null && since===String(row?.revision ?? 0)) return json({revision:row?.revision ?? 0,unchanged:true});
         return json(row ? { revision: row.revision, data: JSON.parse(row.payload) } : { revision: 0, data: null });
       }
-      const body = await request.text();
-      if (new TextEncoder().encode(body).length > workspaceLimit) return json({ message: 'Сохранение превышает 3,5 МБ. Сократи объём данных и повтори.' }, 413);
+      const bytes=await receive(request,db,userId);
+      if (bytes instanceof Response) return bytes;
+      const body=bytes.toString('utf8');
       let input;
       try { input = JSON.parse(body); } catch { return json({ message: 'Неверный формат данных.' }, 400); }
       if (url.pathname==='/api/workspace' && url.searchParams.get('view')==='task') {
         return await writeTask(db,access,email,userId,initialCreator,input);
       }
       const { revision, data, scope } = input ?? {};
+      let prior, retained;
+      if (input?.keepTasks===true && data && typeof data==='object' && !Object.hasOwn(data,'tasks') && Number.isSafeInteger(revision)) {
+        prior=await db.prepare('SELECT revision,payload FROM workspace_current WHERE studio_id=? AND revision=?')
+          .bind(studioId,revision).first();
+        if (!prior) return json({code:'workspace_conflict',message:'Студия изменилась. Черновик остался в этой вкладке.'},409);
+        retained=JSON.parse(prior.payload);
+        data.tasks=retained.tasks;
+      }
       if (!Number.isSafeInteger(revision) || revision < 0 ||
           !['projects', 'tasks', 'ideas', 'transactions', 'services'].every(key => Array.isArray(data?.[key])) ||
           !data.models || typeof data.models !== 'object' || Array.isArray(data.models) || !validRelationData(data)) {
@@ -129,8 +140,8 @@ export default {
         return json({message:'Неверный список модулей.'},400);
       }
       if (data.tasks.some(invalidSubtasks)) return json({message:'Проверь подзадачи. Можно добавить до 50 шагов.'},400);
-      const prior=await db.prepare('SELECT revision, payload FROM workspace_current WHERE studio_id = ?').bind(studioId).first();
-      const previous=prior ? JSON.parse(prior.payload) : {
+      prior ??= await db.prepare('SELECT revision, payload FROM workspace_current WHERE studio_id = ?').bind(studioId).first();
+      const previous=prior ? retained ?? JSON.parse(prior.payload) : {
         projects:[],services:[],tasks:[],ideas:[],transactions:[],models:{},
         nextTaskNumber:data.nextTaskNumber===undefined ? undefined : 1,
         demo:studioId===initialStudioId && env.STUDIO_EMPTY_START!==true,

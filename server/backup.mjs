@@ -1,9 +1,10 @@
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { headers, json } from './http.mjs';
+import { streamBytes, json } from './http.mjs';
 import { studioManagers, studioPersonId, studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
-import { archiveLimit, unpackedLimit, checksum, unpackBackup } from '../ui/core/backup-format.js';
+import { unpackedLimit, checksum, unpackBackup } from '../ui/core/backup-format.js';
 import { validRelationData } from '../ui/core/relation-data.js';
-import { workspaceLimit } from './history.mjs';
+import { rewind, validUndo } from './history.mjs';
+import { receive } from './transfer.mjs';
 import { invalidSubtasks } from './tasks.mjs';
 
 const denied=()=>json({message:'Нет доступа к резервной копии.'},403);
@@ -32,20 +33,19 @@ export async function downloadBackup(request,db,access,email,creator) {
     order:JSON.parse(settings.module_order),revision:row?.revision ?? 0,data:row?JSON.parse(row.payload):null,
     info:JSON.parse(row?.change_info || 'null'),history:history.rows,comments:comments.rows,agents:agents.rows};
   if (!validate(content)) return json({message:'В студии есть записи старого формата. Скачай JSON и проверь данные перед переносом.'},409);
-  const archive=JSON.stringify({format:'yatam-studio',version:1,sha256:await checksum(content),content});
+  const archive=JSON.stringify({format:'yatam-studio',version:2,sha256:await checksum(content),content});
   if (Buffer.byteLength(archive)>unpackedLimit) return oversized();
   const bytes=gzipSync(archive,{level:4});
-  if (bytes.length>archiveLimit) return oversized();
-  return new Response(bytes,{headers:{...headers,'Content-Type':'application/octet-stream',
-    'Content-Disposition':'attachment; filename="yatam-'+id+'-v'+content.revision+'.yatam"'}});
+  if (bytes.length>unpackedLimit) return oversized();
+  return streamBytes(bytes,{'Content-Type':'application/octet-stream',
+    'Content-Disposition':'attachment; filename="yatam-'+id+'-v'+content.revision+'.yatam"'});
 }
 
 function validData(data) {
   return ['tasks','ideas','projects','services','transactions'].every(key=>Array.isArray(data?.[key]) &&
     data[key].every(item=>item && typeof item.id==='string' && item.id.length>0 && item.id.length<=180 && !/[<>"'\x00-\x1f]/.test(item.id))) &&
     data.models && typeof data.models==='object' && !Array.isArray(data.models) &&
-    validRelationData(data) && !data.tasks.some(invalidSubtasks) &&
-    Buffer.byteLength(JSON.stringify(data))<=workspaceLimit;
+    validRelationData(data) && !data.tasks.some(invalidSubtasks);
 }
 
 function validate(copy) {
@@ -57,10 +57,21 @@ function validate(copy) {
   const tasks=new Set(data?.tasks.map(t=>t.id));
   const info=value=>!value || ((!value.modules || modules(value.modules)) && (!value.at || Number.isFinite(new Date(value.at).getTime())));
   if (!info(copy.info) || history.length>27 || agents.length>12) return false;
-  for (const version of history) {
+  let next=revision, snapshot=data && {...data,tasks:[...data.tasks]};
+  for (const version of [...history].reverse()) {
     if (!Number.isSafeInteger(version.revision) || version.revision<1 || version.revision>=revision ||
         (version.backup_day!==null && !/^\d{4}-\d\d-\d\d$/.test(version.backup_day)) ||
-        !info(JSON.parse(version.change_info || 'null')) || !validData(JSON.parse(version.payload))) return false;
+        !info(JSON.parse(version.change_info || 'null'))) return false;
+    const value=JSON.parse(version.payload);
+    if (Array.isArray(value)) {
+      if (version.revision!==next-1 || version.backup_day || !validUndo(value) ||
+          (value[2] && (invalidSubtasks(value[2]) || /[<>"']/.test(value[0])))) return false;
+      rewind(snapshot,value);
+    } else {
+      if (!validData(value)) return false;
+      snapshot=value;
+    }
+    next=version.revision;
   }
   if (!agents.every(a=>[a.id,a.name,a.persona,a.connection].every(s=>typeof s==='string' && s.length>0) &&
       /^[a-z0-9-]{1,80}$/i.test(a.id) && a.persona.length<=1800 && a.name.length<=48 && /^[a-zA-Z0-9_-]{1,32}$/.test(a.connection))) return false;
@@ -73,8 +84,9 @@ export async function restoreBackup(request,db,email,userId) {
   if (request.method!=='PUT' || userId.startsWith('guest:')) return denied();
   const name=new URL(request.url).searchParams.get('name')?.trim();
   if (!name || name.length>80) return invalid();
-  const raw=Buffer.from(await request.arrayBuffer());
-  if (raw.length>archiveLimit) return oversized();
+  const raw=await receive(request,db,userId);
+  if (raw instanceof Response) return raw;
+  if (raw.length>unpackedLimit) return oversized();
   let copy;
   try {
     const bytes=raw[0]===31 && raw[1]===139?gunzipSync(raw,{maxOutputLength:unpackedLimit}):raw;
@@ -89,7 +101,7 @@ export async function restoreBackup(request,db,email,userId) {
   const original=typeof copy.studio==='string' && await studioPersonId(copy.studio,email);
   const self=await studioPersonId(id,email);
   function payload(data) {
-    for (const task of data.tasks) if (original && task.assigneeId===original) task.assigneeId=self;
+    for (const task of Array.isArray(data)?[data[2]]:data.tasks) if (original && task?.assigneeId===original) task.assigneeId=self;
     return JSON.stringify(data);
   }
   // Allocate fresh comment sequences before creating the workspace so archived rows

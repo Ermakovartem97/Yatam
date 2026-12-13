@@ -1,4 +1,4 @@
-export const archiveLimit=4200000;
+export const partBytes=1000000;
 export const unpackedLimit=120000000;
 export async function checksum(content) {
   const bytes=new TextEncoder().encode(JSON.stringify(content));
@@ -10,7 +10,7 @@ export async function unpackBackup(file) {
   if (!file?.format && typeof file?.studio==='string' && file.data && Number.isSafeInteger(file.revision)) {
     return {legacy:true,name:'Студия',revision:file.revision,data:file.data,comments:[],history:[],agents:[],hidden:[],order:[]};
   }
-  if (file?.format!=='yatam-studio' || file.version!==1 || !file.content ||
+  if (file?.format!=='yatam-studio' || ![1,2].includes(file.version) || !file.content ||
       await checksum(file.content)!==file.sha256) throw Error('Копия повреждена или её версия не поддерживается.');
   return file.content;
 }

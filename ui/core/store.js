@@ -1,3 +1,4 @@
+import { upload, requestError } from './transfer.js';
 import { singleTaskChange } from './task-change.js';
 import { $, dialog, status } from './ui.js';
 import { canWork, studioAccess } from './studio-access.js';
@@ -32,21 +33,65 @@ function report(error) {
   } else showToast(message);
 }
 
-async function request(method, body,view='') {
-  const endpoint=studioEndpoint('/api/workspace')+view+(method==='GET' && data?'&since='+revision:'');
-  const response = await fetch(endpoint,{
-    method, cache:'no-store',
-    ...(body ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {}),
-  }).catch(()=>{ throw new Error('Нет связи со студией. Проверь подключение и повтори сохранение.'); });
-  const result = await response.json().catch(()=>null);
-  if (!result || (response.ok && (!Number.isSafeInteger(result.revision) ||
-    (method==='GET' && !result.unchanged && !Object.hasOwn(result,'data'))))) {
-    throw new Error('Не удалось подтвердить состояние студии. Обнови страницу и проверь данные.');
+async function request(method,body,view='') {
+  const endpoint=studioEndpoint('/api/workspace')+view;
+  const read=async url=>{
+    const response=await (method==='PUT'?upload(url,JSON.stringify(body)):fetch(url,{cache:'no-store'}))
+      .catch(error=>{ if (error instanceof TypeError) throw Error('Нет связи со студией. Проверь подключение.'); throw error; });
+    const result=await response.json().catch(()=>null);
+    if (!response.ok) throw requestError(response,result);
+    if (!Number.isSafeInteger(result?.revision)) throw Error('Не удалось подтвердить состояние студии.');
+    return result;
+  };
+  if (method==='PUT') return read(endpoint);
+  for (let attempt=0;attempt<3;attempt++) {
+    const base=await read(endpoint+'&view=page'+(data?'&since='+revision:''));
+    if (!base.paged) return base;
+    const tasks=[];
+    try {
+      let page;
+      do {
+        page=await read(endpoint+'&view=page&revision='+base.revision+'&offset='+tasks.length);
+        if (page.revision!==base.revision || !Array.isArray(page.tasks) || page.more && !page.tasks.length)
+          throw Error('Не удалось проверить страницу задач.');
+        tasks.push(...page.tasks);
+      } while (page.more);
+      base.data.tasks=tasks;
+      return base;
+    } catch (error) {
+      if (error.code!=='page_changed') throw error;
+    }
   }
-  if (!response.ok) throw Object.assign(new Error(result.message || 'Не удалось связаться с хранилищем.'),{
-    code:result.code, status:response.status,
-  });
-  return result;
+  throw Error('Доска меняется. Повтори загрузку.');
+}
+
+function compareTask(original,draft,current) {
+  const message=dialog.querySelector('.dialog-error');
+  if (!message || !draft || draft.id!==current.id) return;
+  const names={title:'Название',description:'Описание',owner:'Исполнитель',stage:'Статус',due:'Срок',
+    priority:'Приоритет',type:'Тип',tags:'Метки',subtasks:'Шаги',project:'Проект',assigneeId:'Участник'};
+  const show=(key,value)=>{
+    if (key==='subtasks' && Array.isArray(value)) return value.map(t=>(t.done?'✓ ':'○ ')+t.title).join('\n');
+    if (key==='project') return data.projects.find(p=>p.id===value)?.name || 'Без проекта';
+    if (key==='stage') return data.taskColumns?.find(c=>c.id===value)?.title ||
+      ({todo:'К выполнению',doing:'В работе',done:'Готово'})[value] || value;
+    if (value==null || value==='') return '—';
+    return typeof value==='string'?value:JSON.stringify(value);
+  };
+  const table=document.createElement('table');
+  table.className='task-comparison';
+  function row(values) {
+    const line=table.insertRow();
+    for (const text of values) line.insertCell().textContent=text;
+  }
+  row(['Поле','Было','Твой черновик','В студии']);
+  for (const key of new Set([...Object.keys(current),...Object.keys(draft)])) {
+    if (JSON.stringify(current[key])===JSON.stringify(draft[key])) continue;
+    if (key==='assigneeId' && current.owner!==draft.owner) continue;
+    row([names[key] || key,...[original,draft,current].map(t=>show(key,t?.[key]))]);
+  }
+  if (table.rows.length>1) message.append(table);
+  message.scrollIntoView({block:'nearest'});
 }
 
 async function persist(change, message='Изменения сохранены', required=[],moveId=null) {
@@ -68,8 +113,9 @@ async function persist(change, message='Изменения сохранены', 
   submitters.forEach(button=>button.disabled=true);
   try {
     const task=singleTaskChange(storedData ?? (!data.demo?data:null),payload,scope,moveId);
+    const keepTasks=storedData && payload.tasks===storedData.tasks;
     const result=task ? await request('PUT',{revision,...task},'&view=task')
-      : await request('PUT',{revision,data:payload,scope});
+      : await request('PUT',{revision,scope,keepTasks:Boolean(keepTasks),data:keepTasks?{...payload,tasks:undefined}:payload});
     if (!studioAccess.role || studioAccess.archived) return false;
     revision = result.revision;
     storedData=result.data ?? structuredClone(payload);
@@ -82,6 +128,10 @@ async function persist(change, message='Изменения сохранены', 
   } catch (error) {
     status.textContent = 'Ошибка сохранения';
     report(error);
+    if (error.current) {
+      const match=t=>t.id===error.current.id;
+      compareTask(data.tasks.find(match),payload.tasks.find(match),error.current);
+    }
     if (error.status===403 || error.status===409 || error.status===410) {
       document.dispatchEvent(new CustomEvent('studio-write-rejected',{detail:error.code}));
     }

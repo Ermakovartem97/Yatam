@@ -6,5 +6,18 @@ export const headers = {
 };
 
 export function json(data, status = 200) {
-  return Response.json(data, { status, headers });
+  const text=JSON.stringify(data);
+  if (text.length<900000) return new Response(text,{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
+  return streamBytes(new TextEncoder().encode(text),{'Content-Type':'application/json; charset=utf-8'},status);
+}
+
+export function streamBytes(bytes,extra,status=200) {
+  let offset=0;
+  return new Response(new ReadableStream({
+    pull(controller) {
+      if (offset>=bytes.length) return controller.close();
+      controller.enqueue(bytes.subarray(offset,offset+65536));
+      offset+=65536;
+    }
+  }),{status,headers:{...headers,...extra}});
 }

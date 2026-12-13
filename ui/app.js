@@ -1,4 +1,4 @@
-import { configureWorkspace, syncWorkspace } from './core/store.js';
+import { configureWorkspace, syncWorkspace, report } from './core/store.js';
 import { refreshRail, render } from './core/navigation.js';
 import { bindProfile, loadProfile } from './core/profile.js';
 import { bindWidgets, renderWidgets } from './core/widgets.js';
@@ -31,7 +31,7 @@ if (!await showHostedEntry()) {
     ()=>({projects:[],ideas:[],tasks:[],transactions:[],services:[],models:{},demo:false});
   configureWorkspace(seed,state=>{ assignTaskNumbers(state); prepareRecordLinks(state); });
   if (studioAccess.role && !studioAccess.archived) {
-    await syncWorkspace().catch(()=>{});
+    await syncWorkspace().catch(report);
   }
   bindWidgets();
   bindStudioSync(selectedStudioId,{render,refreshRail,renderWidgets});

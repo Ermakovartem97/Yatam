@@ -1,5 +1,4 @@
 import { json } from './http.mjs';
-import { workspaceLimit } from './history.mjs';
 import { studioTaskAssignees, studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 
 // Indexed normal case, with the original lookup for ambiguous pre-migration IDs.
@@ -34,7 +33,7 @@ export async function writeTask(db,access,email,userId,creator,input) {
   }
   const permissions=[...studioWriteParams(access,email,creator),studio,0,'["tasks"]'];
   const guard=`${studioWriteAllowed} AND ${workspaceModulesAllowed}`;
-  const info=JSON.stringify({at:Date.now(),author:email,modules:['tasks'],operation:crypto.randomUUID()});
+  const info=JSON.stringify({at:Date.now(),author:email,modules:['tasks'],card:task.id,operation:crypto.randomUUID()});
   const eligible=async()=>!task.assigneeId || (await studioTaskAssignees(db,access,email,userId)).some(p=>p.id===task.assigneeId);
   const unavailable=()=>json({message:'Выбери участника студии.'},400);
   if (create && revision===0) {
@@ -59,8 +58,9 @@ export async function writeTask(db,access,email,userId,creator,input) {
       FROM studio_workspaces w LEFT JOIN studio_tasks t ON t.studio_id=w.studio_id AND t.task_id=?
       LEFT JOIN studio_tasks a ON a.studio_id=w.studio_id AND a.task_id=? WHERE w.studio_id=?`)
       .bind(typeof task.project==='string'?task.project:null,task.id,task.id,task.id,before,studio).first();
+    if (!create && row?.revision>revision) return json({code:'workspace_conflict',current:JSON.parse(row.payload),message:'Задачу уже изменили. Сравни версии перед сохранением.'},409);
     if (!row || row.current<revision || (row.expected!==null && row.expected!==row.total) ||
-        (create ? row.payload!==null : !row.payload || row.revision>revision) ||
+        (create ? row.payload!==null : !row.payload) ||
         (move && before!==null && row.anchor===null) || (remove && row.linked)) return conflict();
     const prior=row.payload && JSON.parse(row.payload);
     if (!remove) {
@@ -76,11 +76,6 @@ export async function writeTask(db,access,email,userId,creator,input) {
       if (!Number.isSafeInteger(number+1)) return conflict();
     }
     const payload=JSON.stringify(create?{...task,number}:task);
-    const growth=new TextEncoder().encode(payload).length-(new TextEncoder().encode(row.payload || '').length);
-    if (!remove && growth>0) {
-      const size=await db.prepare('SELECT length(CAST(payload AS BLOB)) AS bytes FROM workspace_current WHERE studio_id=?').bind(studio).first();
-      if (size?.bytes+growth+128>workspaceLimit) return json({message:'Достигнут предел размера снимка студии.'},413);
-    }
     const next=row.current+1;
     const batch=[{sql:`UPDATE studio_workspaces SET revision=?,row_mode=1,change_info=?,
       task_counter=CASE WHEN ? THEN ? ELSE task_counter END

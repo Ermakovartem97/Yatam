@@ -23,3 +23,22 @@ jobs:
           npm ci
           npm test
           node --check dist/server/index.js
+      - name: Совместная работа в Chrome и импорт CSV
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false puppeteer-core@25.0.4
+          node checks/two-tabs.mjs
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Собрать Yatam Connect
+        shell: cmd
+        run: |
+          call connect\build.cmd
+          if errorlevel 1 exit /b 1
+          if not exist YatamConnect.exe exit /b 1

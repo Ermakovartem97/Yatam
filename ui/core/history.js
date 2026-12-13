@@ -59,7 +59,7 @@ export function bindHistory(main) {
         panel.dataset.revision=current?.revision ?? 0;
         panel.querySelector('[data-versions]').innerHTML=current?`
           <div class="actions">${button('JSON без обсуждений','','data-backup')}
-            <span class="meta">${Math.ceil(current.bytes/1000).toLocaleString('ru-RU')} из ${result.limit/1000} КБ · данные без служебных полей запроса</span></div>
+            <span class="meta">${Math.ceil(current.bytes/1000).toLocaleString('ru-RU')} КБ · текущие данные модулей</span></div>
           <ul class="studio-member-list history-list">${result.versions.map(versionRow).join('')}</ul>`:'Пока нет сохранённых данных.';
       }
     } catch (error) {

@@ -374,7 +374,8 @@ test('Размер сохранения измеряется в байтах UTF
   const {write}=await setup(t);
   const large=n=>({...empty(),ideas:[{...idea,description:'я'.repeat(n)}]});
   assert.equal((await write(large(1100000),0,['ideas'])).status,200);
-  assert.equal((await write(large(1800000),1,['ideas'])).status,413);
+  assert.equal((await write(large(1800000),1,['ideas'])).status,200);
+  assert.equal((await write(large(2100000),2,['ideas'])).status,413);
 });
 
 test('OpenRouter получает только показанный текст и фиксированную модель по явной команде',async t=>{
@@ -845,4 +846,90 @@ test('Копия .yatam · действующие и архивные комме
   assert.equal((await db.prepare('SELECT count(*) AS n FROM studios').first()).n,2);
   assert.deepEqual(await (await workspace()).json(),source);
   assert.equal((await upload(call,Buffer.from(JSON.stringify({studio:'main',...source})))).status,201);
+});
+
+test('Студия больше 4,5 МБ · части, страницы одной версии, компактная история, архив и возврат',async t=>{
+  const {call,db}=await setup(t);
+  const endpoint='/api/workspace?studio=main';
+  const page=endpoint+'&view=page';
+  const tasks=Array.from({length:2600},(_,i)=>({id:'t'+i,number:i+1,stage:'todo',title:'Карточка '+i,description:'Я'.repeat(900)}));
+  const data={...empty(),tasks,nextTaskNumber:2601};
+  const uploadParts=async(url,bytes)=>{
+    const target=url+'&upload='+randomUUID();
+    const sha=Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex');
+    let count=0;
+    for (let i=0;i<bytes.length;i+=1000000) {
+      const part=await call(target+'&part='+count,'owner',bytes.subarray(i,i+1000000));
+      assert.equal((await part.json()).received,count++);
+    }
+    return target+'&count='+count+'&sha='+sha;
+  };
+  const full=Buffer.from(JSON.stringify({data,revision:0,scope:['tasks']}));
+  assert.ok(full.length>4500000);
+  const target=await uploadParts(endpoint,full);
+  assert.equal((await call(target,'admin',{})).status,400);
+  assert.equal((await call(target,'owner',{})).status,200);
+  assert.equal((await call(target,'owner',{})).status,400);
+  const head=await (await call(page)).json();
+  assert.ok(head.paged && !head.data.tasks);
+  const all=[];
+  for (;;) {
+    const part=await (await call(page+'&revision=1&offset='+all.length)).json();
+    assert.ok(part.tasks.length<=250);
+    all.push(...part.tasks);
+    if (!part.more) break;
+  }
+  assert.deepEqual(all,tasks);
+  const save=(action,task,revision,before)=>call(taskPath,'member',{action,task,revision,before});
+  assert.ok((await save('update',{...tasks[0],title:'Изменено'},1)).ok);
+  assert.equal((await call(page+'&revision=1&offset=250')).status,409);
+  assert.ok((await save('move',{...tasks[2],stage:'done'},2,'t0')).ok);
+  assert.ok((await save('delete',tasks[1],3)).ok);
+  assert.ok((await save('create',{id:'additional',number:2601,title:'Новая',stage:'todo'},4)).ok);
+  const history=await db.prepare("SELECT length(CAST(payload AS BLOB)) AS bytes FROM studio_history WHERE studio_id='main' ORDER BY revision").all();
+  assert.ok(history.results[0].bytes>4500000);
+  assert.ok(history.results.slice(1).every(row=>row.bytes<4000));
+  const backup=await call(archivePath);
+  assert.equal(backup.status,200);
+  const restored=await upload(call,Buffer.from(await backup.arrayBuffer()));
+  assert.equal(restored.status,201);
+  const copy='/api/workspace?studio='+(await restored.json()).studio.id;
+  assert.ok((await call(copy+'&view=history','owner',{revision:5,restore:2})).ok);
+  const after=(await (await call(copy)).json()).data;
+  assert.equal(after.nextTaskNumber,2601);
+  tasks[0].title='Изменено';
+  assert.deepEqual(after,data);
+  assert.equal((await (await call(endpoint)).json()).revision,5);
+  const fields={...empty(),tasks:undefined,ideas:[idea],nextTaskNumber:2602};
+  const saveIdeas=revision=>call(endpoint,'member',{revision,scope:['ideas'],data:fields,keepTasks:true});
+  assert.equal((await saveIdeas(4)).status,409);
+  assert.equal((await saveIdeas(5)).status,200);
+  const updated=await (await call(endpoint)).json();
+  assert.equal(updated.data.tasks.at(-1).id,'additional');
+  assert.deepEqual(updated.data.ideas,[idea]);
+});
+
+test('История карточек · после очистки старых записей уцелели дневная и самая ранняя доступная версия',async t=>{
+  const {call,write,workspace}=await setup(t);
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  for (let i=1;i<=25;i++) assert.ok((await call(taskPath,'member',{revision:i,task:{...task,title:'Версия '+(i+1)},action:'update'})).ok);
+  const history='/api/workspace?studio=main&view=history';
+  assert.ok((await call(history,'owner',{revision:26,restore:6})).ok);
+  assert.equal((await (await workspace()).json()).data.tasks[0].title,'Версия 6');
+  assert.ok((await call(history,'owner',{revision:27,restore:1})).ok);
+  assert.equal((await (await workspace()).json()).data.tasks[0].title,task.title);
+});
+
+test('CSV · кавычки, переносы, BOM, неоднозначность и ошибки без частичного импорта',async()=>{
+  const {parseTasks}=await import('../ui/modules/task-csv.js');
+  const context={columns:[{id:'todo',title:'Новые'}],people:[{id:'a',name:'Аня'}],projects:[project],types:{},priorities:{}};
+  const [item]=parseTasks('\uFEFFНазвание;Описание;Исполнитель;Проект;Срок\r\n"Тест; ""А""";"строка\nвторая";Аня;Сайт;2026-01-31',context);
+  assert.equal(item.title,'Тест; "А"');
+  assert.equal(item.description,'строка\nвторая');
+  assert.equal(item.assigneeId,'a');
+  assert.equal(item.project,'project');
+  for (const bad of ['title,title\na,b','Название;Срок\nX;2026-02-31','title,stage\nA,todo\nB,unknown','title\n"X']) {
+    assert.throws(()=>parseTasks(bad,context));
+  }
+  assert.throws(()=>parseTasks('title,owner\nA,Аня',{...context,people:[...context.people,{id:'b',name:'Аня'}]}));
 });
