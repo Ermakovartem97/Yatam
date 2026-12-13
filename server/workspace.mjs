@@ -1,3 +1,5 @@
+import { skills } from './skills.mjs';
+import { resourceServer } from './skill-resources.mjs';
 import { documents } from './documents.mjs';
 import { writeRecord } from './records.mjs';
 import { readPage, receive } from './transfer.mjs';
@@ -40,7 +42,8 @@ export default {
       const initialCreator=normalizeStudioEmail(env.STUDIO_CREATOR_EMAIL);
       if (!email) return json({message:'Не удалось определить email аккаунта.'},401);
       if (request.method !== 'GET') {
-        if (request.method !== 'PUT') return json({ message: 'Метод недоступен.' }, 405);
+        const mcp=url.pathname==='/api/workspace' && url.searchParams.get('view')==='mcp' && request.method==='POST';
+        if (request.method !== 'PUT' && !mcp) return json({ message: 'Метод недоступен.' }, 405);
         if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) {
           return json({ message: 'Запрос с другого сайта.' }, 403);
         }
@@ -89,6 +92,11 @@ export default {
       if (request.method==='PUT' && access.role==='viewer') return json({message:'У тебя доступ только на просмотр.'},403);
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
+        if (view==='skills' || view==='mcp') {
+          if (access.role==='viewer' || access.hiddenModules.includes('skills')) return json({message:'Нет доступа к навыкам.'},403);
+          const ctx={db,env,email,userId,access,initialCreator};
+          return view==='mcp'?await resourceServer(ctx,request,url):await skills(ctx,request,url);
+        }
         if (view==='documents') return await documents(request,url,db,access,email,userId,initialCreator);
         if (view==='connect-client') return await connectClient(request,db,initialCreator);
         if (view==='plan-journal' && request.method==='GET') return await planJournal(db,access,email,userId,url.searchParams.get('task'));

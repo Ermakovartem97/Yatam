@@ -1,0 +1,34 @@
+.skill-space { max-width:1100px; margin:auto }
+.skill-space,.skill-stack,.skill-review section,.skill-review article { display:grid; min-width:0; gap:12px; align-content:start; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr) }
+.skill-space [hidden],.skill-stack [hidden] { display:none!important }
+.skill-space h3,.skill-space h2 { margin:0 }
+.skill-space>h3 { margin-top:12px }
+.skill-intro,.skill-pane,.skill-cards button { padding:20px; border:1px solid var(--line); background:var(--surface); border-radius:12px }
+.skill-intro,.skill-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.skill-intro { padding:24px; background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--purple) 14%,transparent),transparent 70%),var(--surface); color:var(--muted) }
+.skill-intro h2 { color:var(--ink) }
+.skill-intro p { margin:8px 0 16px }
+.skill-cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr)) }
+.skill-cards button { display:grid; gap:8px; text-align:left; color:var(--ink); align-content:start; min-width:0; overflow-wrap:anywhere }
+.skill-cards button:hover { border-color:var(--purple); background:var(--raised) }
+.skill-cards small,.skill-new { color:var(--purple) }
+.skill-cards span { color:var(--muted); line-height:1.55; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+.skill-layout { display:grid; gap:16px; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start }
+.skill-space>.text-btn { justify-self:start }
+.skill-stack :is(input:not([type=checkbox]),textarea,select),.skill-review :is(textarea,select) { width:100%; min-width:0 }
+.skill-stack label,.skill-review label { display:grid; min-width:0; gap:4px; grid-template-columns:minmax(0,1fr) }
+.skill-stack .skill-check { display:flex; gap:8px; align-items:flex-start; padding:4px; line-height:1.5 }
+.skill-check input { flex:none; margin-top:2px }
+.skill-docs,.skill-prompt { overflow:auto; max-height:172px; padding:8px; background:var(--field); border-radius:8px; margin:8px 0 }
+.skill-prompt { max-height:45dvh; padding:16px }
+.skill-row,.skill-review article,.skill-stack details { padding:12px 0; border-top:1px solid var(--line) }
+.skill-review section { margin-top:12px }
+.skill-review { margin-top:12px }
+.skill-review button { width:fit-content; color:var(--purple); border:1px solid var(--line-strong); white-space:normal }
+:is(.skill-review,.skill-stack) pre { font:inherit; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; margin:4px 0; border-radius:8px; background:var(--field) }
+.skill-stack [role=alert],.skill-review [role=alert] { color:var(--red) }
+.skill-stack .button { white-space:normal; height:auto; min-height:36px }
+@media(max-width:900px) {
+  .skill-layout { grid-template-columns:minmax(0,1fr) }
+  .skill-pane,.skill-intro { padding:16px }
+}

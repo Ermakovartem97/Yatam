@@ -54,7 +54,7 @@ export function createVercelHandler({env=process.env,database=getDatabase,networ
       headers.set('oai-authenticated-user-email',session.email);
       const github=url.pathname==='/api/profile' && !url.searchParams.has('view') && request.method==='GET'
         ? await sessionGitHubProfile(db,session,network) : undefined;
-      return worker.fetch(new Request(request,{headers}),{DB:db,network,AI_VAULT_KEY:env.AI_VAULT_KEY,cronReady:Boolean(env.CRON_SECRET),AI_CONNECTIONS:env.AI_CONNECTIONS, OPENROUTER_STUDIOS:env.OPENROUTER_STUDIOS,STUDIO_EMPTY_START:true,STUDIO_GITHUB_PROFILE:github});
+      return worker.fetch(new Request(request,{headers}),{DB:db,network,AI_VAULT_KEY:env.AI_VAULT_KEY, AI_VAULT_PREVIOUS_KEY:env.AI_VAULT_PREVIOUS_KEY,cronReady:Boolean(env.CRON_SECRET),AI_CONNECTIONS:env.AI_CONNECTIONS, OPENROUTER_STUDIOS:env.OPENROUTER_STUDIOS,STUDIO_EMPTY_START:true,STUDIO_GITHUB_PROFILE:github});
     } catch (error) {
       // Avoid recording OAuth codes, cookies or provider connection strings.
       console.error('Studio request failed:',error.name);

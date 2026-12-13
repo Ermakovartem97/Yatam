@@ -1,3 +1,4 @@
+import { checkSkills } from './skills.mjs';
 import { checkDocuments } from './documents.mjs';
 import { checkShell } from './shell.mjs';
 import assert from 'node:assert/strict';
@@ -15,6 +16,8 @@ let modelCalls=0;
 const modelReply=Promise.withResolvers();
 globalThis.fetch=(url,options)=>{
   if (url!=='https://api.openai.com/v1/chat/completions') return realFetch(url,options);
+  if (JSON.parse(options.body).messages[0].content.includes('SKILL_TEST'))
+    return Promise.resolve(Response.json({choices:[{message:{content:'Этап, результат и риски'}}]}));
   modelCalls++;
   const content=JSON.parse(options.body).messages.at(-1).content;
   assert.match(content,/Справка по проекту/);
@@ -287,6 +290,7 @@ try {
   await a.bringToFront();
   await checkDocuments(a,secondEditor,origin);
   await secondEditor.close();
+  await checkSkills(a,origin);
   await a.goto(new URL('../dist/public/brandbook.html',import.meta.url).href);
   const colors=await a.$$eval('.tone',nodes=>nodes.map(el=>[el.querySelector('code').textContent,el.style.getPropertyValue('--tone')]));
   assert.equal(colors.length,18);

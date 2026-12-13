@@ -18,21 +18,38 @@ const errors={
 export async function runAgent(db,network,config,agent,prompt,studio,actor=null) {
   const payer=agent?.personal?await studioPersonId(studio,actor.email):'studio';
   const plan=actor?.plan;
-  const id=plan?await studioPersonId(studio,JSON.stringify([actor.userId,plan.id])):crypto.randomUUID();
+  const id=actor?.skill?.runId ?? (plan?await studioPersonId(studio,JSON.stringify([actor.userId,plan.id])):crypto.randomUUID());
   const started=Date.now(),hour=Math.floor(started/3600000);
   const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
   const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
   const reserve={sql:`INSERT OR IGNORE INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started)
     SELECT ?,?,?,?,?,?,?,? WHERE ${guard}
-    AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='tasks')
+    AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value=?)
     AND (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?)
       + COALESCE((SELECT requests FROM studio_ai_usage WHERE studio_id=? AND hour=? AND ?='studio'),0)
       < CASE WHEN ?='studio' THEN (SELECT ai_hourly FROM studios WHERE id=?) ELSE 30 END
     AND (? IS NULL OR (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=? AND agent=?)
       < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`,
-    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,
+    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,actor?.skill?'skills':'tasks',
       studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
       agent?.id??null,studio,agent?.id??null,agent?.revision??null]};
+  if (actor?.skill) {
+    const {id,version,documents,credential}=actor.skill;
+    reserve.sql+=` AND (SELECT max(version) FROM skill_versions WHERE studio_id=? AND owner=? AND id=?)=?`;
+    reserve.args.push(studio,actor.userId,id,version);
+    if (credential) {
+      reserve.sql+=' AND EXISTS(SELECT 1 FROM personal_connections WHERE user_id=? AND provider=? AND revision=?)';
+      reserve.args.push(actor.userId,config.provider,credential);
+    }
+    if (documents.length) {
+      reserve.sql+=` AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='documents')`;
+      reserve.args.push(studio);
+      for (const doc of documents) {
+        reserve.sql+=' AND (SELECT max(version) FROM studio_documents WHERE studio_id=? AND id=? AND owner IS NULL)=?';
+        reserve.args.push(studio,doc.id,doc.version);
+      }
+    }
+  }
   if (plan) {
     // The request ID survives a closed or cancelled plan in the usage ledger.
     const scope=[studio,actor.userId,plan.task];
@@ -51,7 +68,7 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     ]);
     if (!run.rowsAffected) return {error:'Запуск не выполнен. Проверь статус поручения, версию задачи и лимит API.',status:409};
   } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) return {error:errors.quota,status:429};
-  const {answer,outcome,tokens}=await generate(network,config,agent?.persona,prompt);
+  const {answer,outcome,tokens,cost}=await generate(network,config,agent?.persona,prompt);
   const finished=Date.now();
   const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=? WHERE id=?',
     args:[finished-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,id]}];
@@ -60,7 +77,8 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     args:[answer?'done':'error',answer??null,finished,studio,actor.userId,plan.task,id]});
   const [,saved]=await db.batch(updates);
   if (plan && !saved.rowsAffected) return {error:'Поручение отменено или доступ изменился.',status:409};
-  return answer?{answer}:{error:errors[outcome],status:502};
+  if (!answer) return {error:errors[outcome],status:502};
+  return actor?.skill?{answer,duration:finished-started,started,cost}:{answer};
 }
 
 async function generate(network,config,persona,prompt) {
@@ -82,7 +100,8 @@ async function generate(network,config,persona,prompt) {
         result.choices?.[0]?.message?.content;
       const usage=result.usage;
       const tokens=usage?.total_tokens ?? (usage?.input_tokens+usage?.output_tokens);
-      if (typeof answer==='string' && answer.trim()) return {answer:answer.slice(0,12000),outcome:'done',tokens};
+      if (typeof answer==='string' && answer.trim()) return {answer:answer.slice(0,12000),outcome:'done',tokens,
+        cost:config.provider==='OpenRouter' && Number.isFinite(usage?.cost) && usage.cost>=0?usage.cost:null};
       return {outcome:'failed',tokens};
     } else {
       const code=await response.json().then(data=>data?.error?.code).catch(()=>null);

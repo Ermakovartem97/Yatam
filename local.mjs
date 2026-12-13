@@ -62,7 +62,7 @@ createServer(async (req, res) => {
     const url=new URL(request.url);
     const response=url.pathname==='/api/project-github'
       ? await projectGitHubRoute(request,url,DB,email,fetch,email)
-      : await worker.fetch(request,{ DB, STUDIO_CREATOR_EMAIL:email, network:fetch, AI_VAULT_KEY:process.env.AI_VAULT_KEY, AI_CONNECTIONS:process.env.AI_CONNECTIONS, OPENROUTER_STUDIOS:process.env.OPENROUTER_STUDIOS });
+      : await worker.fetch(request,{ DB, STUDIO_CREATOR_EMAIL:email, network:fetch, AI_VAULT_KEY:process.env.AI_VAULT_KEY, AI_VAULT_PREVIOUS_KEY:process.env.AI_VAULT_PREVIOUS_KEY, AI_CONNECTIONS:process.env.AI_CONNECTIONS, OPENROUTER_STUDIOS:process.env.OPENROUTER_STUDIOS });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {

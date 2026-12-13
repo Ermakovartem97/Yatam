@@ -1,3 +1,5 @@
+import { bindDiscussion } from './skill-review.js';
+import { isModuleEnabled } from '../core/modules.js';
 import { button,dialog,esc,heading } from '../core/ui.js';
 import { data,persist,report } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
@@ -110,6 +112,7 @@ function editor(doc,history) {
     <button class="button quiet" data-url>Скопировать ссылку</button>
   </div>
   ${doc.personal?'<p class="meta">Ссылка не открывает доступ другим людям.</p>':links(doc.id)}
+  ${editable && !doc.personal && isModuleEnabled("skills")?'<details class="skill-review"><summary>@ Обсудить фрагмент с агентом</summary><section></section></details>':""}
   <details class="doc-history"><summary>История · ${history.length}</summary>${history.map(h=>
     `<button type="button" data-version="${h.version}"><b>v${h.version}</b> ${esc(h.author)} <time>${date(h.created)}</time></button>`).join('')}</details></div>`:''}`;
 }
@@ -169,6 +172,7 @@ function bindDocument(root,doc) {
     };
   }
   if (!doc.id) { fields.title.focus(); return; }
+  bindDiscussion(root,doc);
   bindLinks(root,doc.id);
   root.querySelector('[data-url]').onclick=async event=>{
     const button=event.currentTarget;
