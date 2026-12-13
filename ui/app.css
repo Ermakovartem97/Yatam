@@ -1033,3 +1033,6 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-review] input[type=checkbox] { flex:none; height:16px; width:16px; min-height:0; margin:1px 0; accent-color:var(--purple) }
 .plan-warning { color:var(--amber) }
 [data-outcome=accepted] { color:var(--green); background:var(--mint) }
+
+[data-job-active] :is([data-own-key],[data-instructions],[data-report]) { display:none }
+[data-outcome=error] { color:var(--red) }

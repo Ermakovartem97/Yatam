@@ -17,24 +17,49 @@ const errors={
 // Reserve before the network call. An ambiguous timeout still consumes a slot.
 export async function runAgent(db,network,config,agent,prompt,studio,actor=null) {
   const payer=agent?.personal?await studioPersonId(studio,actor.email):'studio';
-  const id=crypto.randomUUID(),started=Date.now(),hour=Math.floor(started/3600000);
+  const plan=actor?.plan;
+  const id=plan?await studioPersonId(studio,JSON.stringify([actor.userId,plan.id])):crypto.randomUUID();
+  const started=Date.now(),hour=Math.floor(started/3600000);
   const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
   const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
-  const result=await db.prepare(`INSERT INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started)
+  const reserve={sql:`INSERT OR IGNORE INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started)
     SELECT ?,?,?,?,?,?,?,? WHERE ${guard}
     AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='tasks')
     AND (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?)
       + COALESCE((SELECT requests FROM studio_ai_usage WHERE studio_id=? AND hour=? AND ?='studio'),0)
       < CASE WHEN ?='studio' THEN (SELECT ai_hourly FROM studios WHERE id=?) ELSE 30 END
     AND (? IS NULL OR (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=? AND agent=?)
-      < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`)
-    .bind(id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,
+      < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`,
+    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,
       studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
-      agent?.id??null,studio,agent?.id??null,agent?.revision??null).run();
-  if (!result.meta.changes) return {error:errors.quota,status:429};
+      agent?.id??null,studio,agent?.id??null,agent?.revision??null]};
+  if (plan) {
+    // The request ID survives a closed or cancelled plan in the usage ledger.
+    const scope=[studio,actor.userId,plan.task];
+    reserve.sql+=` AND EXISTS(SELECT 1 FROM studio_tasks WHERE studio_id=? AND task_id=? AND revision<=?)
+      AND NOT EXISTS(SELECT 1 FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=?)`;
+    reserve.args.push(studio,plan.task,plan.version,...scope);
+    const [_,run]=await db.batch([
+      {sql:'DELETE FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=? AND expires_at<=?',args:[...scope,started]},
+      reserve,
+      {sql:`INSERT INTO studio_connect(studio_id,user_id,task_id,email,role,id,state,expires_at,
+        label,agent_id,agent_revision,created_at,started_at,plan_revision)
+        SELECT ?,?,?,?,?,?,'claimed',?,?,?,?,?,?,revision FROM studio_tasks
+        WHERE studio_id=? AND task_id=? AND changes()=1`,
+       args:[...scope,actor.email,actor.access.role,id,started+86400000,
+         (agent?.name || 'Помощник студии')+' · '+config.provider,agent?.id??null,agent?.revision??null,started,started,studio,plan.task]}
+    ]);
+    if (!run.rowsAffected) return {error:'Запуск не выполнен. Проверь статус поручения, версию задачи и лимит API.',status:409};
+  } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) return {error:errors.quota,status:429};
   const {answer,outcome,tokens}=await generate(network,config,agent?.persona,prompt);
-  await db.prepare('UPDATE ai_runs SET duration=?,outcome=?,tokens=? WHERE id=?')
-    .bind(Date.now()-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,id).run();
+  const finished=Date.now();
+  const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=? WHERE id=?',
+    args:[finished-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,id]}];
+  if (plan) updates.push({sql:`UPDATE studio_connect SET state=?,answer=?,finished_at=?
+    WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='claimed'`,
+    args:[answer?'done':'error',answer??null,finished,studio,actor.userId,plan.task,id]});
+  const [,saved]=await db.batch(updates);
+  if (plan && !saved.rowsAffected) return {error:'Поручение отменено или доступ изменился.',status:409};
   return answer?{answer}:{error:errors[outcome],status:502};
 }
 
@@ -88,6 +113,11 @@ export async function assistant(request,env,access,email,initialCreator,userId) 
     if (!config.key) return json({message:'Перепроверь подключение в профиле и открой помощника заново.'},409);
   }
   if (!validKey(config.key)) return json({message:'Введи свой API-ключ выбранного провайдера.'},400);
-  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator});
+  const plan=input.plan;
+  if (plan!==undefined && (!plan || typeof plan.task!=='string' || !plan.task || plan.task.length>180 ||
+      typeof plan.id!=='string' || !/^[a-f0-9-]{36}$/.test(plan.id) || !Number.isSafeInteger(plan.version) || plan.version<1))
+    return json({message:'Открой сохранённую задачу и проверь параметры плана.'},400);
+  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan});
+  if (plan && result.answer) return json({saved:true});
   return result.answer?json({answer:result.answer}):json({message:result.error},result.status);
 }

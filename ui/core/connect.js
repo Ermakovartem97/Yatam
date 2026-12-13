@@ -41,7 +41,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
   const journal=box.querySelector('[data-job-log]');
-  const names={accepted:'Принято · ты',rejected:'Отклонено',done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
+  const names={error:'Ошибка',accepted:'Принято · ты',rejected:'Отклонено',done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
   const intent=panel.querySelector('[data-intent]');
   const review=box.querySelector('[data-review]');
   const form=panel.closest('form');
@@ -59,7 +59,13 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   intent.children[1].onclick=()=>choosePlan(true);
 
   function showReview(row) {
-    intent.hidden=!local || Boolean(row.id);
+    intent.hidden=Boolean(row.id);
+    select.closest('label').hidden=Boolean(row.id);
+    panel.toggleAttribute('data-job-active',Boolean(row.id));
+    panel.querySelector('[data-provider-note]').hidden=local || Boolean(row.id);
+    panel.querySelector('[data-send]').parentElement.hidden=local || Boolean(row.id);
+    box.hidden=!local && !row.id && !row.history?.length;
+    box.querySelector('[data-refresh-code]').hidden=!local && !row.id;
     prompt.closest('label').hidden=Boolean(row.id);
     answer.hidden=Boolean(row.review);
     review.hidden=!row.review;
@@ -108,6 +114,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       label.textContent=item.label || 'Вручную';
       time.className='meta';
       time.textContent=date(item.ended)+(item.started && date(item.started)!==date(item.ended)?' · запуск '+date(item.started):'');
+      if (item.model) time.textContent+=' · '+item.model+(item.tokens==null?'':' · '+item.tokens+' ток.');
       row.append(label,badge,time);
       return row;
     }));
@@ -123,6 +130,10 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     }
     const open=engine==='opencode';
     box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || '':'';
+    panel.querySelector('[data-provider-note]').textContent=plan?
+      'Провайдер получит текст и инструкции. Ответ доступен тебе сутки. Команда увидит только принятые подзадачи.':
+      'Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.';
+    panel.querySelector('[data-send]').textContent=plan?'Поручить план':'Отправить запрос';
     create.textContent=linked?(plan?'Поручить план':'Передать на компьютер'):'Создать код';
     box.querySelector('[data-help]').textContent=linked?
       (open?'Бесплатная модель · остаток неизвестен. После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Codex · твой лимит ChatGPT. Модель и остаток лимита определяет клиент. Подтверди запуск и отправку ответа на компьютере.'):
@@ -135,14 +146,14 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   };
   function watch() {
     clearTimeout(timer);
-    if (!local || !['claimed','pending'].includes(current.state)) return;
+    if (!['claimed','pending'].includes(current.state) || (current.api && Date.now()-current.started>60000)) return;
     timer=setTimeout(()=>{
-      if (!panel.isConnected || !panel.open || !local) return;
+      if (!panel.isConnected || !panel.open) return;
       if (document.hidden || select.disabled) watch();
       else update(undefined,true);
     },10000);
   }
-  async function update(body,quiet=false) {
+  async function update(body,quiet=false,initial=null) {
     clearTimeout(timer);
     const request=++version;
     if (!quiet) {
@@ -150,24 +161,26 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       box.querySelectorAll('button').forEach(b=>b.disabled=true);
     }
     try {
-      const row=await aiRequest('connect&task='+encodeURIComponent(task),body);
-      if (!local || request!==version) return;
-      box.querySelector('[data-target]').hidden=Boolean(row.id);
+      const row=initial ?? await aiRequest('connect&task='+encodeURIComponent(task),body);
+      if (request!==version) return;
+      box.querySelector('[data-target]').hidden=!local || Boolean(row.id);
       if (row.id===current.id && row.state==='pending') row.code=current.code;
       current=row;
       const log=row.history || [];
       showReview(row);
       showHistory(row.ended && !row.review?[row,...log].slice(0,20):log);
-      create.hidden=Boolean(row.id);
+      create.hidden=!local || Boolean(row.id);
       cancel.hidden=!row.id;
       clipboard.hidden=!row.code;
       clipboard.textContent='Скопировать код';
-      cancel.textContent=row.review?'Отклонить план':['done','declined','unknown'].includes(row.state)?'Закрыть задание':'Отменить передачу';
+      cancel.textContent=row.review?'Отклонить план':['done','declined','unknown','error'].includes(row.state)?'Закрыть задание':'Отменить передачу';
       const until=row.expires && date(row.expires);
       status.textContent={
         empty:row.history?.[0]?.state==='unknown'?'Предыдущий запуск мог использовать лимит. Проверь сохранённый ответ в Connect перед новым запуском.':'',
         pending:row.label?row.label+' · В очереди до '+until:row.code?'Код до '+until+' · '+row.code:'Код уже создан. Если потерял его, отмени передачу и создай новый.',
-        claimed:row.started && Date.now()-row.started>300000?'Доставка не подтверждена. Проверь сохранённый ответ в Connect. Ждём до '+until+'.':
+        error:'Ошибка · '+({key:'Проверь ключ.',budget:'Исчерпан баланс.',limit:'Лимит провайдера.',model:'Модель недоступна.'}[row.outcome] || 'Ответ не получен. Проверь расход у провайдера.'),
+        claimed:row.api?(Date.now()-row.started>60000?'Нет подтверждения от провайдера. Проверь расход перед новым запуском.':'Выполняется · можно закрыть задачу.'):
+          row.started && Date.now()-row.started>300000?'Доставка не подтверждена. Проверь сохранённый ответ в Connect. Ждём до '+until+'.':
           row.started?'Выполняется · запуск разрешён '+date(row.started)+'. Ждём результат до '+until+'. При обрыве связи Connect повторит только доставку.':
           'Запрос получен. Ждём подтверждения на компьютере до '+until+'.',
         done:row.review?'Нужна проверка · до '+until:'Личный ответ · доступен до '+until+'.',
@@ -175,18 +188,21 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
         declined:'Ответ не отправлен. Закрой задание, чтобы создать новое.'
       }[row.state];
       if (row.label && row.state!=='pending') status.textContent=row.label+' · '+status.textContent;
+      if (row.api && row.model) status.textContent+=' · '+row.model+(row.tokens==null?'':' · '+row.tokens+' ток.');
       answer.textContent=row.answer || '';
       copy.hidden=!row.answer;
       return true;
     } catch (error) {
       if (request===version) {
         status.textContent='Статус не подтверждён. '+(error instanceof TypeError?'Проверь соединение.':error.message);
+        box.hidden=false;
+        box.querySelector('[data-refresh-code]').hidden=false;
         if (!current.id) create.hidden=true;
       }
     }
     finally {
       if (request===version) watch();
-      if (!quiet) {
+      if (!quiet && request===version) {
         select.disabled=false;
         box.querySelectorAll('button').forEach(b=>b.disabled=false);
       }
@@ -200,37 +216,41 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       engine,agent:agent?.id,revision:agent?.revision});
   };
   cancel.onclick=async()=>{
-    if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенную программу. Продолжить?')) return;
-    if (current.state==='done' && !confirm('Удалить личный ответ? В истории останется только статус.')) return;
-    await update({action:'cancel',task,id:current.id,state:current.state,reject:Boolean(current.review)});
-    if (local) await update();
+    if (current.state==='claimed' && !confirm(current.api?'Ответ не будет сохранён. Провайдер может списать средства за начатый запрос. Продолжить?':'Отмена заблокирует доставку, но не остановит уже запущенную программу. Продолжить?')) return;
+    if (current.state==='done' && !confirm('Удалить личный ответ? В истории останутся только сведения о запуске.')) return;
+    await update({action:'cancel',task,id:current.id,state:current.state,api:current.api,reject:Boolean(current.review)});
+    await update();
   };
   clipboard.onclick=async()=>{
     try { await navigator.clipboard.writeText(current.code); clipboard.textContent='Скопировано'; }
     catch { clipboard.textContent='Выдели код вручную'; }
   };
   box.querySelector('[data-refresh-code]').onclick=()=>update();
-  return async(active,available)=>{
+  async function choose(active,available,initial) {
     clearTimeout(timer);
-    box.hidden=!active;
-    intent.hidden=true;
-    prompt.closest('label').hidden=false;
-    answer.hidden=false;
-    if (!active && plan) choosePlan(false);
-    panel.querySelector('[data-provider-note]').hidden=active;
-    panel.querySelector('[data-send]').parentElement.hidden=active;
-    if (active!==local) { answer.textContent=''; copy.hidden=true; }
     local=active;
-    if (!active) { version++; return; }
     agents=available;
+    box.hidden=true;
+    answer.textContent='';
+    copy.hidden=true;
+    if (!active) {
+      describe();
+      return update(undefined,false,initial);
+    }
     select.disabled=create.disabled=true;
     try {
       devices=(await (await fetch('/api/profile?view=devices')).json()).devices;
       computer.innerHTML=options(Object.fromEntries([...devices.map(d=>[d.id,d.name+(Date.now()-d.seen<120000?' · На связи':' · Не в сети')]),['','Вручную · один код']]),computer.value || devices[0]?.id);
       runner.innerHTML=options(Object.fromEntries([['','Без агента'],...agents.map(a=>[a.id,a.name])]),runner.value);
       describe();
-      await update();
-    } catch { status.textContent='Не удалось загрузить компьютеры. Открой помощника ещё раз.'; }
+      await update(undefined,false,initial);
+    } catch { box.hidden=false; create.hidden=true; status.textContent='Не удалось загрузить компьютеры. Открой помощника ещё раз.'; }
     finally { select.disabled=false; }
+  }
+  return {
+    choose,
+    read:()=>aiRequest('connect&task='+encodeURIComponent(task)),
+    request:()=>plan?{task,version:revision,id:crypto.randomUUID()}:undefined,
+    refresh:()=>update()
   };
 }

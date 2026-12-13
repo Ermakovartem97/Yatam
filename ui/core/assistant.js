@@ -16,7 +16,6 @@ export function assistantPanel(extra='',task=false) {
       ${task?'<div data-intent hidden role="group" aria-label="Результат поручения"><button type="button" aria-pressed="true">Ответ</button><button type="button" aria-pressed="false">План подзадач</button></div>':''}
       <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
       <p class="meta" data-provider-note>Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
-      ${task?connectPanel:''}
       <div data-own-key hidden>
         <label data-key-field>Твой API-ключ<input type="password" data-provider-key autocomplete="off" maxlength="2048" placeholder="Ключ провайдера"></label>
         <label class="agent-check"><input type="checkbox" data-remember>Использовать в этой вкладке до перезагрузки</label>
@@ -24,6 +23,7 @@ export function assistantPanel(extra='',task=false) {
         <p class="meta">Запрос оплачиваешь ты. Сервер Yatam передаст ключ провайдеру при отправке запроса. В базе ключ не сохраняется.</p>
       </div>
       <div class="actions">${button('Отправить запрос','','data-send disabled','primary')}<span class="meta" data-model></span></div>
+      ${task?connectPanel:''}
       <div role="status" class="day-answer"></div>
       ${task?button('В черновик комментария','','data-to-comment hidden'):''}`,{attributes:'data-assistant',description:task?'Поручить план подзадач или получить ответ':'Спланировать день или подготовить сводку'});
 }
@@ -50,7 +50,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
   const answer=panel.querySelector('[role=status]');
 
   const agentSelect=panel.querySelector('[data-agent]');
-  const toggleConnect=form && bindConnect(panel,form.dataset.id,prompt,answer,copy,agentSelect);
+  const jobs=form && bindConnect(panel,form.dataset.id,prompt,answer,copy,agentSelect);
   const instructions=panel.querySelector('[data-instructions]');
   const own=panel.querySelector('[data-own-key]');
   const key=own.querySelector('[data-provider-key]');
@@ -76,16 +76,19 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     agentSelect.disabled=true;
     model.textContent='Проверяем подключения…';
     try {
-      const {agents,connections,self,credentials=[]}=await aiRequest('agents');
+      const [{agents,connections,self,credentials=[]},initial]=await Promise.all([aiRequest('agents'),jobs?.read()]);
+
       const available=agents.filter(a=>a.enabled);
       const defaultAvailable=connections.some(c=>c.alias==='default');
       const entries=available.map(a=>[a.id,a.name+' · '+(a.personal?(a.editable?'Мой':'Поделились'):'Студия')]);
       if (defaultAvailable || (!form && !entries.length)) entries.unshift(['','Помощник студии']);
       if (form) entries.push(['connect','Yatam Connect']);
-      agentSelect.innerHTML=options(Object.fromEntries(entries),agentSelect.value);
+      const active=initial?.id?(initial.api?initial.agent:'connect'):agentSelect.value;
+      agentSelect.innerHTML=options(Object.fromEntries(entries),active);
+      let snapshot=initial;
       function choose() {
         const local=agentSelect.value==='connect';
-        toggleConnect?.(local,available);
+
         selected=available.find(a=>a.id===agentSelect.value);
         connection=local?null:selected?.personal?{provider:selected.connection,model:selected.personalModel}:connections.find(c=>c.alias===(selected?.connection || 'default'));
         credential=selected?.personal?credentials.find(c=>c.provider===connection.provider)?.revision:undefined;
@@ -98,6 +101,8 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
         report.textContent=selected?.report ? 'Сводка · '+selected.lastDay+'\n'+selected.report : '';
         model.textContent=connection?connection.provider+' · '+connection.model+(selected?.personal?' · Твой ключ':' · Платит студия')+' · Цена неизвестна':'Добавь личного агента в профиле → «Мои агенты» или обратись к создателю студии.';
         send.disabled=!connection;
+        jobs?.choose(local,available,snapshot);
+        snapshot=null;
       }
       agentSelect.onchange=choose;
       agentSelect.disabled=false;
@@ -111,21 +116,27 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     if (!prompt.value.trim()) return prompt.focus();
     const token=selected?.personal && !credential ? tabKeys.get(keyId) || key.value.trim() : undefined;
     if (selected?.personal && !credential && !token) { key.focus(); return; }
+    const plan=jobs?.request();
     const keep=remember.checked;
     key.value='';
     busy=true;
     if (copy) copy.hidden=true;
-    const controls=[...otherControls,prompt,agentSelect,send,forget,key,remember];
+    const controls=[...otherControls,...panel.querySelectorAll('[data-intent] button'),prompt,agentSelect,send,forget,key,remember];
     controls.forEach(control=>control.disabled=true);
-    answer.textContent='Готовлю ответ…';
+    answer.textContent=plan?'Выполняется · план сохранится в задаче. Можно закрыть окно.':'Готовлю ответ…';
+    const pending=plan && setTimeout(()=>{ if (panel.isConnected && panel.open) jobs.refresh(); },900);
     const name=selected?.name || 'Помощник студии';
     try {
-      const result=await aiRequest('assistant',{model:connection.model,provider:connection.provider,
+      const result=await aiRequest('assistant',{plan,model:connection.model,provider:connection.provider,
         agent:selected?.id,revision:selected?.revision,prompt:prompt.value,key:token,credential});
       if (token && keep && panel.isConnected) { tabKeys.set(keyId,token); showKey(); }
+      if (plan) { clearTimeout(pending); await jobs.refresh(); return; }
       answer.textContent=name+'\n'+result.answer;
       if (copy) copy.hidden=false;
-    } catch (error) { answer.textContent=error instanceof TypeError?'Нет связи со студией.':error.message; }
-    finally { busy=false; controls.forEach(control=>control.disabled=false); }
+    } catch (error) {
+      if (plan) { clearTimeout(pending); await jobs.refresh(); }
+      if (!panel.hasAttribute('data-job-active')) answer.textContent=error instanceof TypeError?'Нет связи со студией. Проверь статус перед новым запуском.':error.message;
+    }
+    finally { clearTimeout(pending); busy=false; controls.forEach(control=>control.disabled=false); }
   };
 }

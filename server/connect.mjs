@@ -31,12 +31,15 @@ export async function connect(request,db,access,email,userId,creator) {
   const guard=params(access,email,creator,task);
   if (request.method==='GET') {
     const now=Date.now();
-    const {results}=await db.prepare(`SELECT id,state,label,answer,plan_revision AS planRevision,expires_at AS expires,created_at AS created,
+    const {results}=await db.prepare(`WITH jobs AS (SELECT id,state,label,answer,plan_revision AS planRevision,expires_at AS expires,created_at AS created,
       started_at AS started,finished_at AS ended FROM studio_connect WHERE ${key} AND ${allowed}
       UNION ALL SELECT id,state,label,NULL,NULL,NULL,created_at,started_at,ended_at FROM connect_history
-      WHERE ${key} AND ended_at>? AND ${allowed} ORDER BY expires DESC,ended DESC LIMIT 21`)
-      .bind(...ids,...guard,...ids,now-30*86400000,...guard).all();
+      WHERE ${key} AND ended_at>? AND ${allowed} ORDER BY expires DESC,ended DESC LIMIT 21)
+      SELECT jobs.*,r.outcome,r.agent,r.model,r.tokens FROM jobs
+      LEFT JOIN ai_runs r ON r.id=jobs.id AND r.studio_id=? ORDER BY expires DESC,ended DESC`)
+      .bind(...ids,...guard,...ids,now-30*86400000,...guard,access.id).all();
     const live=results[0]?.expires!=null && results[0].expires>now ? results.shift():null;
+    if (live?.outcome) live.api=true;
     if (live?.planRevision!=null && live.state==='done') {
       const row=await db.prepare('SELECT revision,payload FROM studio_tasks WHERE studio_id=? AND task_id=?').bind(access.id,task).first();
       if (row) {
@@ -45,12 +48,21 @@ export async function connect(request,db,access,email,userId,creator) {
           existing:(card.subtasks??[]).map(s=>s.title),choices:proposedSteps(live.answer,card)};
       }
     }
-    const history=results.slice(0,20).map(({state,created,started,ended,expires,label})=>({
+    const history=results.slice(0,20).map(({state,created,started,ended,expires,label,model,tokens})=>({
+      ...(model?{model,tokens}:{}),
       state:state==='claimed'?'unknown':state==='pending'?'expired':state,created,started,label,ended:ended??expires
     }));
     return json({...live,state:live?.state??'empty',history});
   }
   if (body?.action==='cancel' && typeof body.id==='string') {
+    if (body.state==='claimed' && body.api===true) {
+      const [removed]=await db.batch([
+        {sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND state='claimed'
+          AND EXISTS(SELECT 1 FROM ai_runs WHERE id=studio_connect.id) AND ${allowed}`,args:[...ids,body.id,...guard]},
+        {sql:`UPDATE connect_history SET state='cancelled' WHERE ${key} AND id=? AND changes()=1`,args:[...ids,body.id]}
+      ]);
+      return removed.rowsAffected?json({state:'empty'}):expired();
+    }
     if (body.reject===true && body.state==='done') {
       const [removed]=await db.batch([
         {sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND state='done' AND plan_revision IS NOT NULL AND ${allowed}`,

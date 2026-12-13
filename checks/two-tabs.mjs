@@ -7,6 +7,17 @@ const executablePath=process.env.CHROME_BIN;
 const {default:puppeteer}=await import(executablePath?'puppeteer-core':'puppeteer');
 process.env.STUDIO_DB=':memory:';
 process.env.STUDIO_PORT='4215';
+process.env.AI_CONNECTIONS=JSON.stringify({main:{default:{provider:'OpenAI',model:'test-only',key:'fake'}}});
+const realFetch=globalThis.fetch;
+let modelCalls=0;
+const modelReply=Promise.withResolvers();
+globalThis.fetch=(url,options)=>{
+  if (url!=='https://api.openai.com/v1/chat/completions') return realFetch(url,options);
+  modelCalls++;
+  return modelReply.promise.then(()=>Response.json({
+    choices:[{message:{content:'- Сверить поля\n- Проверить перевод'}}]
+  }));
+};
 await import('../local.mjs');
 const origin='http://127.0.0.1:4215';
 const endpoint=origin+'/api/workspace?studio=main';
@@ -137,6 +148,28 @@ try {
   await a.waitForSelector('dialog[open]',{hidden:true});
   const afterPlan=await (await fetch(endpoint)).json();
   assert.deepEqual(afterPlan.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль']);
+  await edit(a,'one','saved title');
+  await a.click('dialog [data-assistant] summary');
+  await a.waitForSelector('dialog [data-send]:enabled',{visible:true});
+  await a.click('dialog [data-intent] button:last-child');
+  assert.match(await a.$eval('dialog [data-model]',el=>el.innerText),/Платит студия/);
+  await a.click('dialog [data-send]');
+  await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('Выполняется'));
+  modelReply.resolve();
+  await a.waitForSelector(check,{visible:true});
+  await a.keyboard.press('Escape');
+  await edit(a,'one','saved title');
+  await a.click('dialog [data-assistant] summary');
+  await a.waitForSelector(check,{visible:true});
+  await a.setViewport({width:390,height:844});
+  await a.focus(check);
+  await a.keyboard.press('Space');
+  await a.click('dialog [data-accept]');
+  await a.waitForSelector('dialog[open]',{hidden:true});
+  assert.equal(modelCalls,1);
+  const updated=await (await fetch(endpoint)).json();
+  assert.deepEqual(updated.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль','Проверить перевод']);
+  await a.setViewport({width:1280,height:900});
   await a.goto(origin+'/?studio=main#profile/team');
   await a.waitForSelector('[data-agents=studio] > summary',{visible:true});
   await a.focus('[data-agents=studio] > summary');

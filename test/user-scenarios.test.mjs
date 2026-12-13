@@ -1196,3 +1196,92 @@ test('Поручение Connect · проверка версии, выбор ш
   assert.equal(saved.title,changed.title);
   assert.deepEqual(saved.subtasks.map(s=>s.title),['Открыть форму','Сравнить']);
 });
+
+test('План API · один запрос, восстановление ответа, принятие и защита от повтора',async t=>{
+  const provider='OpenAI',model='sample';
+  let calls=0;
+  const {call,write,workspace,db}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>{calls++;return Response.json({choices:[{message:{content:'- Проверить форму\n- Проверить пароль'}}],usage:{total_tokens:7}});}});
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  const base='/api/workspace?studio=main&view=';
+  const status=async who=>(await call(base+'connect&task=task',who)).json();
+  const input={plan:{id:randomUUID(),task:'task',version:1},provider,model,prompt:'private-prompt'};
+  const send=(data=input,who='member')=>call(base+'assistant',who,data);
+  assert.equal((await send(input,'viewer')).status,403);
+  assert.equal((await send({...input,plan:{...input.plan,task:'missing'}})).status,409);
+  const responses=await Promise.all([send(),send()]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await status('admin')).state,'empty');
+  const job=await status('member');
+  assert.equal(job.api,true);
+  assert.equal(job.state,'done');
+  assert.deepEqual(job.review.choices,['Проверить форму','Проверить пароль']);
+  assert.equal((await db.prepare("SELECT prompt FROM studio_connect WHERE id=?").bind(job.id).first()).prompt,null);
+  assert.ok((await call(base+'task','member',{action:'update',revision:1,task:{...task,
+    subtasks:[{title:'Проверить пароль',id:job.id+':1',done:false}]},review:{id:job.id,indices:[1],version:job.review.version}})).ok);
+  const history=(await status('member')).history;
+  assert.equal(history[0].state,'accepted');
+  assert.equal(history[0].tokens,7);
+  assert.equal(history[0].model,model);
+  assert.doesNotMatch(JSON.stringify(history),/private-prompt|Проверить пароль/);
+  assert.equal((await send({...input,plan:{...input.plan,version:2}})).status,409);
+  assert.equal((await status('member')).state,'empty');
+  assert.equal((await (await workspace()).json()).data.tasks[0].subtasks.length,1);
+  assert.equal(calls,1);
+});
+
+test('Личный агент API · отмена во время запроса не возвращает поздний ответ',async t=>{
+  const provider='Claude',model='sample';
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  let calls=0;
+  const {call,write}=await setup(t,{network:async()=>{
+    calls++; started.resolve();
+    await release.promise;
+    return Response.json({content:[{type:'text',text:'- Личный результат'}]});
+  }});
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  const base='/api/workspace?studio=main&view=';
+  const status=async()=> (await call(base+'connect&task=task','member')).json();
+  await call(base+'agents','member',{revision:0,personal:true,name:'Тест',connection:provider,personalModel:model,persona:'Проверка',enabled:true,managersOnly:false});
+  const agent=(await (await call(base+'agents','member')).json()).agents[0];
+  const input={plan:{id:randomUUID(),task:'task',version:1},provider,model,prompt:'secret',key:'test-only-key',agent:agent.id,revision:1};
+  const pending=call(base+'assistant','member',input);
+  await started.promise;
+  const job=await status();
+  assert.equal(job.state,'claimed');
+  assert.equal(job.agent,agent.id);
+  assert.doesNotMatch(JSON.stringify(job),/secret|test-only-key/);
+  const cancel={action:'cancel',task:'task',api:true,id:job.id,state:'claimed'};
+  assert.equal((await call(base+'connect','owner',cancel)).status,409);
+  assert.ok((await call(base+'connect','member',cancel)).ok);
+  release.resolve();
+  assert.equal((await pending).status,409);
+  const final=await status();
+  assert.equal(final.state,'empty');
+  assert.equal(final.history[0].state,'cancelled');
+  assert.equal((await call(base+'assistant','member',input)).status,409);
+  assert.equal(calls,1);
+});
+
+test('Поручение API · конфликт версии до оплаты и безопасная ошибка провайдера',async t=>{
+  const provider='OpenAI',model='sample';
+  let calls=0;
+  const {call,write}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>{calls++;return Response.json({error:{message:'confidential'}},{status:429});}});
+  const base='/api/workspace?studio=main&view=';
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  await call(base+'task','owner',{action:'update',revision:1,task:{...task,title:'Новое название'}});
+  const data={provider,model,prompt:'private',plan:{id:randomUUID(),task:'task',version:1}};
+  const send=()=>call(base+'assistant','member',data);
+  assert.equal((await send()).status,409);
+  assert.equal(calls,0);
+  data.plan.version=2;
+  assert.equal((await send()).status,502);
+  const job=await (await call(base+'connect&task=task','member')).json();
+  assert.equal(job.state,'error');
+  assert.equal(job.outcome,'limit');
+  assert.equal(job.answer,null);
+  assert.doesNotMatch(JSON.stringify(job),/confidential|private/);
+  assert.equal((await send()).status,409);
+  assert.equal(calls,1);
+});
