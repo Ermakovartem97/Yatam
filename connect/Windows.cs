@@ -21,6 +21,7 @@ class Connect : ApplicationContext {
     readonly NotifyIcon icon=new NotifyIcon();
     readonly Timer timer=new Timer {Interval=25000};
     readonly ToolStripMenuItem status=new ToolStripMenuItem {Enabled=false};
+    readonly ToolStripMenuItem diagnostics=new ToolStripMenuItem("Диагностика подключения");
     readonly ToolStripMenuItem check=new ToolStripMenuItem("Проверить задания");
     readonly ToolStripMenuItem pause=new ToolStripMenuItem("Пауза");
     readonly ToolStripMenuItem link=new ToolStripMenuItem("Подключить");
@@ -28,6 +29,8 @@ class Connect : ApplicationContext {
     bool busy,paused;
     class Device { public string secret,id,name; }
     class Reply { public string account=null,id=null,name=null,label=null,prompt=null,receipt=null; }
+    class SetupError : Exception { public SetupError(string text):base(text) {} }
+    class Session { public bool ready=false; }
     class Disconnected : Exception {}
 
     [STAThread] static void Main(string[] args) {
@@ -48,6 +51,8 @@ class Connect : ApplicationContext {
         var menu=new ContextMenuStrip();
         menu.Items.Add(status);
         menu.Items.Add("Открыть Yatam",null,(s,e)=>Process.Start(Site));
+        menu.Items.Add(diagnostics);
+        diagnostics.Click+=(s,e)=>Diagnose();
         menu.Items.Add(check);
         menu.Items.Add(pause);
         menu.Items.Add(link);
@@ -90,6 +95,7 @@ class Connect : ApplicationContext {
         icon.Text="Yatam Connect · "+text.Substring(0,Math.Min(text.Length,44));
         pause.Enabled=id!=null && !busy;
         check.Enabled=pause.Enabled && !paused;
+        diagnostics.Enabled=!busy;
         link.Enabled=!busy;
         link.Text=id==null?"Подключить":"Отключить компьютер";
     }
@@ -157,12 +163,15 @@ class Connect : ApplicationContext {
                     await Task.Run(()=>Login());
                     await Send(new {action="verify",code=job.receipt});
                     var text=await Task.Run(()=>Run(job.prompt));
-                    if(text.Length==0 || text.Length>12000) throw new Exception();
+                    if(text.Length==0) throw new SetupError("Codex вернул пустой ответ.");
+                    if(text.Length>12000) throw new SetupError("Ответ длиннее 12 000 символов. Попроси более короткий ответ.");
                     if(Confirm("Вернуть ответ в Yatam?",text,"Вернуть ответ")) answer=text;
                 }
-            } catch(HttpRequestException) { throw; } catch {
-                MessageBox.Show("Проверь, что установлен codex.exe и выполнен вход через ChatGPT. Возможен также тайм-аут или слишком длинный ответ.","Yatam Connect");
-            }
+            } catch(HttpRequestException) { throw; }
+            catch(TaskCanceledException) { throw; }
+            catch(SetupError error) { MessageBox.Show(error.Message,"Yatam Connect"); }
+            catch(TimeoutException) { MessageBox.Show("Codex не ответил вовремя. Перед новым запуском проверь задание.","Yatam Connect"); }
+            catch { MessageBox.Show("Не удалось выполнить задание. Открой диагностику в меню Connect.","Yatam Connect"); }
             await Send(new {action=answer==null?"decline":"finish",code=job.receipt,answer});
             result=answer==null?"Ответ не отправлен":"Ответ доставлен";
         } catch(Disconnected) {
@@ -194,23 +203,99 @@ class Connect : ApplicationContext {
         }
     }
 
+    static async Task<string> ServiceStatus() {
+        try {
+            using(var response=await Http.GetAsync(Site+"/api/auth/session")) {
+                if(!response.IsSuccessStatusCode) return "Сервер ответил с ошибкой. Повтори проверку позже.";
+                var session=Json.Deserialize<Session>(await response.Content.ReadAsStringAsync());
+                return session.ready?"Сервис доступен":"Сервис ещё настраивается";
+            }
+        } catch { return "Нет связи. Проверь, открывается ли yatam.vercel.app."; }
+    }
+    static async Task<string> CodexStatus() {
+        string version="";
+        try {
+            var output=await Run(null,true).ConfigureAwait(false);
+            var match=System.Text.RegularExpressions.Regex.Match(output,@"(?im)^codex-cli ([0-9]+\.[0-9]+\.[0-9]+)");
+            if(match.Success) version=match.Groups[1].Value+"  ·  ";
+            await Login().ConfigureAwait(false);
+            return version+"Вход через ChatGPT подтверждён";
+        } catch(SetupError error) { return version+error.Message; }
+        catch(TimeoutException) { return version+"Проверка заняла слишком долго. Попробуй ещё раз."; }
+        catch { return version+"Не удалось запустить Codex. Проверь установку."; }
+    }
+    static async Task ShowResult(Label label,Task<string> result) {
+        var text=await result;
+        if(!label.IsDisposed) label.Text=text;
+    }
+    void Diagnose() {
+        if(busy) return;
+        busy=true;
+        var previous=status.Text.Replace("&&","&");
+        Set("Диагностика");
+        try {
+            using(var form=new Form {Text="Yatam Connect",StartPosition=FormStartPosition.CenterScreen,
+                ClientSize=new Size(490,384),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,
+                BackColor=Color.FromArgb(26,27,34),ForeColor=Color.WhiteSmoke,Font=new Font("Segoe UI",10)}) {
+                form.Controls.Add(new Label {Text="Диагностика подключения",Font=new Font("Segoe UI",15,FontStyle.Bold),
+                    AutoSize=true,Location=new Point(20,18)});
+                var values=new Label[3];
+                var titles=new[]{"Сервис Yatam","Этот компьютер","Codex CLI"};
+                for(int i=0;i<3;i++) {
+                    int y=66+i*79;
+                    form.Controls.Add(new Label {Text=titles[i],ForeColor=Color.FromArgb(195,184,255),
+                        AutoSize=true,Location=new Point(22,y)});
+                    values[i]=new Label {Location=new Point(22,y+23),Size=new Size(450,52),UseMnemonic=false};
+                    form.Controls.Add(values[i]);
+                }
+                values[1].Text=id==null?"Нет привязки. Выбери «Подключить» в меню Connect.":name+(paused?"  ·  Пауза":"  ·  Привязка сохранена");
+                var refresh=new Button {Text="Проверить ещё раз",Location=new Point(281,325),Size=new Size(185,38),
+                    BackColor=Color.FromArgb(195,184,255),ForeColor=Color.Black,FlatStyle=FlatStyle.Flat};
+                var help=new LinkLabel {Text="Как настроить Codex",Location=new Point(22,333),AutoSize=true,
+                    LinkColor=Color.WhiteSmoke,ActiveLinkColor=Color.White};
+                help.LinkClicked+=(s,e)=>Process.Start("https://developers.openai.com/codex/cli/");
+                form.Controls.AddRange(new Control[]{refresh,help});
+                refresh.Click+=async(s,e)=>{
+                    refresh.Enabled=false;
+                    values[0].Text=values[2].Text="Проверяем…";
+                    var service=ServiceStatus();
+                    var codex=Task.Run(()=>CodexStatus());
+                    await Task.WhenAll(ShowResult(values[0],service),ShowResult(values[2],codex));
+                    if(!form.IsDisposed) refresh.Enabled=true;
+                };
+                form.Shown+=(s,e)=>refresh.PerformClick();
+                form.ShowDialog();
+            }
+        } finally { busy=false; Set(previous); }
+    }
+
     static async Task Login() {
-        var message=await Run(null).ConfigureAwait(false);
-        if(message.IndexOf("Logged in using ChatGPT",StringComparison.OrdinalIgnoreCase)<0) throw new Exception();
+        CheckLogin(await Run(null).ConfigureAwait(false));
+    }
+    static void CheckLogin(string message) {
+        if(message.IndexOf("Logged in using ChatGPT",StringComparison.OrdinalIgnoreCase)>=0) return;
+        if(message.IndexOf("API key",StringComparison.OrdinalIgnoreCase)>=0)
+            throw new SetupError("Выбран API-ключ. Для заданий Connect нужен вход через ChatGPT.");
+        throw new SetupError("Вход не подтверждён. Выполни codex login и выбери ChatGPT.");
     }
     static string Codex() {
         var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OpenAI","Codex","bin");
-        var paths=Environment.GetEnvironmentVariable("PATH").Split(';').Where(Path.IsPathRooted);
-        if(Directory.Exists(root)) paths=paths.Concat(Directory.GetDirectories(root).OrderByDescending(Directory.GetLastWriteTimeUtc));
-        return paths.Select(dir=>Path.Combine(dir,"codex.exe")).First(File.Exists);
+        return FindCodex(root,Environment.GetEnvironmentVariable("PATH"));
     }
-    static async Task<string> Run(string prompt) {
+    static string FindCodex(string root,string searchPath) {
+        var paths=(searchPath ?? "").Split(';').Select(p=>p.Trim().Trim('"')).Where(p=>p.Length>2 && p[1]==':' && p[2]=='\\');
+        if(Directory.Exists(root)) paths=paths.Concat(Directory.GetDirectories(root).OrderByDescending(Directory.GetLastWriteTimeUtc));
+        var file=paths.Select(dir=>Path.Combine(dir,"codex.exe")).FirstOrDefault(File.Exists);
+        if(file==null) throw new SetupError("Не найден codex.exe. Установи Codex CLI и перезапусти Connect.");
+        return file;
+    }
+    static async Task<string> Run(string prompt,bool version=false) {
         string cwd=Path.Combine(Path.GetTempPath(),"yatam-"+Guid.NewGuid().ToString("N"));
         var info=new ProcessStartInfo {
             FileName=Codex(),UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=cwd,
             RedirectStandardInput=true,RedirectStandardError=true,RedirectStandardOutput=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
-            Arguments=prompt==null?"login status":"exec --ignore-user-config --ignore-rules --skip-git-repo-check --ephemeral --sandbox read-only --color never -c web_search=\\\"disabled\\\" --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable multi_agent -"
+            Arguments=version?"--version":prompt==null?"login status":"exec --ignore-user-config --ignore-rules --skip-git-repo-check --ephemeral --sandbox read-only --color never -c web_search=\\\"disabled\\\" --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable multi_agent -"
         };
         info.EnvironmentVariables.Clear();
         foreach(var key in "PATH PATHEXT SYSTEMROOT WINDIR USERPROFILE HOME APPDATA LOCALAPPDATA TEMP TMP CODEX_HOME LANG".Split(' ')) {
@@ -228,9 +313,13 @@ class Connect : ApplicationContext {
                 }
                 child.StandardInput.Close();
                 if(!child.WaitForExit(prompt==null?15000:300000)) { child.Kill(); throw new TimeoutException(); }
-                if(child.ExitCode!=0) throw new Exception();
                 var result=await output.ConfigureAwait(false);
                 var diagnostic=await error.ConfigureAwait(false);
+                if(child.ExitCode!=0) {
+                    if(prompt==null && !version && (result+diagnostic).IndexOf("Not logged in",StringComparison.OrdinalIgnoreCase)>=0)
+                        throw new SetupError("Выполни codex login и выбери вход через ChatGPT.");
+                    throw new SetupError(prompt==null?"Codex не ответил на проверку. Проверь установку и доступ к профилю.":"Codex завершился с ошибкой. Проверь вход и доступный лимит.");
+                }
                 return prompt==null?result+diagnostic:result.Trim();
             }
         } finally { try { Directory.Delete(cwd); } catch(IOException) {} }
