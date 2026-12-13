@@ -34,6 +34,7 @@ export async function checkUsability(browser,origin) {
   });
   try {
     await page.setViewport({width:360,height:720});
+    const start=performance.now();
     await page.goto(origin+'/?studio=main#start');
     const name='#studio-create-inline input';
     await page.waitForSelector(name,{visible:true});
@@ -49,7 +50,21 @@ export async function checkUsability(browser,origin) {
     await page.waitForFunction(()=>new URL(location.href).searchParams.get('studio')!=='main' && location.hash!=='#start');
     assert.equal(ids.length,2);
     assert.equal(ids[0],ids[1]);
-    await page.goto(origin+'/?studio='+ids[1]+'#profile/connections');
+    const studio=origin+'/?studio='+ids[1];
+    await page.waitForSelector('#nav [data-route="tasks"]');
+    await reach(page,'#nav [data-route="tasks"]','Enter');
+    await reach(page,'.lane-add','Enter');
+    await reach(page,'dialog textarea[name=title]');
+    await page.keyboard.type('Согласовать макет с клиентом');
+    await reach(page,'dialog #edit-form button[type=submit]:enabled','Enter');
+    await page.waitForSelector('dialog[open]',{hidden:true});
+    await page.reload();
+    await page.waitForSelector('.board-task-title',{visible:true});
+    assert.equal(await page.$eval('.board-task-title',e=>e.textContent),'Согласовать макет с клиентом');
+    const elapsed=performance.now()-start;
+    assert.ok(elapsed<=300000);
+    console.log('New studio to first persisted task with retry: '+Math.round(elapsed)+' ms');
+    await page.goto(studio+'#profile/connections');
     const sync='[data-sync-devices]:enabled';
     await page.waitForSelector(sync,{visible:true});
     assert.match(await page.$eval('[data-devices]',e=>e.innerText),/повтори попытку/);
@@ -67,5 +82,28 @@ export async function checkUsability(browser,origin) {
     await page.waitForSelector('#studio-switcher summary:focus');
     assert.deepEqual(errors,[]);
     console.log('Keyboard studio creation, network retry and Connect setup passed.');
+  } finally { await page.close(); }
+}
+
+export async function checkLargeBoard(browser,origin) {
+  const page=await browser.newPage();
+  const id=crypto.randomUUID();
+  const put=(url,body)=>fetch(origin+url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const tasks=Array.from({length:10000},(_,i)=>({id:'load'+i,number:i+1,stage:i%2?'todo':'doing',title:'Карточка '+(i+1)}));
+  try {
+    assert.ok((await put('/api/studios',{id,name:'Большая доска'})).ok);
+    assert.ok((await put('/api/workspace?studio='+id,{revision:0,scope:['tasks'],
+      data:{tasks,projects:[],ideas:[],transactions:[],services:[],models:{},nextTaskNumber:10001,demo:false}})).ok);
+    const start=performance.now();
+    await page.goto(origin+'/?studio='+id+'#tasks');
+    await page.waitForSelector('[data-task-card="load9999"]');
+    const ready=performance.now();
+    await page.focus('[data-filter=taskSearch]');
+    await page.keyboard.sendCharacter('Карточка 10000');
+    await page.waitForFunction(()=>document.querySelectorAll('[data-task-card]').length===1);
+    await page.click('[data-task-card="load9999"] .board-task-title');
+    await page.waitForSelector('dialog textarea[name=title]');
+    assert.equal(await page.$eval('dialog textarea[name=title]',e=>e.value),'Карточка 10000');
+    console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-ready)+' ms');
   } finally { await page.close(); }
 }

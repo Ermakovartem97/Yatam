@@ -138,7 +138,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     const pending=plan && setTimeout(()=>{ if (panel.isConnected && panel.open) jobs.refresh(); },900);
     const name=selected?.name || 'Помощник студии';
     try {
-      const result=await aiRequest('assistant',{plan,source:panel.closest('.task-modal')?.dataset.id,model:connection.model,provider:connection.provider,
+      const result=await aiRequest('assistant',{plan,requestId:plan?undefined:crypto.randomUUID(),source:panel.closest('.task-modal')?.dataset.id,model:connection.model,provider:connection.provider,
         agent:selected?.id,revision:selected?.revision,prompt:prompt.value,key:token,credential});
       if (token && keep && panel.isConnected) { tabKeys.set(keyId,token); showKey(); }
       if (plan) { clearTimeout(pending); await jobs.refresh(); return; }

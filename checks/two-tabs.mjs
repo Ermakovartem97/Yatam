@@ -1,4 +1,4 @@
-import { checkUsability, reach } from './usability.mjs';
+import { checkLargeBoard, checkUsability, reach } from './usability.mjs';
 import { checkDesk } from './desk.mjs';
 import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
@@ -55,6 +55,7 @@ try {
   assert.equal(seed.status,200);
   await checkShell(browser,origin);
   await checkUsability(browser,origin);
+  await checkLargeBoard(browser,origin);
   const a=await browser.newPage(),b=await browser.newPage(),errors=[];
   for (const page of [a,b]) {
     page.setDefaultTimeout(10000);

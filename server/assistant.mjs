@@ -19,7 +19,8 @@ const errors={
 export async function runAgent(db,network,config,agent,prompt,studio,actor=null) {
   const payer=agent?.personal?await studioPersonId(studio,actor.email):'studio';
   const plan=actor?.plan;
-  const id=actor?.skill?.runId ?? (plan?await studioPersonId(studio,JSON.stringify([actor.userId,plan.id])):crypto.randomUUID());
+  const requestId=plan?.id ?? actor?.requestId;
+  const id=actor?.skill?.runId ?? (requestId?await studioPersonId(studio,JSON.stringify([actor.userId,requestId])):crypto.randomUUID());
   const started=Date.now(),hour=Math.floor(started/3600000);
   const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
   const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
@@ -80,7 +81,11 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
          (agent?.name || 'Помощник студии')+' · '+config.provider,agent?.id??null,agent?.revision??null,started,started,studio,plan.task]}
     ]);
     if (!run.rowsAffected) return {error:'Запуск не выполнен. Проверь статус поручения, версию задачи и лимит API.',status:409};
-  } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) return {error:errors.quota,status:429};
+  } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) {
+    if (requestId && await db.prepare('SELECT 1 FROM ai_runs WHERE id=? AND studio_id=?').bind(id,studio).first())
+      return {error:'Запрос уже зарегистрирован. Повторного запуска не было. Проверь журнал расходов.',status:409};
+    return {error:errors.quota,status:429};
+  }
   const {answer,outcome,tokens,cost}=await generate(network,config,agent?.persona,prompt);
   const finished=Date.now();
   const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=?,cost=? WHERE id=?',
@@ -146,10 +151,12 @@ export async function assistant(request,env,access,email,initialCreator,userId) 
   }
   if (!validKey(config.key)) return json({message:'Введи свой API-ключ выбранного провайдера.'},400);
   const plan=input.plan;
+  if (input.requestId!==undefined && (typeof input.requestId!=='string' || !/^[a-f0-9-]{36}$/.test(input.requestId)))
+    return json({message:'Неверный идентификатор запроса.'},400);
   if (plan!==undefined && (!plan || typeof plan.task!=='string' || !plan.task || plan.task.length>180 ||
       typeof plan.id!=='string' || !/^[a-f0-9-]{36}$/.test(plan.id) || !Number.isSafeInteger(plan.version) || plan.version<1))
     return json({message:'Открой сохранённую задачу и проверь параметры плана.'},400);
-  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan,source:input.source});
+  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan,requestId:input.requestId,source:input.source});
   if (plan && result.answer) return json({saved:true});
   return result.answer?json({answer:result.answer}):json({message:result.error},result.status);
 }

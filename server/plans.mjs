@@ -2,13 +2,24 @@ import { json } from './http.mjs';
 import { studioPersonId, studioTaskAssignees } from './studio-access.mjs';
 
 // Only explicit list items can become steps. Model output never supplies an ID or a command.
+function* planLines(answer) {
+  let fence='';
+  for (const line of answer.split('\n')) {
+    const marker=line.trimStart().match(/^`{3,}|^~{3,}/)?.[0];
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim()===marker) fence='';
+    } else if (marker) fence=marker;
+    else yield line;
+  }
+}
+
 const normal=title=>title.trim().replace(/\s+/g,' ').toLowerCase();
 export function proposedSteps(answer,task) {
   const seen=new Set((task.subtasks??[]).map(step=>normal(step.title)));
   const steps=[];
-  for (const line of answer.split('\n')) {
+  for (const line of planLines(answer)) {
     const title=line.trim().match(/^(?:[-*•]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/)?.[1].trim();
-    if (!title || title.length>180 || seen.has(normal(title))) continue;
+    if (!title || /^\[[ xX]\]$/.test(title) || title.length>180 || seen.has(normal(title))) continue;
     steps.push(title);
     seen.add(normal(title));
     if (steps.length===20) break;
@@ -20,7 +31,7 @@ export function proposedFields(answer,task) {
   const changes={};
   const names={Название:'title',Описание:'description',Приоритет:'priority'};
   const priorities={низкий:'low',обычный:'normal',высокий:'high'};
-  for (const line of answer.split('\n')) {
+  for (const line of planLines(answer)) {
     const pair=line.trim().match(/^(Название|Описание|Приоритет):\s*(.+)$/);
     if (!pair) continue;
     const field=names[pair[1]];

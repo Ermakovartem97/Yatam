@@ -47,7 +47,9 @@ export async function writeTask(db,access,email,userId,creator,input,publication
     if (first.meta.changes) return json({revision:1,data});
   }
 
-  for (let attempt=0;attempt<5;attempt++) {
+  // A burst of ten independent edits can take ten turns at the workspace revision.
+  // Only retry a lost compare-and-swap. A newer task revision still conflicts immediately.
+  for (let attempt=0;attempt<10;attempt++) {
     const row=await db.prepare(`SELECT w.revision AS current,t.revision,t.position,t.payload,
         a.position AS anchor,COALESCE(w.task_counter,json_extract(w.payload,'$.nextTaskNumber'),1) AS counter,
         json_extract(w.payload,'$.taskColumns') AS columns,
