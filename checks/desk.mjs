@@ -33,16 +33,26 @@ export async function checkDesk(a,origin) {
     await put('/api/studios',{id,name:'День'});
     const {assignees}=await (await fetch('/api/access?studio='+id+'&view=task-assignees')).json();
     const self=assignees.find(p=>p.self);
-    const tasks=[{id:'desk',stage:'todo',title:'Проверить форму '.repeat(9),assigneeId:self.id,owner:self.name,project:'p',number:1},
-      {id:'block',stage:'todo',title:'Согласовать текст',number:2}];
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
+    const tasks=[{id:'desk',due:today,stage:'todo',title:'Проверить форму '.repeat(9),assigneeId:self.id,owner:self.name,project:'p',number:1},
+      {id:'block',stage:'todo',title:'Согласовать текст',number:2,due:'2020-01-01'}];
     await put('/api/workspace?studio='+id,{revision:0,data:{tasks,projects:[{id:'p',name:'Сайт',githubRepository:'owner/repo'}],
       nextTaskNumber:3,ideas:[],transactions:[],services:[],models:{},demo:false}});
     return id;
   });
   const url=origin+'/?studio='+studio;
   await a.setViewport({width:1366,height:900});
+  await a.goto(url+'#overview');
+  await go('.day-switch button:nth-child(2):enabled');
+  await go('[data-day-group=late]');
+  await a.waitForSelector('[data-focus] .row-link[data-id=block]');
+  assert.equal(await a.$('[data-focus] .row-link[data-id=desk]'),null);
+  await go('.day-switch button:first-child:enabled');
+  await go('[data-day-group=due]');
+  await a.waitForSelector('[data-focus] .row-link[data-id=desk]');
+  assert.equal(await a.$('[data-focus] .row-link[data-id=block]'),null);
   await a.goto(url+'#inbox');
-  await go('[data-mail-open]');
+  await go('[data-mail-open][data-id=desk]');
   await go('[data-focus-day]:enabled');
   await a.waitForSelector('[data-focus-day][aria-pressed=true]');
   await go('[data-task-links] summary');
@@ -83,6 +93,8 @@ export async function checkDesk(a,origin) {
   await go('.task-modal-close');
   await go('.mail-head summary');
   await go('[data-mute=assigned]');
+  await a.waitForSelector('[data-mute=assigned]:not(:checked):enabled');
+  await go('[data-mute=due]');
   await a.waitForSelector('.mail-item',{hidden:true});
   await a.goto(url+'#project/p/github');
   await a.waitForSelector(deployed);

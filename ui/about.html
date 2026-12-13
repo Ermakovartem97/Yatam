@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Yatam — рабочая студия для команды и ИИ-агентов</title>
+  <meta name="description" content="Веди проекты от идеи до запуска. Планируй день, обсуждай задачи с командой и проверяй работу ИИ-агентов в одной студии.">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/about.css">
+  <script type="module" src="/about.js"></script>
+</head>
+<body class="intro-site">
+  <header><a class="wordmark" href="/about.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Yatam</a>
+    <nav aria-label="О продукте"><a href="#example">Как это работает</a><a href="https://github.com/Ermakovartem97/Yatam">GitHub ↗</a></nav>
+    <a class="enter" href="/?login=1">Войти →</a>
+  </header>
+  <main>
+    <section class="intro-hero">
+      <div>
+        <p class="intro-label">Рабочее пространство для небольших команд</p>
+        <h1>Твоя команда<br>и ИИ-агенты<br><em>в одной студии</em></h1>
+        <p>Планируй день, веди проекты и поручай задачи агентам. Проверяй результат там же, где обсуждаешь работу с командой.</p>
+        <a class="enter start" href="/?login=1">Открыть Yatam <span>→</span></a>
+        <small>Вход по почте, через GitHub или по приглашению</small>
+      </div>
+      <div class="sample" id="example">
+        <div class="sample-top"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Маяк <span>/</span> Запуск сайта <small>Пример</small></div>
+        <div class="sample-tabs" role="group" aria-label="Этапы работы">
+          <button type="button" aria-pressed="true">Мой день</button>
+          <button type="button" aria-pressed="false">Поручение</button>
+          <button type="button" aria-pressed="false">Проверка</button>
+        </div>
+        <div aria-live="polite">
+          <section><h2>Сегодня <span>3 задачи</span></h2>
+            <div class="sample-row"><i></i>Согласовать иллюстрации<small>Команда</small></div>
+            <div class="sample-row selected"><i></i>Проверить форму заявки<small>Важно</small></div>
+            <div class="sample-row"><i></i>Опубликовать сайт<small>После проверки</small></div>
+            <p>Выбери задачу и реши, кому её поручить.</p>
+          </section>
+          <section hidden><h2>Проверить форму заявки</h2>
+            <div class="sample-agent">✦　Агент по UX</div>
+            <blockquote>По описанию формы предложи проверки для мобильного экрана. Отдельно укажи, что делать при обрыве связи.</blockquote>
+            <p>Перед отправкой проверь запрос и материалы, которые увидит агент.</p>
+          </section>
+          <section hidden><h2>Предложенный план <span>2 шага</span></h2>
+            <div class="sample-row selected"><i>✓</i>Проверить, видна ли кнопка при открытой клавиатуре</div>
+            <div class="sample-row selected"><i>✓</i>Убедиться, что после сбоя введённые данные остались в форме</div>
+            <p>Отметь подходящие шаги. После подтверждения они станут подзадачами.</p>
+          </section>
+        </div>
+        <div class="sample-bottom"><span>01 / 03</span><button type="button" data-next>Поручить агенту →</button></div>
+      </div>
+    </section>
+    <section class="intro-flow"><h2>От идеи до запуска</h2>
+      <div><article><span>01</span><h3>Собери контекст</h3><p>Запиши идею, преврати её в проект и свяжи с документами, репозиторием и расходами.</p></article>
+      <article><span>02</span><h3>Распредели работу</h3><p>Пригласи коллег, назначь исполнителей и задай агентам инструкции и доступные материалы.</p></article>
+      <article><span>03</span><h3>Проверь результат</h3><p>Разбери ответы во входящих, прими нужные изменения и проверь состояние сборки Vercel.</p></article></div>
+    </section>
+  </main>
+  <footer>Yatam <a href="https://github.com/Ermakovartem97/Yatam">Код и документация ↗</a><a href="/?login=1">Перейти в студию →</a></footer>
+</body>
+</html>

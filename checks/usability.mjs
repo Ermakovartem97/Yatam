@@ -138,3 +138,47 @@ export async function checkLargeBoard(browser,origin) {
     console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-search)+' ms, global search and keyboard '+Math.round(search-ready)+' ms');
   } finally { await page.close(); }
 }
+
+export async function checkWelcome(browser,origin) {
+  const page=await browser.newPage();
+  page.setDefaultTimeout(7500);
+  let authenticated=false;
+  await page.setRequestInterception(true);
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if (url.pathname==='/api/auth/session') return req.respond({status:200,contentType:'application/json',
+      body:JSON.stringify({provider:'github',authenticated,ready:true,emailLogin:true})});
+    if (url.pathname==='/api/invitations' && req.postData()?.includes('guest-inspect')) return req.respond({status:200,contentType:'application/json',
+      body:JSON.stringify({invitation:{name:'Маяк',role:'member'}})});
+    return req.continue();
+  });
+  try {
+    await page.goto(origin+'/');
+    await page.waitForSelector('.sample');
+    for (const width of [1366,360]) {
+      await page.setViewport({width,height:800});
+      for (const title of ['Сегодня','Проверить форму заявки','Предложенный план']) {
+        assert.ok(await page.$eval('.sample section:not([hidden]) h2',(e,title)=>e.textContent.startsWith(title),title));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.focus('[data-next]');
+        await page.keyboard.press('Enter');
+      }
+    }
+    await page.click('.start');
+    await page.waitForSelector('#email-login');
+    await page.goto(origin+'/#invite/'+'a'.repeat(43));
+    await page.waitForSelector('#guest-invitation');
+    await page.goto(origin+'/?studio=main#tasks');
+    await page.waitForSelector('#email-login');
+    await page.evaluate(()=>sessionStorage.clear());
+    authenticated=true;
+    await page.evaluate(()=>localStorage.removeItem('studio.last-workspace'));
+    await page.goto(origin+'/');
+    await page.waitForSelector('#studio-create-inline');
+    await page.evaluate(()=>localStorage.setItem('studio.last-workspace','main'));
+    await page.goto(origin+'/?login=1');
+    await page.waitForSelector('#nav .nav-btn');
+    assert.equal(new URL(page.url()).pathname,'/');
+    console.log('Welcome, demo, login, invitation and signed-in routing passed.');
+  } finally { await page.close(); }
+}

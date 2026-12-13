@@ -1,4 +1,4 @@
-import { checkLargeBoard, checkUsability, reach } from './usability.mjs';
+import { checkLargeBoard, checkUsability, checkWelcome, reach } from './usability.mjs';
 import { checkDesk } from './desk.mjs';
 import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
@@ -53,6 +53,7 @@ try {
     nextTaskNumber:3,ideas:[],projects:[{id:'project',name:'Проект',description:'Справка по проекту',notes:'НЕ ПЕРЕДАВАТЬ',stage:'development'}],services:[],models:{},transactions:[],demo:false};
   const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
   assert.equal(seed.status,200);
+  await checkWelcome(browser,origin);
   await checkShell(browser,origin);
   await checkUsability(browser,origin);
   await checkLargeBoard(browser,origin);

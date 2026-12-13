@@ -112,6 +112,10 @@ export async function showHostedEntry() {
   carryInvitation(access.authenticated);
   if (access.authenticated) return false;
   const params=new URLSearchParams(location.search);
+  if (!location.hash && !params.has('login') && !params.has('studio') && !params.has('device') && !access.unavailable) {
+    location.replace('/about.html');
+    return true;
+  }
   const login=params.get('login');
   const studio=params.get('studio');
   const messages={
@@ -133,7 +137,7 @@ export async function showHostedEntry() {
       ${access.emailLogin && !invitation?'<div class="auth-divider">или</div>':''}
       <a class="button auth-github ${access.emailLogin || invitation?'':'primary'}" href="${esc(target)}">Войти через GitHub</a>
       ${access.emailLogin && invitation?`<details class="hosted-link-entry"><summary>Войти по email</summary>${emailForm()}</details>`:''}
-      ${invitation?'<a class="text-btn auth-return" href="/">Другие способы входа</a>':linkEntry()}`:''}`);
+      ${invitation?'<a class="text-btn auth-return" href="/?login=1">Другие способы входа</a>':linkEntry()}`:''}`);
   bindLinkEntry(main.querySelector('#link-login'));
   bindEmailForm(main.querySelector('#email-login'));
   bindGuestInvitation(main.querySelector('#guest-invitation'));

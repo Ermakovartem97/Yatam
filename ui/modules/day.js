@@ -23,6 +23,7 @@ export function dayPanel() {
     <button type="button" aria-pressed="${!team}">Мои</button>
     <button type="button" aria-pressed="${team}">Вся команда</button>
     <span class="meta"></span></div>
+    <div class="day-totals" role="group" aria-label="Отбор задач" hidden></div>
     <div data-focus>Загружаем задачи…</div>
     ${canWork()?assistantPanel(`      <div class="day-options">
         <label>Сценарий<select data-scenario>${options(Object.fromEntries(Object.entries(scenarios).map(([k,v])=>[k,v[0]])),team?'team':'plan')}</select></label>
@@ -49,25 +50,50 @@ export async function bindDay(root) {
     preset=[scenarios[scenario.value][1],...(lines.length?['Сегодня '+localToday,...lines]:[])].filter(Boolean).join('\n').slice(0,6000);
     prompt.value=preset;
   }
+  const totals=panel.querySelector('.day-totals');
+  let active='all',size=5;
+  const groups={
+    all:['Открыто',()=>true],
+    due:['Срок сегодня',t=>t.due===localToday],
+    late:['Просрочено',t=>t.due && t.due<localToday],
+    pinned:['В фокусе',t=>pins.includes(t.id)]
+  };
+  function showList() {
+    const filtered=rows.filter(groups[active][1]);
+    const visible=Math.max(size,filtered.filter(groups.pinned[1]).length);
+    panel.querySelector('.day-switch span').textContent=filtered.length>visible?visible+' из '+filtered.length:'';
+    totals.hidden=!rows.length;
+    totals.innerHTML=Object.entries(groups).map(([id,[label,test]])=>
+      `<button type="button" data-day-group="${id}" aria-pressed="${active===id}"><strong>${rows.filter(test).length}</strong>${label}</button>`).join('');
+    focus.innerHTML=!team && !self?empty('Не удалось определить твой профиль. Открой задачи команды.'):
+      !team && !rows.length?empty('Тебе пока не назначены задачи. Открой «Вся команда» и выбери задачу звёздочкой.'):
+      filtered.length?recentTasks(filtered,pins,size):empty({all:'Открытых задач нет.',due:'На сегодня сроков нет.',late:'Нет просроченных задач.',pinned:'Нажми ☆ рядом с задачей, чтобы добавить её в фокус дня.'}[active]);
+    checkRefs(focus);
+  }
+  totals.onclick=e=>{
+    const button=e.target.closest('button');
+    if (!button) return;
+    active=button.dataset.dayGroup;
+    size=5;
+    showList();
+    totals.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  };
   function show() {
     mine.setAttribute('aria-pressed',String(!team));
     all.setAttribute('aria-pressed',String(team));
     rows=focusTasks(null).filter(t=>team || pins.includes(t.id) || self && t.assigneeId===self)
       .sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id)));
-    const selected=rows.filter(t=>pins.includes(t.id)).length;
-    const visible=Math.max(5,selected);
-    panel.querySelector('.day-switch span').textContent=rows.length>visible?visible+' из '+rows.length:selected?'На сегодня · '+selected:'';
-    focus.innerHTML=!team && !self?empty('Не удалось определить твой профиль. Открой задачи команды.'):
-      !team && !rows.length?empty('Тебе пока не назначены задачи. Посмотри, что в работе у команды.'):recentTasks(rows,pins);
-    checkRefs(focus);
+    showList();
     if (!assistant) return;
     context.innerHTML=options({none:'Без задач',top:'Первые пять',pinned:'Приоритеты дня'},rows.length?'top':'none')+
       rows.map((t,i)=>`<option value="${i}">${esc(t.title)}</option>`).join('');
     scenario.value=team?'team':'plan';
     compose();
   }
-  pins=await priorities().catch(()=>[]);
-  try { self=(await taskPeople()).find(person=>person.self)?.id; } catch { /* Team view remains available. */ }
+  [pins,self]=await Promise.all([
+    priorities().catch(()=>[]),
+    taskPeople().then(people=>people.find(person=>person.self)?.id).catch(()=>undefined)
+  ]);
   if (!panel.isConnected) return;
   show();
   for (const control of [mine,all,context,scenario,prompt]) if (control) control.disabled=false;
@@ -79,6 +105,13 @@ export async function bindDay(root) {
     if (draft!==null) prompt.value=draft;
   });
   focus.onclick=async e=>{
+    if (e.target.closest('[data-more-day]')) {
+      const shown=focus.querySelectorAll('li').length;
+      size=shown+10;
+      showList();
+      focus.querySelectorAll('li .row-link')[shown]?.focus();
+      return;
+    }
     const button=e.target.closest('[data-pin]');
     if (!button || !replaceDraft()) return;
     button.disabled=true;
@@ -88,11 +121,14 @@ export async function bindDay(root) {
       await setFocus(id,on);
       pins=on?[...pins,id]:pins.filter(x=>x!==id);
       show();
+      (focus.querySelector('[data-pin="'+CSS.escape(id)+'"]') ?? totals.querySelector('[aria-pressed=true]')).focus({preventScroll:true});
     } catch (e) { button.disabled=false; report(e); }
   };
   for (const control of [mine,all]) control.onclick=()=>{
     if (team===(control===all) || !replaceDraft()) return;
     team=control===all;
+    active='all';
+    size=5;
     show();
   };
   if (!assistant) return;

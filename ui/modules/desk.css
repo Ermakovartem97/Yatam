@@ -73,3 +73,40 @@ button.widget-tile { color:var(--subtle) }
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-reduce-motion]) .mail-head summary::after { transition:transform 160ms ease-out }
 }
+
+/* Overview */
+.home-workspace.daily-grid { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); align-items:start; margin-bottom:16px }
+.home-workspace.studio-pulse { grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr)) }
+.studio-pulse > :last-child:nth-child(odd):not(:only-child) { grid-column:auto }
+.daily-grid .card { min-width:0 }
+.daily-grid .card-head { margin-bottom:12px }
+.today-card .day-switch button { min-height:32px }
+.day-totals:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 }
+.day-totals button { display:grid; gap:4px; background:var(--field); color:var(--subtle); text-align:left; font-size:.78rem; padding:12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere }
+.day-totals strong { font-size:1.35rem; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums }
+.day-totals button:hover { border-color:var(--purple) }
+.day-totals button[aria-pressed=true] { border-color:color-mix(in srgb,var(--purple) 55%,transparent); background:var(--lav) }
+.day-totals [aria-pressed=true] strong,[data-day-group=pinned] strong { color:var(--purple) }
+.day-totals [data-day-group=late] strong { color:var(--red) }
+.daily-grid .day-pin { min-width:32px; min-height:32px }
+.attention-clear { padding:20px 16px; border-radius:8px; background:var(--field); font-size:.88rem }
+.attention-clear strong { color:var(--green) }
+.attention-clear p { margin:8px 0 0; line-height:1.55 }
+.attention-card .mail-item { padding-block:12px }
+.attention-card .mail-item::before { top:18px }
+@media (max-width:1120px) {
+  .day-totals:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .day-totals button { display:flex; align-items:center; gap:8px; padding:8px }
+}
+@media (max-width:900px) {
+  .home-workspace.daily-grid { grid-template-columns:1fr }
+  .daily-grid .list-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px }
+  .daily-grid .list-row>div { grid-column:2 }
+  .daily-grid .list-row>.badge { grid-column:2/-1; justify-self:start; white-space:normal }
+  .daily-grid .list-row .day-pin { grid-column:3 }
+}
+
+.attention-jump { padding:8px 12px; color:var(--purple); background:var(--field); border:1px solid var(--line-strong); border-radius:8px; font-size:.8rem }
+.attention-jump:hover { border-color:currentColor }
+@media (min-width:901px) { .attention-jump { display:none } }
+@media (max-width:900px) { .studio-heading .actions { justify-content:space-between; width:100%; flex-wrap:wrap } }

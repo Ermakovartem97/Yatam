@@ -57,10 +57,11 @@ function focusTasks(personId) {
     .sort((a,b)=>rank(a)-rank(b) || (a.due || '9999').localeCompare(b.due || '9999'));
 }
 
-function recentTasks(rows,pins=[]) {
+function recentTasks(rows,pins=[],size=5) {
   if (!rows.length) return empty('Открытых задач нет.');
   const finish=canWork() && doneColumn();
-  return `<ul class="list home-list">${rows.slice(0,Math.max(5,rows.filter(t=>pins.includes(t.id)).length)).map(t=>{
+  const limit=Math.max(size,rows.filter(t=>pins.includes(t.id)).length);
+  return `<ul class="list home-list">${rows.slice(0,limit).map(t=>{
     const overdue=t.due && t.due<localToday;
     const today=t.due===localToday;
     const important=t.priority==='high';
@@ -74,7 +75,7 @@ function recentTasks(rows,pins=[]) {
       <button class="day-pin" type="button" aria-label="В приоритеты дня" aria-pressed="${pins.includes(t.id)}" data-pin="${esc(t.id)}">${pins.includes(t.id)?'★':'☆'}</button>
       ${badge(today?'Сегодня':prefix+dueText(t.due),overdue || today || important?'amber':'')}
     </li>`;
-  }).join('')}</ul>`;
+  }).join('')}</ul>${rows.length>limit?`<button class="text-btn" data-more-day>Показать ещё ${Math.min(10,rows.length-limit)}</button>`:''}`;
 }
 function openTaskImport() {
   if (!canWork()) return;
