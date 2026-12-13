@@ -1,3 +1,4 @@
+import { bindConnect, connectPanel } from './connect.js';
 import { aiRequest } from './agents.js';
 import { button, disclosure, options } from './ui.js';
 
@@ -13,7 +14,8 @@ export function assistantPanel(extra='',task=false) {
       <div data-report class="day-answer" hidden></div>
       ${extra}
       <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
-      <p class="meta">Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
+      <p class="meta" data-provider-note>Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
+      ${task?connectPanel:''}
       <div data-own-key hidden>
         <label data-key-field>Твой API-ключ<input type="password" data-provider-key autocomplete="off" maxlength="2048" placeholder="Ключ провайдера"></label>
         <label class="agent-check"><input type="checkbox" data-remember>Использовать в этой вкладке до перезагрузки</label>
@@ -47,6 +49,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
   const answer=panel.querySelector('[role=status]');
 
   const agentSelect=panel.querySelector('[data-agent]');
+  const toggleConnect=form && bindConnect(panel,form.dataset.id,prompt,answer,copy,agentSelect);
   const instructions=panel.querySelector('[data-instructions]');
   const own=panel.querySelector('[data-own-key]');
   const key=own.querySelector('[data-provider-key]');
@@ -76,11 +79,14 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       const available=agents.filter(a=>a.enabled);
       const defaultAvailable=connections.some(c=>c.alias==='default');
       const entries=available.map(a=>[a.id,a.name+' · '+(a.personal?(a.editable?'Мой':'Поделились'):'Студия')]);
-      if (defaultAvailable || !entries.length) entries.unshift(['','Помощник студии']);
+      if (defaultAvailable || (!form && !entries.length)) entries.unshift(['','Помощник студии']);
+      if (form) entries.push(['connect','Yatam Connect · Codex']);
       agentSelect.innerHTML=options(Object.fromEntries(entries),agentSelect.value);
       function choose() {
+        const local=agentSelect.value==='connect';
+        toggleConnect?.(local);
         selected=available.find(a=>a.id===agentSelect.value);
-        connection=selected?.personal?{provider:selected.connection,model:selected.personalModel}:connections.find(c=>c.alias===(selected?.connection || 'default'));
+        connection=local?null:selected?.personal?{provider:selected.connection,model:selected.personalModel}:connections.find(c=>c.alias===(selected?.connection || 'default'));
         credential=selected?.personal?credentials.find(c=>c.provider===connection.provider)?.revision:undefined;
         keyId=self+':'+connection?.provider;
         showKey();
@@ -93,8 +99,8 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
         send.disabled=!connection;
       }
       agentSelect.onchange=choose;
-      choose();
       agentSelect.disabled=false;
+      choose();
     } catch (error) { model.textContent=error instanceof TypeError?'Нет связи со студией.':error.message; }
   }
   assistant.ontoggle=loadAgents;

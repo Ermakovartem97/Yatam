@@ -1,3 +1,4 @@
+import { connectClient } from './connect.mjs';
 import { dailyReports } from './daily.mjs';
 import worker from './workspace.mjs';
 import { getDatabase } from './vercel-db.mjs';
@@ -35,6 +36,9 @@ export function createVercelHandler({env=process.env,database=getDatabase,networ
       const auth=await authRoute(request,url,origin,env,database,network);
       if (auth) return auth;
       const db=await database(env);
+      if (url.pathname==='/api/workspace' && url.searchParams.get('view')==='connect-client') {
+        return await connectClient(request,db);
+      }
       const session=await activeSession(db,request);
       const guest=Boolean(session?.user_id.startsWith('guest:'));
       if (sessionInfo) return json({provider:'github',ready:true,emailLogin:emailLoginEnabled(env),authenticated:Boolean(session),guest});

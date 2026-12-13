@@ -1,3 +1,4 @@
+import { connect, connectClient } from './connect.mjs';
 import { personalConnections } from './personal-connections.mjs';
 import { headers, json } from './http.mjs';
 import { changeStudioAccess, createStudio, getStudioAccess, initialStudioId, listStudios,
@@ -79,6 +80,8 @@ export default {
       if (request.method==='PUT' && access.role==='viewer') return json({message:'У тебя доступ только на просмотр.'},403);
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
+        if (view==='connect-client') return await connectClient(request,db,initialCreator);
+        if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
         if (view==='history') return await history(request,db,access,email,initialCreator);
         if (view==='agent-people' && request.method==='GET' && access.role!=='viewer') {
           return json({people:await studioTaskAssignees(db,access,email,userId,false,true)});

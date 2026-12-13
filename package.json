@@ -7,6 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "connect": "node connect/cli.mjs",
     "build": "node build.mjs",
     "start": "node local.mjs",
     "pretest": "node build.mjs",

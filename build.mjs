@@ -23,7 +23,7 @@ const journal=JSON.parse(await readFile('drizzle/meta/_journal.json','utf8'));
 const migrations=await Promise.all(journal.entries.map(async ({tag})=>({
   tag, statements:(await readFile('drizzle/'+tag+'.sql','utf8')).split('--> statement-breakpoint').map(sql=>sql.trim()).filter(Boolean),
 })));
-const runtimeFiles=['workspace.mjs','studio-access.mjs','studio-profile.mjs','task-comments.mjs','history.mjs','assistant.mjs','agents.mjs','providers.mjs','personal-connections.mjs','http.mjs'];
+const runtimeFiles=['connect.mjs','workspace.mjs','studio-access.mjs','studio-profile.mjs','task-comments.mjs','history.mjs','assistant.mjs','agents.mjs','providers.mjs','personal-connections.mjs','http.mjs'];
 const sharedFiles=['relation-data.js','workspace-scope.js'];
 await Promise.all([
   ...runtimeFiles.map(file=>copyFile('server/'+file,'dist/server/runtime/'+file)),
