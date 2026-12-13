@@ -157,7 +157,7 @@ function taskBoard(project) {
           (tags.length ? field('Метка','taskTag',viewState.taskTag,{choices:Object.fromEntries(tags.map(tag=>[tag,tag])),placeholder:'Все метки'}) : ''))}
         <div class="board-tools">
           <div class="board-view-switch" role="group" aria-label="Вид задач">${[['board','Доска'],['list','Список']].map(([id,label])=>`<button type="button" data-action="task-view" data-id="${id}" aria-pressed="${viewState.taskView===id}">${label}</button>`).join('')}</div>
-          ${boardPopover('view','Настройки карточек',[
+          ${boardPopover('view','Настройки<span class="board-settings-extra"> карточек</span>',[
             ['hideCompleted','Скрыть завершённые'],['compactCards','Компактные карточки'],
             ['taskCardDescription','Описание'],['taskCardTags','Метки'],['taskCardDue','Срок'],
           ].map(([key,label])=>`<label class="board-completed"><input type="checkbox" data-filter="${key}" ${viewState[key]?'checked':''}> ${label}</label>`).join(''))}
@@ -166,7 +166,7 @@ function taskBoard(project) {
       </div>
       ${chips}
     </div>
-    <div id="task-results" tabindex="0" role="region" aria-label="${viewState.taskView==='board'?'Колонки доски задач':'Список задач'}">${taskResults(scoped,project)}</div></section>`;
+    <div id="task-results" ${project===undefined?'':`data-project="${esc(project)}"`} tabindex="0" role="region" aria-label="${viewState.taskView==='board'?'Колонки доски задач':'Список задач'}">${taskResults(scoped,project)}</div></section>`;
 }
 
 function boardPopover(id,label,body) {
@@ -237,17 +237,22 @@ function taskLanes(visible,project) {
 function taskCard(task,project) {
   const owner=task.owner || 'Без исполнителя';
   const type=taskTypeOf(task), priority=taskPriorityOf(task), tags=tagsFor(task);
-  return `<article class="board-task" data-task-card="${esc(task.id)}"><span class="drag-handle" aria-hidden="true" title="Перетащить карточку">⠿</span>
-    <button type="button" class="board-task-title" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>
-    ${project===undefined && task.project ? `<p class="task-project-name">${esc(projectTitle(task.project))}</p>` : ''}
-    ${viewState.taskCardDescription && task.description ? `<p class="board-task-description">${esc(task.description)}</p>` : ''}
-    ${type!=='task' || priority!=='normal' ? `<div class="board-task-labels">
+  const steps=task.subtasks ?? [];
+  const completed=steps.filter(step=>step.done).length;
+  const priorityLabel=taskPriorities[priority]+' приоритет';
+  return `<article class="board-task" data-task-card="${esc(task.id)}">
+    <div class="board-task-head">
+      <span class="board-task-priority" data-priority="${priority}" role="img" aria-label="${priorityLabel}" title="${priorityLabel}"><i></i><i></i><i></i></span>
+      ${project===undefined && task.project ? `<span class="task-project-name" title="${esc(projectTitle(task.project))}">${esc(projectTitle(task.project))}</span>` : ''}
       ${type!=='task'?`<span class="board-task-kind" data-type="${type}">${taskTypes[type]}</span>`:''}
-      ${priority!=='normal'?`<span class="board-task-priority" data-priority="${priority}">${taskPriorities[priority]} приоритет</span>`:''}
-    </div>`:''}
+      <span class="drag-handle" aria-hidden="true" title="Перетащить карточку">⠿</span>
+    </div>
+    <button type="button" class="board-task-title" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>
+    ${viewState.taskCardDescription && task.description ? `<p class="board-task-description">${esc(task.description)}</p>` : ''}
     ${viewState.taskCardTags && tags.length ? `<div class="board-tags">${tags.slice(0,3).map(tag=>`<span class="board-tag" title="${esc(tag)}">${esc(tag)}</span>`).join('')}${tags.length>3 ? `<span class="board-tag" aria-label="Ещё меток: ${tags.length-3}">+${tags.length-3}</span>` : ''}</div>` : ''}
     <footer class="board-task-footer">
-      <span class="board-owner" title="${esc(owner)}">${task.owner?taskAvatar(task.owner,task.assigneeId):''}<span>${esc(owner)}</span></span>
+      <span class="board-owner" title="${esc(owner)}">${task.owner?taskAvatar(task.owner,task.assigneeId):'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 15a6 6 0 0 1 12 0"/></svg>'}<span>${esc(owner)}</span></span>
+      ${steps.length ? `<span class="board-progress" title="Готово подзадач: ${completed} из ${steps.length}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Подзадачи"><circle cx="8" cy="8" r="6" opacity=".25"/><circle cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="${100*completed/steps.length} 100" transform="rotate(-90 8 8)"/></svg>${completed}/${steps.length}</span>` : ''}
       ${viewState.taskCardDue && task.due ? `<span class="board-due ${!isDone(task) && task.due<localToday?'overdue':''}" title="Срок">${dueText(task.due)}</span>` : ''}</footer>
   </article>`;
 }
@@ -532,9 +537,16 @@ document.addEventListener('pointerup',async event=>{
   clearDrag();
   if (id===before) return;
   const column=columns().find(item=>item.id===stage);
-  if (column && await persist(state=>setTaskStage(state,id,stage,{before}),'Карточка перемещена · '+column.title,[],id)) {
-    render();
-  }
+  if (!column || saving || !canWork()) return;
+  // Preview only the board. The store retains its server revision for conflict checks.
+  const results=placement.lane.closest('#task-results');
+  const project=results.dataset.project;
+  const tasks=taskScope(project).map(task=>task.id===id ? {...task} : task);
+  const move=state=>setTaskStage(state,id,stage,{before});
+  move({tasks});
+  results.innerHTML=taskResults(tasks,project);
+  const saved=await persist(move,'Карточка перемещена · '+column.title,[],id);
+  if (saved || results.isConnected) render();
 });
 
 export { assignTaskNumbers, defaultColumns, doneColumn, openColumnDialog, openTaskDialog, focusTasks, recentTasks, saveColumn, setTaskStage, suppressTaskClickUntil, taskResults, taskScope };

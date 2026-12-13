@@ -74,6 +74,55 @@ try {
   await a.bringToFront();
   await a.goto(origin+'/?studio=main#tasks');
   await a.waitForSelector('[data-action="tasks:csv"]',{visible:true});
+  await a.setViewport({width:1920,height:960});
+  const board='#task-results';
+  const card='[data-task-card="one"]';
+  const lane=id=>'[data-column="'+id+'"]';
+  await a.waitForSelector(card);
+  assert.ok(await a.$eval(board,node=>node.clientWidth>1500 && node.scrollWidth===node.clientWidth));
+  await a.focus(board);
+  await a.keyboard.press('Tab');
+  assert.ok(await a.$eval('.task-lane-head button',node=>node===document.activeElement));
+  await a.setRequestInterception(true);
+  let pending;
+  const intercept=req=>{
+    if (req.method()==='PUT' && req.url().includes('/api/workspace')) pending.resolve(req);
+    else req.continue();
+  };
+  a.on('request',intercept);
+  async function drop(target) {
+    pending=Promise.withResolvers();
+    const from=await (await a.$(card)).boundingBox();
+    const to=await (await a.$(lane(target))).boundingBox();
+    await a.mouse.move(from.x+20,from.y+20);
+    await a.mouse.down();
+    await a.mouse.move(to.x+60,to.y+160,{steps:10});
+    await a.mouse.up();
+    // The request is still blocked here, including when moving into an empty lane.
+    assert.ok(await a.$(lane(target)+' '+card));
+    assert.equal(await a.$eval(lane(target)+' .lane-count',n=>n.textContent),'1');
+    return pending.promise;
+  }
+  const moving=await drop('doing');
+  const persisted=a.waitForResponse(r=>r.request()===moving);
+  await moving.continue();
+  assert.ok((await persisted).ok());
+  await a.reload();
+  await a.waitForSelector(lane('doing')+' '+card);
+  const rejected=await drop('done');
+  await rejected.respond({status:503,contentType:'application/json',body:'{"message":"Test rejection"}'});
+  await a.waitForSelector(lane('doing')+' '+card);
+  assert.equal(await a.$eval(lane('done')+' .lane-count',n=>n.textContent),'0');
+  await a.setRequestInterception(false);
+  a.off('request',intercept);
+  await a.setViewport({width:375,height:760});
+  assert.ok(await a.$eval(board,node=>node.scrollWidth>node.clientWidth && document.documentElement.scrollWidth===innerWidth));
+  await a.$eval(card,node=>{
+    node.querySelector('.board-task-title').textContent='ОченьДлинноеНазвание'.repeat(8);
+    node.querySelector('.task-project-name').textContent='Проект'.repeat(30);
+  });
+  assert.ok(await a.$eval(card,node=>node.scrollWidth===node.clientWidth && node.clientWidth>=250));
+  await a.setViewport({width:1280,height:800});
   await a.click('[data-action="tasks:csv"]');
   await (await a.waitForSelector('#task-import input[type=file]')).uploadFile(csv);
   await a.waitForSelector('#task-import [type=submit]:enabled');
