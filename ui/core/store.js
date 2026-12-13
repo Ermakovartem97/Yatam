@@ -1,3 +1,4 @@
+import { singleRecordChange } from './record-change.js';
 import { upload, requestError } from './transfer.js';
 import { singleTaskChange } from './task-change.js';
 import { $, dialog, status } from './ui.js';
@@ -114,8 +115,17 @@ async function persist(change, message='Изменения сохранены', 
   try {
     const task=singleTaskChange(storedData ?? (!data.demo?data:null),payload,scope,moveId);
     const keepTasks=storedData && payload.tasks===storedData.tasks;
-    const result=task ? await request('PUT',{revision,...task},'&view=task')
-      : await request('PUT',{revision,scope,keepTasks:Boolean(keepTasks),data:keepTasks?{...payload,tasks:undefined}:payload});
+    const record=singleRecordChange(storedData,payload,scope);
+    const full=()=>request('PUT',{revision,scope,keepTasks:Boolean(keepTasks),data:keepTasks?{...payload,tasks:undefined}:payload});
+    let result;
+    if (task) result=await request('PUT',{revision,...task},'&view=task');
+    else if (record) {
+      try { result=await request('PUT',{revision,...record},'&view=record'); }
+      catch (error) {
+        if (error.code!=='document_required') throw error;
+        result=await full();
+      }
+    } else result=await full();
     if (!studioAccess.role || studioAccess.archived) return false;
     revision = result.revision;
     storedData=result.data ?? structuredClone(payload);

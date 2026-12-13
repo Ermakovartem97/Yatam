@@ -53,7 +53,7 @@ export async function readPage(db,id,url) {
       CASE WHEN CAST(revision AS TEXT)<>? THEN
         CASE WHEN row_mode=1 OR json_array_length(payload,'$.tasks')=(SELECT count(*) FROM studio_tasks WHERE studio_id=?)
           THEN json_remove(payload,'$.tasks') ELSE payload END END AS base
-      FROM studio_workspaces WHERE studio_id=?`).bind(since ?? '',id,id).first();
+      FROM workspace_modules WHERE studio_id=?`).bind(since ?? '',id,id).first();
     const revision=row?.revision ?? 0;
     if (since===String(revision)) return json({revision,unchanged:true});
     if (!row) return json({revision,data:null});

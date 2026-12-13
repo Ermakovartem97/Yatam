@@ -51,13 +51,15 @@ export async function writeTask(db,access,email,userId,creator,input) {
         json_extract(w.payload,'$.taskColumns') AS columns,
         (SELECT count(*) FROM studio_tasks WHERE studio_id=w.studio_id) AS total,
         CASE WHEN w.row_mode=0 THEN json_array_length(w.payload,'$.tasks') END AS expected,
-        EXISTS(SELECT 1 FROM json_each(w.payload,'$.projects') p WHERE json_extract(p.value,'$.id')=?) AS project_exists,
+        CASE WHEN (SELECT verified FROM studio_record_state WHERE studio_id=w.studio_id)=1 THEN
+          EXISTS(SELECT 1 FROM studio_records WHERE studio_id=w.studio_id AND kind='projects' AND record_id=?)
+          ELSE EXISTS(SELECT 1 FROM json_each(w.payload,'$.projects') p WHERE json_extract(p.value,'$.id')=?) END AS project_exists,
         EXISTS(SELECT 1 FROM json_each(w.payload,'$.recordLinks') l WHERE
           (json_extract(l.value,'$.from.module')='tasks' AND json_extract(l.value,'$.from.id')=?) OR
           (json_extract(l.value,'$.to.module')='tasks' AND json_extract(l.value,'$.to.id')=?)) AS linked
       FROM studio_workspaces w LEFT JOIN studio_tasks t ON t.studio_id=w.studio_id AND t.task_id=?
       LEFT JOIN studio_tasks a ON a.studio_id=w.studio_id AND a.task_id=? WHERE w.studio_id=?`)
-      .bind(typeof task.project==='string'?task.project:null,task.id,task.id,task.id,before,studio).first();
+      .bind(typeof task.project==='string'?task.project:null,typeof task.project==='string'?task.project:null,task.id,task.id,task.id,before,studio).first();
     if (!create && row?.revision>revision) return json({code:'workspace_conflict',current:JSON.parse(row.payload),message:'Задачу уже изменили. Сравни версии перед сохранением.'},409);
     if (!row || row.current<revision || (row.expected!==null && row.expected!==row.total) ||
         (create ? row.payload!==null : !row.payload) ||

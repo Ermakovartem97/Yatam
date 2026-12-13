@@ -933,3 +933,77 @@ test('CSV · кавычки, переносы, BOM, неоднозначност
   }
   assert.throws(()=>parseTasks('title,owner\nA,Аня',{...context,people:[...context.people,{id:'b',name:'Аня'}]}));
 });
+
+const recordPath='/api/workspace?studio=main&view=record';
+test('Модули · параллельные версии, зависимости, права и атомарный откат',async t=>{
+  const {db,call,workspace,write,access}=await setup(t);
+  const original={...empty(),projects:[project,{id:'b',name:'B'}],ideas:[idea],tasks:[task]};
+  assert.ok((await write(original)).ok);
+  const update=value=>({kind:'projects',action:'update',revision:1,id:value.id,value});
+  const first=update({...project,name:'Первый'}),second=update({id:'b',name:'Второй'});
+  assert.equal((await call(recordPath,'viewer',first)).status,403);
+  const results=await Promise.all([call(recordPath,'owner',first),call(recordPath,'member',second)]);
+  assert.deepEqual(results.map(r=>r.status),[200,200]);
+  assert.equal((await call(recordPath,'owner',first)).status,409);
+  const snapshot=await (await workspace()).json();
+  assert.equal(snapshot.revision,3);
+  assert.deepEqual(snapshot.data.projects,[first.value,second.value]);
+  assert.deepEqual((await (await workspace('owner','main','&view=page')).json()).data.projects,snapshot.data.projects);
+  const raw=await db.prepare("SELECT payload FROM studio_workspaces WHERE studio_id='main'").first();
+  assert.deepEqual(JSON.parse(raw.payload),original);
+  assert.equal((await call(recordPath,'member',{kind:'projects',action:'delete',revision:3,id:'project'})).status,409);
+  assert.ok((await access({action:'modules',hiddenModules:['projects'],moduleOrder:[]})).ok);
+  assert.equal((await call(recordPath,'member',{...first,revision:3})).status,409);
+  await db.prepare("CREATE TRIGGER stop_record BEFORE UPDATE ON studio_records BEGIN SELECT RAISE(ABORT,'rollback'); END").run();
+  assert.equal((await call(recordPath,'owner',{kind:'ideas',action:'update',id:idea.id,revision:3,value:{...idea,title:'Сбой'}})).status,503);
+  assert.deepEqual(await (await workspace()).json(),snapshot);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM studio_history').first()).n,2);
+});
+
+test('Модули · архив, задачи, сервисы, модели и возврат по смешанной истории',async t=>{
+  const {call,workspace,write}=await setup(t);
+  const {singleRecordChange}=await import('../ui/core/record-change.js');
+  const current={...empty(),projects:[project,{id:'b',name:'B'}],ideas:[idea],tasks:[task],
+    models:{project:{base:{price:10}},b:{base:{price:20}}},nextTaskNumber:2,
+    extensions:{future:{note:'💡'}},recordLinks:[{rule:'idea-project',from:{module:'ideas',id:'idea'},to:{module:'projects',id:'project'}}]};
+  assert.ok((await write(current)).ok);
+  let revision=1;
+  async function edit(scope,fn) {
+    const next=structuredClone(current);
+    fn(next);
+    const change=singleRecordChange(current,next,[scope]);
+    assert.ok(change);
+    const response=await call(recordPath,'member',{revision,...change});
+    assert.equal(response.status,200,JSON.stringify(change));
+    revision++;
+    Object.assign(current,next);
+    assert.deepEqual(await (await workspace()).json(),{revision,data:current});
+  }
+  await edit('projects',d=>d.projects[0].name='Сайт 2');
+  const checkpoint=structuredClone(current);
+  await edit('ideas',d=>d.ideas[0].fields=[{name:'Инфра',value:'10 €'}]);
+  await edit('projects',d=>d.services.push({id:'hosting',project:'project',title:'Vercel'}));
+  await edit('finance',d=>d.transactions.push({id:'pay',project:'project',service:'hosting',amount:123.45}));
+  await edit('finance',d=>d.models.project.base.price=199.99);
+  await edit('finance',d=>delete d.models.b);
+  await edit('finance',d=>d.models.b={base:{price:70}});
+  await edit('finance',d=>d.transactions.push({id:'income',amount:125,project:'b'}));
+  await edit('finance',d=>d.transactions.shift());
+  current.tasks[0].title='Правка';
+  assert.ok((await call(taskPath,'member',{revision,action:'update',task:current.tasks[0]})).ok);
+  revision++;
+  const archive=await call(archivePath);
+  assert.equal(archive.status,200);
+  const restored=await upload(call,Buffer.from(await archive.arrayBuffer()));
+  assert.equal(restored.status,201);
+  const {studio:{id}}=await restored.json();
+  assert.deepEqual(await (await workspace('owner',id)).json(),{revision,data:current});
+  assert.ok((await call('/api/workspace?studio='+id+'&view=history','owner',{revision,restore:2})).ok);
+  assert.deepEqual((await (await workspace('owner',id)).json()).data,checkpoint);
+  assert.deepEqual((await (await workspace()).json()).data,current);
+  const bulk={...current,projects:[],services:[],models:{},tasks:[],transactions:[],recordLinks:[]};
+  assert.equal(singleRecordChange(current,bulk,['projects']),null);
+  assert.ok((await write(bulk,revision)).ok);
+  assert.deepEqual((await (await workspace()).json()).data,bulk);
+  assert.equal((await call(recordPath,'member',{revision,action:'update',kind:'ideas',id:idea.id,value:idea})).status,409);
+});

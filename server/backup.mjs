@@ -33,7 +33,7 @@ export async function downloadBackup(request,db,access,email,creator) {
     order:JSON.parse(settings.module_order),revision:row?.revision ?? 0,data:row?JSON.parse(row.payload):null,
     info:JSON.parse(row?.change_info || 'null'),history:history.rows,comments:comments.rows,agents:agents.rows};
   if (!validate(content)) return json({message:'В студии есть записи старого формата. Скачай JSON и проверь данные перед переносом.'},409);
-  const archive=JSON.stringify({format:'yatam-studio',version:2,sha256:await checksum(content),content});
+  const archive=JSON.stringify({format:'yatam-studio',version:3,sha256:await checksum(content),content});
   if (Buffer.byteLength(archive)>unpackedLimit) return oversized();
   const bytes=gzipSync(archive,{level:4});
   if (bytes.length>unpackedLimit) return oversized();
@@ -57,7 +57,7 @@ function validate(copy) {
   const tasks=new Set(data?.tasks.map(t=>t.id));
   const info=value=>!value || ((!value.modules || modules(value.modules)) && (!value.at || Number.isFinite(new Date(value.at).getTime())));
   if (!info(copy.info) || history.length>27 || agents.length>12) return false;
-  let next=revision, snapshot=data && {...data,tasks:[...data.tasks]};
+  let next=revision, snapshot=data && structuredClone(data);
   for (const version of [...history].reverse()) {
     if (!Number.isSafeInteger(version.revision) || version.revision<1 || version.revision>=revision ||
         (version.backup_day!==null && !/^\d{4}-\d\d-\d\d$/.test(version.backup_day)) ||
@@ -65,7 +65,7 @@ function validate(copy) {
     const value=JSON.parse(version.payload);
     if (Array.isArray(value)) {
       if (version.revision!==next-1 || version.backup_day || !validUndo(value) ||
-          (value[2] && (invalidSubtasks(value[2]) || /[<>"']/.test(value[0])))) return false;
+          (value[2] && (value.length===4 && invalidSubtasks(value[2]) || /[<>"']/.test(value[0])))) return false;
       rewind(snapshot,value);
     } else {
       if (!validData(value)) return false;
@@ -101,7 +101,7 @@ export async function restoreBackup(request,db,email,userId) {
   const original=typeof copy.studio==='string' && await studioPersonId(copy.studio,email);
   const self=await studioPersonId(id,email);
   function payload(data) {
-    for (const task of Array.isArray(data)?[data[2]]:data.tasks) if (original && task?.assigneeId===original) task.assigneeId=self;
+    for (const task of Array.isArray(data)?(data.length===4?[data[2]]:[]):data.tasks) if (original && task?.assigneeId===original) task.assigneeId=self;
     return JSON.stringify(data);
   }
   // Allocate fresh comment sequences before creating the workspace so archived rows

@@ -68,8 +68,21 @@ try {
   const last=(await (await fetch(endpoint)).json()).data.tasks.at(-1);
   assert.equal(last.title,'Тест CSV');
   assert.equal(last.stage,'doing');
+  await a.goto(origin+'/?studio=main#ideas');
+  await a.waitForSelector('main [data-action="idea-create"]',{visible:true});
+  await a.click('main [data-action="idea-create"]');
+  await a.waitForSelector('#idea-create input[name=title]',{visible:true});
+  await a.type('#idea-create input[name=title]','Standalone idea');
+  const saved=a.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/workspace'));
+  await a.click('#idea-create button[type=submit]');
+  const response=await saved;
+  assert.equal(response.status(),200);
+  assert.equal(new URL(response.url()).searchParams.get('view'),'record');
+  const latest=await (await fetch(endpoint)).json();
+  assert.equal(latest.data.ideas.at(-1).title,'Standalone idea');
+  assert.equal(latest.data.tasks.at(-1).title,last.title);
   assert.deepEqual(errors,[]);
-  console.log('Concurrent writes, comparison, draft retention and CSV passed.');
+  console.log('Concurrent writes, comparison, draft retention CSV and independent idea creation passed.');
 } finally {
   await browser.close();
   await unlink(csv).catch(()=>{});

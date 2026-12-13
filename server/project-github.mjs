@@ -91,7 +91,7 @@ export async function projectGitHubRoute(request,url,db,email,network=fetch,init
   const access=studio && projectId && await getStudioAccess(db,studio,email,initialCreator);
   if (!access?.role || access.archived || access.hiddenModules.includes('projects')) return failure('Проекты этой студии недоступны.',403);
   const row=await db.prepare(`SELECT project.key AS project_index,
-    json_extract(project.value,'$.githubRepository') AS repository FROM studio_workspaces workspace
+    json_extract(project.value,'$.githubRepository') AS repository FROM workspace_modules workspace
     LEFT JOIN json_each(workspace.payload,'$.projects') project
       ON CASE WHEN project.type='object' THEN json_extract(project.value,'$.id') END=?
     WHERE workspace.studio_id=? LIMIT 1`).bind(projectId,studio).first();

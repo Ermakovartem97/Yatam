@@ -1,3 +1,4 @@
+import { writeRecord } from './records.mjs';
 import { readPage, receive } from './transfer.mjs';
 import { downloadBackup, restoreBackup } from './backup.mjs';
 import { writeTask, invalidSubtasks } from './tasks.mjs';
@@ -120,6 +121,9 @@ export default {
       try { input = JSON.parse(body); } catch { return json({ message: 'Неверный формат данных.' }, 400); }
       if (url.pathname==='/api/workspace' && url.searchParams.get('view')==='task') {
         return await writeTask(db,access,email,userId,initialCreator,input);
+      }
+      if (url.pathname==='/api/workspace' && url.searchParams.get('view')==='record') {
+        return await writeRecord(db,access,email,initialCreator,input);
       }
       const { revision, data, scope } = input ?? {};
       let prior, retained;

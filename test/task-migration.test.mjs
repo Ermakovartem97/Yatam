@@ -68,3 +68,53 @@ test('Клиент выделяет только одну правку, оста
   assert.deepEqual(singleTaskChange(before,{...before,tasks:[b,a]},['tasks'],'b'),{action:'move',task:b,before:'a'});
   assert.equal(change({tasks:[edit,a]}),null);
 });
+
+test('0022 · перенос из 1.1 не меняет документы, архив, активные задачи и историю',async t=>{
+  const client=createClient({url:'file::memory:'});
+  t.after(()=>client.close());
+  const run=(sql,...args)=>client.execute({sql,args});
+  const rows=async sql=>(await run(sql)).rows;
+  await run('CREATE TABLE studio_migrations (tag TEXT PRIMARY KEY NOT NULL)');
+  for (const migration of migrations) {
+    if (migration.tag==='0022_module_records') break;
+    for (const sql of migration.statements) await run(sql);
+    await run('INSERT INTO studio_migrations VALUES (?)',migration.tag);
+  }
+  const data={tasks:[{id:'t',title:'Раньше',project:'p'}],projects:[{id:'p',githubRepository:'a/b'}],
+    services:[{id:'s',project:'p'}],models:{p:{base:{cost:12.34,fee:0}}},ideas:[{id:'i',fields:[{name:'✨',value:'текст'}]}],
+    transactions:[{id:'x',service:'s',project:'p',amount:123.45},{id:'y',amount:-20}],
+    recordLinks:[{rule:'idea-project',from:{module:'ideas',id:'i'},to:{module:'projects',id:'p'}}]};
+  for (const [id,ideas] of [['old',data.ideas],['archive',data.ideas],['duplicate',[...data.ideas,{id:'i'}]],['legacy',[null,{},'без ID']]]) {
+    await run('INSERT INTO studios (id,name,archived) VALUES (?,?,?)',id,id,Number(id==='archive'));
+    await run('INSERT INTO studio_workspaces (studio_id,revision,payload) VALUES (?,7,?)',id,JSON.stringify({...data,ideas}));
+  }
+  await run("UPDATE studio_workspaces SET revision=8,row_mode=1 WHERE studio_id='old'");
+  await run("UPDATE studio_tasks SET revision=8,payload=json_set(payload,'$.title','Сейчас') WHERE studio_id='old'");
+  const snapshot=()=>Promise.all(['workspace_current','studio_workspaces','studio_history','studio_tasks','studios']
+    .map(table=>rows('SELECT * FROM '+table+' ORDER BY 1,2')));
+  const before=await snapshot();
+  const interrupted={
+    execute:sql=>client.execute(sql),
+    async transaction(mode) {
+      const tx=await client.transaction(mode);
+      return {
+        execute(sql) {
+          if (sql==='DROP VIEW workspace_current;') throw Error('interrupted');
+          return tx.execute(sql);
+        },
+        commit:()=>tx.commit(),close:()=>tx.close(),
+      };
+    },
+  };
+  await assert.rejects(migrate(interrupted),/interrupted/);
+  assert.deepEqual(await snapshot(),before);
+  assert.deepEqual(await rows("SELECT name FROM sqlite_master WHERE name='studio_records'"),[]);
+  await migrate(client);
+  await migrate(client);
+  assert.deepEqual(await snapshot(),before);
+  assert.deepEqual((await rows('SELECT studio_id,verified FROM studio_record_state ORDER BY studio_id')).map(r=>[r.studio_id,r.verified]),
+    [['archive',1],['duplicate',0],['legacy',0],['old',1]]);
+  assert.equal((await rows("SELECT count(*) AS n FROM studio_records WHERE studio_id='old'"))[0].n,6);
+  await run("DELETE FROM studio_workspaces WHERE studio_id='old'");
+  for (const table of ['studio_records','studio_record_state']) assert.deepEqual(await rows("SELECT * FROM "+table+" WHERE studio_id='old'"),[]);
+});

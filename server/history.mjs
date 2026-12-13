@@ -1,25 +1,32 @@
+import { recordModules } from '../ui/core/record-change.js';
 import { json } from './http.mjs';
 import { studioManagers, studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
 
-// Daily and multi-module checkpoints are complete. A card edit stores the inverse
-// operation [id, old position, old payload, old counter] against the next revision.
+// Daily and multi-module checkpoints are complete. A single edit stores the inverse
+// operation [id, position, payload, task counter, optional collection] against the next revision.
 export function validUndo(value) {
-  if (!Array.isArray(value) || value.length!==4) return false;
-  const [id,index,task,counter]=value;
+  if (!Array.isArray(value) || ![4,5].includes(value.length)) return false;
+  const [id,index,task,counter,kind]=value;
+  if (value.length===5 && (typeof kind!=='string' || !Object.hasOwn(recordModules,kind) || counter!==null)) return false;
   return typeof id==='string' && id.length>0 && id.length<=180 &&
     (counter===null || Number.isSafeInteger(counter)) &&
-    (task===null ? index===null : task.id===id && Number.isSafeInteger(index) && index>=0);
+    (task===null ? index===null : (kind==='models'?typeof task==='object' && !Array.isArray(task):task.id===id) && Number.isSafeInteger(index) && index>=0);
 }
 
 export function rewind(data,undo) {
   if (!validUndo(undo)) throw Error('Invalid undo');
-  const [id,index,task,counter]=undo;
-  const at=data.tasks.findIndex(item=>item.id===id);
-  if (at!==-1) data.tasks.splice(at,1);
-  if (!task && at===-1 || task && index>data.tasks.length) throw Error('Missing task revision');
-  if (task) data.tasks.splice(index,0,task);
-  if (counter===null) delete data.nextTaskNumber;
-  else data.nextTaskNumber=counter;
+  const [id,index,record,counter,kind='tasks']=undo;
+  const models=kind==='models';
+  const list=models?Object.entries(data.models):data[kind];
+  const at=list.findIndex(item=>(models?item[0]:item.id)===id);
+  if (at!==-1) list.splice(at,1);
+  if (!record && at===-1 || record && index>list.length) throw Error('Missing record revision');
+  if (record) list.splice(index,0,models?[id,record]:record);
+  if (models) data.models=Object.fromEntries(list);
+  if (kind==='tasks') {
+    if (counter===null) delete data.nextTaskNumber;
+    else data.nextTaskNumber=counter;
+  }
 }
 
 async function materialize(db,id,revision,restore) {
