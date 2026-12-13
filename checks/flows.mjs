@@ -4,6 +4,13 @@ export async function checkFlows(a,origin) {
   await a.bringToFront();
   const go=async selector=>{
     await a.waitForSelector(selector,{visible:true,timeout:6000});
+    await a.$eval(selector,el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await a.waitForFunction(sel=>{
+      const el=document.querySelector(sel);
+      if (!el) return false;
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x+width/2,y+height/2));
+    },{timeout:3000},selector);
     await a.click(selector);
   };
   await a.setViewport({width:1320,height:840});
@@ -44,7 +51,13 @@ export async function checkFlows(a,origin) {
   await a.waitForSelector('.flow-draft summary',{timeout:14000});
   await go('.flow-draft summary');
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && !document.querySelector('.flow-draft').textContent.includes('Не отправлять модели')));
-  await go('[data-flow=publish]');
+  await a.waitForSelector('.flow-draft[open] [data-flow=publish]',{visible:true});
+  const [response]=await Promise.all([
+    a.waitForResponse(r=>r.url().includes('view=flows') && r.request().method()==='PUT' &&
+      JSON.parse(r.request().postData()).action==='publish'),
+    go('[data-flow=publish]')
+  ]);
+  assert.equal(response.status(),200);
   await a.waitForFunction(()=>document.querySelector('.flow-draft summary')?.textContent.startsWith('Опубликовано'));
   console.log('Flows: keyboard, preview, pause, stop, automatic wakeup and manual publication passed.');
 }

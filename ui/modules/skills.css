@@ -44,3 +44,5 @@
 
 .flow-space [data-sample] { scroll-margin-top:100px }
 @media (max-width:900px) { .flow-space [data-sample] { scroll-margin-top:180px } }
+.flow-space :is(button,input,summary,select) { scroll-margin-block:112px 24px }
+@media (max-width:900px) { .flow-space :is(button,input,summary,select) { scroll-margin-top:184px } }
