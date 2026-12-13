@@ -1,3 +1,4 @@
+import { checkDocuments } from './documents.mjs';
 import { checkShell } from './shell.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises';
@@ -280,6 +281,12 @@ try {
   await a.focus('[data-policy]');
   await a.keyboard.press('Space');
   await a.waitForFunction(()=>document.querySelector('[data-agents=studio]').innerText.includes('расписание остановлено'));
+  const secondEditor=await browser.newPage();
+  secondEditor.setDefaultTimeout(10000);
+  secondEditor.on('pageerror',error=>errors.push(error.message));
+  await a.bringToFront();
+  await checkDocuments(a,secondEditor,origin);
+  await secondEditor.close();
   await a.goto(new URL('../dist/public/brandbook.html',import.meta.url).href);
   const colors=await a.$$eval('.tone',nodes=>nodes.map(el=>[el.querySelector('code').textContent,el.style.getPropertyValue('--tone')]));
   assert.equal(colors.length,18);

@@ -39,7 +39,7 @@ export function openBackup() {
     <label>Копия Yatam<input type="file" accept=".yatam,.json" required></label>
     <div class="day-answer" data-summary></div>
     <label>Название новой студии<input name="studioName" required maxlength="80" placeholder="Например, Студия · копия"></label>
-    <p class="meta">Участников нужно пригласить заново. Командные агенты будут выключены. Используй только доверенные файлы.</p>
+    <p class="meta">Переносятся только общие документы с историей. Участников нужно пригласить заново. Командные агенты будут выключены. Используй только доверенные файлы.</p>
     <p role="status" class="meta"></p>
     <div class="dialog-actions">${button('Отмена','','data-dismiss')}<button type="submit" class="button primary" disabled>Создать копию</button></div>
   </form>`;
@@ -64,7 +64,8 @@ export function openBackup() {
       name.value=(copy.name.slice(0,70)+' · копия');
       summary.textContent=[copy.name+' · версия '+copy.revision,
         'Задач '+(data?.tasks.length ?? 0)+' · Проектов '+(data?.projects.length ?? 0)+' · Идей '+(data?.ideas.length ?? 0),
-        'Комментариев с архивом '+copy.comments.length+' · Версий в истории '+copy.history.length+' · Агентов '+copy.agents.length].join('\n');
+        'Комментариев с архивом '+copy.comments.length+' · Версий в истории '+copy.history.length+' · Агентов '+copy.agents.length,
+        'Версий общих документов '+(copy.documents?.length ?? 0)].join('\n');
       status.textContent=copy.legacy?'Старый JSON содержит только модули. Обсуждений, истории и контрольной суммы нет.':'Контрольная сумма совпала.';
       submit.disabled=false;
     } catch { status.textContent='Выбери целую копию .yatam или прежний JSON Yatam до 120 МБ.'; }

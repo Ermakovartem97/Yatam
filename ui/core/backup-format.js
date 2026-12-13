@@ -10,7 +10,7 @@ export async function unpackBackup(file) {
   if (!file?.format && typeof file?.studio==='string' && file.data && Number.isSafeInteger(file.revision)) {
     return {legacy:true,name:'Студия',revision:file.revision,data:file.data,comments:[],history:[],agents:[],hidden:[],order:[]};
   }
-  if (file?.format!=='yatam-studio' || ![1,2,3].includes(file.version) || !file.content ||
+  if (file?.format!=='yatam-studio' || ![1,2,3,4].includes(file.version) || file.version===4 && !Array.isArray(file.content?.documents) || !file.content ||
       await checksum(file.content)!==file.sha256) throw Error('Копия повреждена или её версия не поддерживается.');
   return file.content;
 }

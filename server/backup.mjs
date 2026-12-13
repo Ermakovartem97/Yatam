@@ -1,3 +1,4 @@
+import { validDocumentArchive } from './documents.mjs';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { streamBytes, json } from './http.mjs';
 import { studioManagers, studioPersonId, studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
@@ -16,7 +17,7 @@ export async function downloadBackup(request,db,access,email,creator) {
   const id=access.id;
   // Read every section at the same database revision, including discussions added independently.
   const select=sql=>({sql,args:[id]});
-  const [studio,current,history,comments,agents]=await db.batch([
+  const [studio,current,history,comments,agents,documents]=await db.batch([
     {sql:`SELECT name,hidden_modules,module_order FROM studios WHERE id=? AND ${studioWriteAllowed}`,
       args:[id,...studioWriteParams(access,email,creator)]},
     select('SELECT revision,payload,change_info FROM workspace_current WHERE studio_id=?'),
@@ -25,15 +26,16 @@ export async function downloadBackup(request,db,access,email,creator) {
         FROM studio_task_comments WHERE studio_id=?
       UNION ALL SELECT sequence,task_id,author_id,author_name,client_id,body,created_at,removed_at
         FROM studio_removed_comments WHERE studio_id=? ORDER BY sequence`,args:[id,id]},
-    select('SELECT id,name,persona,connection FROM studio_agents WHERE studio_id=? AND owner_email IS NULL')
+    select('SELECT id,name,persona,connection FROM studio_agents WHERE studio_id=? AND owner_email IS NULL'),
+    select('SELECT id,version,title,folder,body,author,created FROM studio_documents WHERE studio_id=? AND owner IS NULL ORDER BY id,version')
   ]);
   const settings=studio.rows[0], row=current.rows[0];
   if (!settings) return denied();
   const content={studio:id,name:settings.name,created:Date.now(),hidden:JSON.parse(settings.hidden_modules),
     order:JSON.parse(settings.module_order),revision:row?.revision ?? 0,data:row?JSON.parse(row.payload):null,
-    info:JSON.parse(row?.change_info || 'null'),history:history.rows,comments:comments.rows,agents:agents.rows};
+    info:JSON.parse(row?.change_info || 'null'),history:history.rows,comments:comments.rows,agents:agents.rows,documents:documents.rows};
   if (!validate(content)) return json({message:'В студии есть записи старого формата. Скачай JSON и проверь данные перед переносом.'},409);
-  const archive=JSON.stringify({format:'yatam-studio',version:3,sha256:await checksum(content),content});
+  const archive=JSON.stringify({format:'yatam-studio',version:4,sha256:await checksum(content),content});
   if (Buffer.byteLength(archive)>unpackedLimit) return oversized();
   const bytes=gzipSync(archive,{level:4});
   if (bytes.length>unpackedLimit) return oversized();
@@ -49,6 +51,7 @@ function validData(data) {
 }
 
 function validate(copy) {
+  if (!validDocumentArchive(copy.documents ?? [])) return false;
   const {revision,data,comments,history,agents,hidden,order}=copy;
   const modules=ids=>Array.isArray(ids) && ids.length<=80 && ids.every(v=>typeof v==='string' && /^[a-z][a-z0-9-]{0,47}$/.test(v));
   if (!Number.isSafeInteger(revision) || revision<0 || revision>=Number.MAX_SAFE_INTEGER ||
@@ -119,6 +122,9 @@ export async function restoreBackup(request,db,email,userId) {
       add('DELETE FROM studio_task_comments WHERE studio_id=? AND sequence IN (SELECT sequence FROM studio_removed_comments WHERE studio_id=?)',id,id);
     }
   }
+  for (const doc of copy.documents ?? []) add(`INSERT INTO studio_documents
+    (studio_id,id,version,title,folder,body,author,created) VALUES (?,?,?,?,?,?,?,?)`,
+    id,doc.id,doc.version,doc.title,doc.folder,doc.body,doc.author,doc.created);
   if (copy.data) add('INSERT INTO studio_workspaces(studio_id,revision,payload,change_info) VALUES (?,?,?,?)',
     id,copy.revision,payload(copy.data),JSON.stringify(copy.info ?? null));
   for (const h of copy.history) add('INSERT INTO studio_history(studio_id,revision,payload,change_info,backup_day) VALUES (?,?,?,?,?)',

@@ -1,5 +1,6 @@
 import { bindRail } from './core/rail.js';
-import { configureWorkspace, syncWorkspace, report } from './core/store.js';
+import { enabledModules } from './core/modules.js';
+import { configureWorkspace, syncWorkspace, report, data } from './core/store.js';
 import { refreshRail, render } from './core/navigation.js';
 import { bindProfile, loadProfile } from './core/profile.js';
 import { bindWidgets, renderWidgets } from './core/widgets.js';
@@ -34,6 +35,9 @@ if (!await showHostedEntry()) {
   configureWorkspace(seed,state=>{ assignTaskNumbers(state); prepareRecordLinks(state); });
   if (studioAccess.role && !studioAccess.archived) {
     await syncWorkspace().catch(report);
+    const linked=new Set(data?.recordLinks?.flatMap(link=>[link.from.module,link.to.module]));
+    await Promise.allSettled(enabledModules().filter(module=>linked.has(module.id) && module.loadIndex)
+      .map(module=>module.loadIndex()));
   }
   bindWidgets();
   bindStudioSync(selectedStudioId,{render,refreshRail,renderWidgets});

@@ -145,7 +145,9 @@ export function render() {
 }
 
 export function go(path) {
-  if (location.hash === '#'+path) render();
+  if (location.hash === '#'+path) {
+    if (!$('#document-editor[data-studio-draft]')) render();
+  }
   else location.hash=path;
 }
 

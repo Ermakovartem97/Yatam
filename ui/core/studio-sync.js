@@ -7,7 +7,7 @@ import { ideaDrafts } from '../modules/ideas.js';
 import { moduleSettingsPanel } from './module-settings.js';
 
 const editorKinds={project:'projects',service:'projects',task:'tasks',transaction:'finance'};
-const editorForms={'idea-editor':'ideas','idea-create':'ideas','model-form':'finance','column-form':'tasks'};
+const editorForms={'document-editor':'documents','idea-editor':'ideas','idea-create':'ideas','model-form':'finance','column-form':'tasks'};
 const workModules=form=>form ? (form.dataset.linkModules?.split(' ') ??
   [editorForms[form.id] ?? editorKinds[form.dataset.kind] ?? form.dataset.module].filter(Boolean)) : [];
 const editor=form=>Boolean(form && (workModules(form).length || form.id==='link-rule-form'));
@@ -170,7 +170,8 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     } catch { copy.textContent='Выдели и скопируй текст в полях'; }
   });
   window.addEventListener('beforeunload',event=>{
-    if (!(conflict || document.querySelector('[data-studio-paused]')) || !(inlineDraft() || dirty(openForm()))) return;
+    const protect=conflict || document.querySelector('[data-studio-paused],#document-editor[data-studio-draft]');
+    if (!protect || !(inlineDraft() || dirty(openForm()))) return;
     event.preventDefault();
     event.returnValue='';
   });
@@ -204,7 +205,7 @@ export function confirmDraftNavigation(event) {
     dialog.close();
   }
   const form=$('#studio-sync-note[data-workspace-conflict]') ?
-    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused],#model-form[data-studio-draft]');
+    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused],#model-form[data-studio-draft],#document-editor[data-studio-draft]');
   if (!dirty(form) || window.confirm('Черновик находится в открытом редакторе. Закрыть редактор?')) return true;
   history.replaceState(null,'',event.oldURL);
   return false;

@@ -105,6 +105,26 @@ export async function checkShell(browser,origin) {
           await page.waitForSelector('dialog[open]',{hidden:true});
         }
       }
+      await clickRoute('documents');
+      await page.waitForSelector('.doc-welcome,.doc-saved');
+      assert.equal(Boolean(await page.$('.doc-list header button')),role!=='viewer');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+' '+role+' documents');
+      if (role==='member') {
+        await page.click('.doc-list [data-route="documents/new"]');
+        const title='#document-editor [name=title]';
+        await page.waitForSelector(title);
+        await page.waitForFunction(()=>location.hash==='#documents/new' && !document.querySelector('.doc-saved') && document.querySelector('#document-editor'));
+        await page.type(title,'Оставить черновик');
+        hiddenModules=['documents'];
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.waitForSelector('#document-editor[data-studio-paused]');
+        assert.equal(await page.$eval(title,n=>n.readOnly && n.value),'Оставить черновик');
+        hiddenModules=[];
+        await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+        await page.waitForFunction(()=>!document.querySelector('#document-editor [name=title]').readOnly);
+        await page.click('#document-editor [type=submit]');
+        await page.waitForSelector('[data-publish]');
+      }
       await page.setViewport({width:1440,height:840});
       await page.click('#rail-toggle');
       for (const selector of ['#profile-shortcut','.command-trigger','#studio-switcher summary']) {

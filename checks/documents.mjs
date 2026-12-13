@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+
+export async function checkDocuments(a,b,origin) {
+  const title='#document-editor [name=title]';
+  const text='#document-editor [name=body]';
+  const go=async selector=>{
+    await a.waitForSelector(selector,{visible:true});
+    await a.click(selector);
+  };
+  const saved=version=>a.waitForFunction(n=>document.querySelector('#document-editor [role=status]')?.textContent.startsWith('Версия '+n),{},version);
+  await a.goto(origin+'/?studio=main#documents');
+  await go('.doc-welcome button');
+  await a.waitForSelector(title);
+  assert.ok(await a.$eval(title,n=>n===document.activeElement));
+  await a.type(title,'План выпуска');
+  await a.type('#document-editor [name=folder]','Команда / Релизы');
+  await a.type(text,'Проверка');
+  await go('[data-format="0"]');
+  await a.type(text,'\n- [ ] Сверить <b>текст</b>');
+  await go('[data-preview]');
+  assert.equal(await a.$eval('.doc-preview h2',n=>n.textContent),'Проверка');
+  assert.equal(await a.$('.doc-preview b'),null);
+  await go('[data-line]');
+  await go('#document-editor [type=submit]');
+  await a.waitForSelector('[data-publish]');
+  const original=a.url();
+  assert.ok((await a.$eval(text,n=>n.value)).includes('[x]'));
+  await go('[data-publish]');
+  await go('dialog [data-apply]');
+  await a.waitForSelector('.doc-relations');
+  assert.notEqual(a.url(),original);
+  assert.equal(await a.$eval('#document-editor [name=folder]',n=>n.value),'');
+  const shared=a.url();
+  await b.bringToFront();
+  await b.goto(shared);
+  await b.reload();
+  await b.waitForSelector(text);
+  await b.type(text,'Черновик второй вкладки');
+  await a.bringToFront();
+  await a.type(text,'Новая версия');
+  await go('#document-editor [type=submit]');
+  await saved(2);
+  await b.bringToFront();
+  await b.click('#document-editor [type=submit]');
+  await b.waitForSelector('[data-copy]',{visible:true});
+  assert.match(await b.$eval(text,n=>n.value),/второй вкладки/);
+  await b.click('[data-copy]');
+  await b.waitForSelector('[data-publish]');
+  await a.bringToFront();
+  await go('.doc-history summary');
+  await go('[data-version="1"]');
+  await go('dialog [data-apply]');
+  await saved(3);
+  assert.equal((await a.$$('.doc-history button')).length,3);
+  assert.doesNotMatch(await a.$eval(text,n=>n.value),/Новая версия/);
+  for (const module of ['projects','tasks','ideas']) {
+    await go('.doc-relations summary');
+    const select='.doc-relations select';
+    const value=await a.$eval(select+' [data-module="'+module+'"]',n=>n.value);
+    await a.select(select,value);
+    await go('[data-attach]');
+    await a.waitForSelector('.doc-relations [data-record-open="'+module+'"]');
+  }
+  await go('.doc-relations [data-record-open="projects"]');
+  await go('[data-record-open="documents"]');
+  await saved(3);
+  assert.equal(a.url(),shared);
+  await a.setViewport({width:360,height:740});
+  await a.$eval(title,n=>n.value='Название'.repeat(19));
+  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+  await a.type('[data-doc-search]','Черновик второй');
+  await a.waitForFunction(()=>document.querySelectorAll('.doc-row').length===1);
+  assert.match(await a.$eval('.doc-row',n=>n.textContent),/План выпуска/);
+  console.log('Documents: private copy, preview, concurrent saves, restore, links and search passed.');
+}

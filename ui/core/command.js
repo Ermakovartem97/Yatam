@@ -16,13 +16,19 @@ function openCommand() {
   if (!data || saving || dialog.open) return;
   dialog.innerHTML=`<section class="command-panel">
     <h2 id="dialog-title">Быстрый поиск</h2>
-    <input id="command-query" type="text" role="combobox" aria-label="Поиск по студии" aria-expanded="true" aria-controls="command-results" aria-autocomplete="list" placeholder="Проект, задача, идея или раздел" autocomplete="off">
+    <input id="command-query" type="text" role="combobox" aria-label="Поиск по студии" aria-expanded="true" aria-controls="command-results" aria-autocomplete="list" placeholder="Проект, задача, идея или документ" autocomplete="off">
     <div class="command-results" id="command-results" role="listbox" aria-label="Результаты поиска"></div>
     <p class="command-foot"><kbd>↑</kbd><kbd>↓</kbd> выбор <kbd>Enter</kbd> открыть <kbd>Esc</kbd> закрыть</p>
     </section>`;
   updateCommand('');
   dialog.showModal();
-  $('#command-query').focus();
+  const input=$('#command-query');
+  input.focus();
+  for (const module of enabledModules()) if (module.loadIndex) {
+    module.loadIndex().then(()=>{
+      if (dialog.open && input.isConnected) updateCommand(input.value);
+    }).catch(()=>{ /* The other modules remain searchable offline. */ });
+  }
 }
 
 function updateCommand(value) {

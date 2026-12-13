@@ -1,0 +1,64 @@
+.documents { display:grid; grid-template-columns:clamp(204px,19vw,268px) minmax(0,1fr); min-height:calc(100dvh - 220px); background:var(--surface); border:1px solid var(--line); border-radius:12px }
+.documents [hidden] { display:none !important }
+.doc-nav { min-width:0; background:var(--field); border-radius:12px 0 0 12px; padding:16px 12px; border-right:1px solid var(--line) }
+.doc-nav input { width:100%; background:var(--surface) }
+.doc-list { overflow:auto; max-height:calc(100dvh - 304px); scrollbar-width:thin; padding:4px }
+.doc-list header,.doc-head,.doc-row,.doc-scope,.doc-folder,.doc-tools,.doc-history button { display:flex; align-items:center; gap:8px }
+.doc-list header { margin:16px 0 4px; font-size:.8rem; color:var(--subtle) }
+.doc-list header small,.doc-folder { color:var(--muted) }
+.doc-list button,.doc-tools button,.doc-history button { color:var(--subtle); background:transparent; border:none; padding:8px; border-radius:8px; text-align:left; font-size:.82rem }
+.doc-list header button { margin-left:auto; padding:4px; font-size:1rem }
+.doc-row,.doc-history button { width:100% }
+.doc-row svg { flex:none }
+.doc-row span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.doc-list button:hover,.doc-tools button:hover,.doc-history button:hover { color:var(--ink); background:var(--hover) }
+.doc-row[aria-current],.doc-tools [aria-pressed=true] { color:var(--purple); background:var(--lav) }
+.doc-list .meta { padding:8px; font-size:.76rem }
+.documents summary { padding:8px 0; color:var(--muted); font-size:.81rem; cursor:pointer; overflow-wrap:anywhere }
+.doc-list details .doc-row { padding-left:16px }
+.doc-list details details { margin-left:8px; padding-left:4px; border-left:1px solid var(--line) }
+.doc-list details details details { margin-left:0; border:0; padding:0 }
+.doc-paper { min-width:0; padding:clamp(16px,3vw,40px); overflow-wrap:anywhere }
+.doc-paper > * { max-width:860px; margin-inline:auto }
+.doc-welcome { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:32px; min-height:360px; padding:32px; border-radius:12px; background:radial-gradient(ellipse at 87% 45%,var(--lav),transparent 65%) }
+.doc-welcome svg { color:var(--purple); width:32px; height:32px; margin-bottom:12px }
+.doc-welcome h2 { font-size:1.45rem; letter-spacing:-.03em }
+.doc-welcome .sub { margin:8px 0 20px; line-height:1.6 }
+.doc-head { flex-wrap:wrap; margin-bottom:20px }
+.doc-scope { color:var(--purple); font-size:.81rem; font-weight:600 }
+.doc-head .meta { flex:1; min-width:104px; font-size:.76rem }
+.doc-head button { margin-left:auto }
+#document-editor input[name=title] { display:block; width:100%; padding:4px 0; border:none; background:none; color:var(--ink); font-size:clamp(1.25rem,2vw,1.75rem); font-weight:650; letter-spacing:-.03em }
+.doc-folder { margin:8px 0 16px; font-size:.81rem }
+.doc-folder input { flex:1; border-color:transparent; background:transparent; font-size:.81rem }
+.doc-folder input:hover { background:var(--field); border-color:var(--line) }
+.doc-tools { border-block:1px solid var(--line); flex-wrap:wrap; padding-block:4px; gap:4px }
+.doc-tools [data-preview] { margin-left:auto; color:var(--purple) }
+#document-editor textarea,.doc-preview { padding:16px 4px; line-height:1.7; font-size:.95rem; color:var(--subtle); white-space:pre-wrap; overflow-wrap:anywhere }
+#document-editor textarea { width:100%; background:transparent; border:0; min-height:clamp(260px,38vh,600px) }
+.doc-preview label { display:flex; align-items:baseline; gap:8px; padding-block:4px; font-weight:400; color:var(--subtle); font-size:.9rem }
+.doc-preview input { min-height:0; width:14px; height:14px; accent-color:var(--purple); flex:none }
+.doc-preview label:has(:checked) { color:var(--muted); text-decoration:line-through }
+.doc-preview :is(h2,h3,h4) { margin:8px 0; color:var(--ink) }
+.doc-preview h2 { font-size:1.25rem }
+.doc-review { max-height:80dvh; overflow:auto; overflow-wrap:anywhere }
+.doc-review h3 { margin-top:16px }
+.doc-saved { border-top:1px solid var(--line); padding-top:16px }
+.doc-saved .meta,.doc-history,.doc-relations { margin-top:12px }
+.doc-history time { margin-left:auto; color:var(--muted) }
+.doc-relations .text-btn { display:block; padding:8px 0; white-space:normal; text-align:left }
+.doc-relations .record-links .button { white-space:normal; text-align:left; min-width:0; overflow-wrap:anywhere }
+.doc-relations select { flex:1; min-width:120px }
+@media(max-width:1100px) {
+  .doc-welcome { grid-template-columns:1fr; padding:12px; gap:16px }
+}
+@media(max-width:800px) {
+  .documents { grid-template-columns:minmax(0,1fr) }
+  .doc-nav { border:0; border-bottom:1px solid var(--line); border-radius:12px 12px 0 0; padding:12px }
+  .doc-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-height:160px }
+  .doc-list header { margin-top:4px }
+  .doc-list .meta { padding:4px 0 }
+  .doc-paper { padding:16px }
+  .doc-welcome { padding:4px }
+  .doc-tools button { padding:8px 4px; font-size:.76rem }
+}

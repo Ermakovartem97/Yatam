@@ -1,3 +1,4 @@
+import { documents } from './documents.mjs';
 import { writeRecord } from './records.mjs';
 import { readPage, receive } from './transfer.mjs';
 import { downloadBackup, restoreBackup } from './backup.mjs';
@@ -88,6 +89,7 @@ export default {
       if (request.method==='PUT' && access.role==='viewer') return json({message:'У тебя доступ только на просмотр.'},403);
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
+        if (view==='documents') return await documents(request,url,db,access,email,userId,initialCreator);
         if (view==='connect-client') return await connectClient(request,db,initialCreator);
         if (view==='plan-journal' && request.method==='GET') return await planJournal(db,access,email,userId,url.searchParams.get('task'));
         if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
@@ -165,6 +167,16 @@ export default {
       if (unavailable.length) return moduleUnavailable(unavailable);
       if (scope===undefined && access.hiddenModules.length) {
         return json({code:'module_settings_changed',message:'Настройки модулей изменились. Скопируй черновик и обнови вкладку.'},409);
+      }
+      if (data.recordLinks && JSON.stringify(data.recordLinks)!==JSON.stringify(previous.recordLinks)) {
+        const ids=[...new Set(data.recordLinks.flatMap(link=>[link.from,link.to])
+          .filter(point=>point.module==='documents').map(point=>point.id))];
+        if (ids.length) {
+          const visible=await db.prepare(`SELECT count(*) AS total FROM studio_documents WHERE studio_id=?
+            AND owner IS NULL AND version=1 AND id IN (SELECT value FROM json_each(?))`)
+            .bind(studioId,JSON.stringify(ids)).first();
+          if (visible.total!==ids.length) return json({message:'Связи доступны только для документов студии.'},400);
+        }
       }
       if (data.tasks.some(task=>task?.assigneeId)) {
         const oldAssignees=new Map((previous.tasks ?? []).filter(Boolean).map(task=>[task.id,task.assigneeId]));
