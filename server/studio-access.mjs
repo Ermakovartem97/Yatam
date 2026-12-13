@@ -28,12 +28,21 @@ async function createStudio(db,email,value) {
 }
 
 async function getStudioAccess(db,id,email,initialCreator) {
-  const row=await db.prepare(`SELECT s.id, s.name, s.archived, s.hidden_modules, s.module_order, COALESCE(s.creator_email, ?) AS creator, m.role
+  const row=await db.prepare(`SELECT s.id, s.name, s.archived, s.hidden_modules, s.module_order, COALESCE(s.creator_email, ?) AS creator, m.role,
+    EXISTS(SELECT 1 FROM flows f WHERE f.studio=s.id AND f.state='on' AND (
+      f.next<=unixepoch()*1000 OR f.next IS NULL AND (
+        (json_extract(f.config,'$.trigger')='reply' AND EXISTS(
+          SELECT 1 FROM studio_task_comments c WHERE c.studio_id=s.id AND c.task_id=json_extract(f.config,'$.task') AND c.sequence>f.cursor))
+        OR (json_extract(f.config,'$.trigger')='steps' AND EXISTS(
+          SELECT 1 FROM studio_tasks t WHERE t.studio_id=s.id AND t.task_id=json_extract(f.config,'$.task')
+          AND json_array_length(t.payload,'$.subtasks')>0 AND NOT EXISTS(
+            SELECT 1 FROM json_each(t.payload,'$.subtasks') step WHERE NOT json_extract(step.value,'$.done'))))
+      ))) AS due
     FROM studios s LEFT JOIN studio_members m ON m.studio_id = s.id AND m.email = ? WHERE s.id = ?`).bind(initialCreator,email,id).first();
   if (!row) return {role:null};
   const role=row.creator===email ? 'creator' : row.role;
   if (!role) return {role:null};
-  return {id:row.id,name:row.name,role,creator:row.creator,archived:Boolean(row.archived),
+  return {id:row.id,name:row.name,role,creator:row.creator,...(role==='creator' && row.due?{flowDue:true}:{}),archived:Boolean(row.archived),
     hiddenModules:JSON.parse(row.hidden_modules),moduleOrder:JSON.parse(row.module_order)};
 }
 

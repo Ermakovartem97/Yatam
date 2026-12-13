@@ -1,3 +1,4 @@
+import { tickFlows } from './flows.mjs';
 import { connections } from './agents.mjs';
 import { runAgent } from './assistant.mjs';
 import { json } from './http.mjs';
@@ -23,6 +24,7 @@ export async function dailyReports(db,env,network) {
   await db.prepare('DELETE FROM connect_history WHERE ended_at<=?').bind(Date.now()-30*86400000).run();
   await db.prepare('DELETE FROM plan_decisions WHERE decided_at<?').bind(Date.now()-30*86400000).run();
   await db.prepare('DELETE FROM ai_runs WHERE started<?').bind(Date.now()-30*86400000).run();
+  const flows=tickFlows(db,env,network).then(()=>0,()=>1);
   const day=new Date().toISOString().slice(0,10);
   const {results}=await db.prepare(`SELECT studio_id,id,revision,connection,persona FROM studio_agents
     WHERE daily=1 AND enabled=1 AND last_day IS NOT ? AND ${active}`).bind(day).all();
@@ -49,5 +51,6 @@ export async function dailyReports(db,env,network) {
     const batch=await Promise.allSettled(results.slice(i,i+4).map(run));
     failed+=batch.filter(r=>r.status==='rejected').length;
   }
+  failed+=await flows;
   return json({completed,failed});
 }

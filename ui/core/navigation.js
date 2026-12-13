@@ -146,7 +146,7 @@ export function render() {
 
 export function go(path) {
   if (location.hash === '#'+path) {
-    if (!$('#document-editor[data-studio-draft],#skill-editor[data-studio-draft]')) render();
+    if (!$('#document-editor[data-studio-draft],#skill-editor[data-studio-draft],#flow-editor[data-studio-draft]')) render();
   }
   else location.hash=path;
 }

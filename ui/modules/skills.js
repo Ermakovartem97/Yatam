@@ -187,7 +187,7 @@ export default {
     return heading('Навыки','')+'<section class="skill-space">'+(canWork()?'Открываю навыки…':'Навыки доступны участникам с правом работы.')+'</section>';
   },
   afterRender(root,current) {
-    const panel=root.querySelector('.skill-space');
+    const panel=root.querySelector('.skill-space:not(.flow-space)');
     if (panel && canWork()) mount(panel,current.id).catch(e=>{panel.textContent=e.message;});
   }
 };

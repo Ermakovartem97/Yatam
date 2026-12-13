@@ -5,6 +5,7 @@ const symbols=new Map([
   ['projects','M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h18'],
   ['tasks','M19 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9M8 11l4 4 9-10'],
   ['ideas','M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8zM10 21h4M12 17v-6'],
+  ['flows','M8 3H4v5h5V3H8M20 16h-5v5h5zM9 5h6a3 3 0 0 1 3 3v5m-3-3 3 3 3-3M6 11v5a3 3 0 0 0 3 3h3'],
   ['skills','M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM19 2v4m-2-2h4'],
   ['documents','M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h6'],
   ['finance','M3 20h18M5 16v-5M12 16V4M19 16V8'],

@@ -33,6 +33,10 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,actor?.skill?'skills':'tasks',
       studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
       agent?.id??null,studio,agent?.id??null,agent?.revision??null]};
+  if (config.flow) {
+    reserve.sql+=' AND '+config.flow.guard;
+    reserve.args.push(...config.flow.args);
+  }
   if (actor?.skill) {
     const {id,version,documents,credential}=actor.skill;
     reserve.sql+=` AND (SELECT max(version) FROM skill_versions WHERE studio_id=? AND owner=? AND id=?)=?`;
@@ -78,7 +82,7 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
   const [,saved]=await db.batch(updates);
   if (plan && !saved.rowsAffected) return {error:'Поручение отменено или доступ изменился.',status:409};
   if (!answer) return {error:errors[outcome],status:502};
-  return actor?.skill?{answer,duration:finished-started,started,cost}:{answer};
+  return actor?.skill || config.flow?{answer,duration:finished-started,started,cost}:{answer};
 }
 
 async function generate(network,config,persona,prompt) {
@@ -92,7 +96,7 @@ async function generate(network,config,persona,prompt) {
   if (claude && persona) body.system=persona;
   else if (persona) messages.unshift({role:'system',content:persona});
   try {
-    const response=await network(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+    const response=await network(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(config.flow?Math.max(1,Math.min(25000,config.flow.deadline-Date.now())):25000),
       headers,body:JSON.stringify(body)});
     if (response.ok) {
       const result=await response.json();

@@ -32,3 +32,15 @@
   .skill-layout { grid-template-columns:minmax(0,1fr) }
   .skill-pane,.skill-intro { padding:16px }
 }
+
+.flow-line { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap }
+.flow-state { color:var(--purple); border:1px solid var(--line-strong); border-radius:16px; padding:4px 12px; font-size:.8rem }
+.flow-space [role=alert] { color:var(--red) }
+.flow-space pre { max-height:320px; overflow:auto }
+.flow-space summary { cursor:pointer }
+.flow-space .skill-cards button { padding:20px; border-left:3px solid var(--purple) }
+.flow-space .skill-cards button:hover strong { color:var(--purple) }
+.flow-space .skill-intro .button { white-space:normal; height:auto; min-height:36px }
+
+.flow-space [data-sample] { scroll-margin-top:100px }
+@media (max-width:900px) { .flow-space [data-sample] { scroll-margin-top:180px } }

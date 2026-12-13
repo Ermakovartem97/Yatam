@@ -20,7 +20,7 @@ const conflict=()=>json({code:'workspace_conflict',message:'Карточка и�
 
 // The snapshot and the task operation are committed in one database batch.
 // A random write ID gates every dependent statement if another transaction wins.
-export async function writeTask(db,access,email,userId,creator,input) {
+export async function writeTask(db,access,email,userId,creator,input,publication) {
   const {revision,task,action,before=null,review}=input ?? {};
   const studio=access.id;
   const create=action==='create', remove=action==='delete', move=action==='move';
@@ -90,6 +90,11 @@ export async function writeTask(db,access,email,userId,creator,input) {
     function add(sql,...args) {
       batch.push({sql:sql+' AND EXISTS (SELECT 1 FROM studio_workspaces WHERE studio_id=? AND change_info=?)',
         args:[...args,studio,info]});
+    }
+    if (publication) {
+      batch[0].sql+=' AND '+publication.guard;
+      batch[0].args.push(...publication.args);
+      add('UPDATE flow_runs SET published=1 WHERE id=?',publication.id);
     }
     if (create) {
       add('INSERT INTO studio_tasks(studio_id,task_id,position,revision,payload) SELECT ?,?,?,?,? WHERE 1',

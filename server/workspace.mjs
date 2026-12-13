@@ -1,3 +1,4 @@
+import { flows } from './flows.mjs';
 import { skills } from './skills.mjs';
 import { resourceServer } from './skill-resources.mjs';
 import { documents } from './documents.mjs';
@@ -92,6 +93,7 @@ export default {
       if (request.method==='PUT' && access.role==='viewer') return json({message:'У тебя доступ только на просмотр.'},403);
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
+        if (view==='flows') return await flows({db,env,email,userId,access,initialCreator},request);
         if (view==='skills' || view==='mcp') {
           if (access.role==='viewer' || access.hiddenModules.includes('skills')) return json({message:'Нет доступа к навыкам.'},403);
           const ctx={db,env,email,userId,access,initialCreator};

@@ -1,3 +1,4 @@
+import { aiRequest } from './agents.js';
 import { $, button, dialog, main } from './ui.js';
 import { canManageStudio, canWork, requestAccess, studioAccess } from './studio-access.js';
 import { clearWorkspace, data, saving, syncWorkspace } from './store.js';
@@ -7,7 +8,7 @@ import { ideaDrafts } from '../modules/ideas.js';
 import { moduleSettingsPanel } from './module-settings.js';
 
 const editorKinds={project:'projects',service:'projects',task:'tasks',transaction:'finance'};
-const editorForms={'skill-editor':'skills','document-editor':'documents','idea-editor':'ideas','idea-create':'ideas','model-form':'finance','column-form':'tasks'};
+const editorForms={'flow-editor':'flows','skill-editor':'skills','document-editor':'documents','idea-editor':'ideas','idea-create':'ideas','model-form':'finance','column-form':'tasks'};
 const workModules=form=>form ? (form.dataset.linkModules?.split(' ') ??
   [editorForms[form.id] ?? editorKinds[form.dataset.kind] ?? form.dataset.module].filter(Boolean)) : [];
 const editor=form=>Boolean(form && (workModules(form).length || form.id==='link-rule-form'));
@@ -53,6 +54,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
   if (!studioId) return;
   const banner=$('#studio-sync-note');
   const channel=typeof BroadcastChannel==='function' ? new BroadcastChannel('studio:'+studioId) : null;
+  let checkingFlows=false;
   let busy=false, again=false, redraw=false, conflict=false;
   const inlineDraft=()=>[...main.querySelectorAll('form')].find(form=>editor(form) && dirty(form));
   const personalDraft=()=>main.querySelector('#personal-profile[data-studio-draft]');
@@ -93,6 +95,12 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       const previous=studioAccess;
       const changed=await requestAccess();
       const accessLost=!studioAccess.role || studioAccess.archived;
+      if (!accessLost && studioAccess.flowDue && !checkingFlows && !document.hidden) {
+        checkingFlows=true;
+        void aiRequest('flows',{action:'check'}).then(()=>{
+          if (main.querySelector('.flow-space') && !main.querySelector('#flow-editor') && !holdRender()) render();
+        }).catch(()=>{}).finally(()=>{ checkingFlows=false; });
+      }
       const privilegesChanged=previous.role!==studioAccess.role || previous.archived!==studioAccess.archived;
       const visibilityChanged=JSON.stringify(previous.hiddenModules)!==JSON.stringify(studioAccess.hiddenModules);
       if (accessLost) {
@@ -170,7 +178,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     } catch { copy.textContent='Выдели и скопируй текст в полях'; }
   });
   window.addEventListener('beforeunload',event=>{
-    const protect=conflict || document.querySelector('[data-studio-paused],#document-editor[data-studio-draft],#skill-editor[data-studio-draft]');
+    const protect=conflict || document.querySelector('[data-studio-paused],#document-editor[data-studio-draft],#skill-editor[data-studio-draft],#flow-editor[data-studio-draft]');
     if (!protect || !(inlineDraft() || dirty(openForm()))) return;
     event.preventDefault();
     event.returnValue='';
@@ -205,7 +213,7 @@ export function confirmDraftNavigation(event) {
     dialog.close();
   }
   const form=$('#studio-sync-note[data-workspace-conflict]') ?
-    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused],#model-form[data-studio-draft],#document-editor[data-studio-draft],#skill-editor[data-studio-draft]');
+    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused],#model-form[data-studio-draft],#document-editor[data-studio-draft],#skill-editor[data-studio-draft],#flow-editor[data-studio-draft]');
   if (!dirty(form) || window.confirm('Черновик находится в открытом редакторе. Закрыть редактор?')) return true;
   history.replaceState(null,'',event.oldURL);
   return false;

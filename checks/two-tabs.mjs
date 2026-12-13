@@ -1,3 +1,4 @@
+import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
 import { checkDocuments } from './documents.mjs';
 import { checkShell } from './shell.mjs';
@@ -291,6 +292,7 @@ try {
   await checkDocuments(a,secondEditor,origin);
   await secondEditor.close();
   await checkSkills(a,origin);
+  await checkFlows(a,origin);
   await a.goto(new URL('../dist/public/brandbook.html',import.meta.url).href);
   const colors=await a.$$eval('.tone',nodes=>nodes.map(el=>[el.querySelector('code').textContent,el.style.getPropertyValue('--tone')]));
   assert.equal(colors.length,18);

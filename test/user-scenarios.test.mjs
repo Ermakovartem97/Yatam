@@ -1531,3 +1531,141 @@ test('1.4 · копия с личной моделью расходует тол
   assert.ok((await ask({...task,nonce,digest,action:'run'})).ok);
   assert.deepEqual(auth,['Bearer fake-member']);
 });
+
+const flowPath='/api/workspace?studio=main&view=flows';
+const flowDraft={trigger:'week',weekday:1,project:'project',seconds:20,steps:2,share:true,calls:0,usd:0,
+  output:'document',team:['local','local'],action:'create'};
+async function flowSetup(t,network=async()=>assert.fail('unexpected API')) {
+  const config={...env,CRON_SECRET:'test',AI_CONNECTIONS:JSON.stringify({main:{default:{provider:'OpenRouter',model:'test',key:'test'}}})};
+  const context=await setup(t,{env:config,network});
+  const {db,call,write}=context;
+  const seed={...task,subtasks:[{id:'one',title:'Тест',done:false}]};
+  assert.ok((await write({...empty(),projects:[project],tasks:[seed]},0,['tasks','projects'])).ok);
+  const api=(body,who='owner')=>call(flowPath,who,body);
+  const list=async()=> (await (await api()).json()).items;
+  const due=async()=>db.prepare("UPDATE flows SET next=1 WHERE next IS NOT NULL").run();
+  const cron=()=>call('/api/health','owner',null,'GET',{Authorization:'Bearer test'});
+  return {...context,seed,api,list,due,cron};
+}
+
+test('1.5 · согласие, расписание, повтор события и публикация документа',async t=>{
+  const {db,api,list,due,cron}=await flowSetup(t);
+  for (const role of ['admin','viewer','member']) assert.equal((await api(flowDraft,role)).status,403);
+  const preview=await (await api({...flowDraft,action:'preview'})).json();
+  assert.match(preview.sample,/Проверить форму/);
+  assert.equal(new Date(preview.next).getUTCDay(),1);
+  assert.equal(new Date(preview.next).getUTCHours(),6);
+  assert.deepEqual(await list(),[]);
+  assert.ok(!(await api({...flowDraft,share:false})).ok);
+  assert.ok((await api(flowDraft)).ok);
+  await due();
+  await Promise.all([cron(),cron()]);
+  const [item]=await list();
+  assert.equal(item.status,'draft');
+  assert.equal((await db.prepare('SELECT count(*) n FROM flow_runs').first()).n,1);
+  assert.equal((await db.prepare('SELECT count(*) n FROM studio_documents').first()).n,0);
+  const publish={action:'publish',id:item.run};
+  assert.ok((await api(publish)).ok);
+  assert.equal((await api(publish)).status,409);
+  assert.equal((await db.prepare('SELECT body FROM studio_documents').first()).body,item.body);
+  for (const action of ['pause','resume','stop']) assert.ok((await api({id:item.id,action})).ok);
+  assert.equal((await api({id:item.id,action:'resume'})).status,409);
+});
+
+test('1.5 · новое сообщение, завершение шагов, публикация задачи и отмена ожидания',async t=>{
+  const {api,list,call,seed,workspace}=await flowSetup(t);
+  const path='/api/workspace?studio=main&view=';
+  const reply=()=>call(path+'task-comments&task=task','member',{clientId:randomUUID(),body:'Личный текст'});
+  const check=()=>api({action:'check'});
+  const start=trigger=>api({...flowDraft,trigger,task:'task',output:'task'});
+  assert.ok((await reply()).ok);
+  await start('reply');
+  await start('steps');
+  await check();
+  assert.ok((await list()).every(r=>!r.run));
+  await reply();
+  await check();
+  const first=(await list()).find(r=>r.config.trigger==='reply');
+  assert.equal(first.state,'done');
+  assert.doesNotMatch(first.body,/Личный текст/);
+  assert.ok((await api({action:'publish',id:first.run})).ok);
+  assert.equal((await api({action:'publish',id:first.run})).status,409);
+  const update=async task=>call(path+'task','owner',{action:'update',revision:(await (await workspace()).json()).revision,task});
+  assert.ok((await update({...seed,subtasks:[{...seed.subtasks[0],done:true}]})).ok);
+  await check();
+  assert.ok((await list()).every(r=>r.state==='done'));
+  await start('reply');
+  assert.ok((await update({...seed,stage:'done'})).ok);
+  assert.equal((await list())[0].state,'closed');
+  assert.equal((await (await workspace()).json()).data.tasks.length,2);
+});
+
+test('1.5 · агентам доступны только свои данные, бюджет, сбой и отзыв прерывают цепочку',async t=>{
+  const sent=[];
+  let mode='ok',revoke;
+  const {api,call,due,cron,list,access}=await flowSetup(t,async(url,request)=>{
+    sent.push(JSON.parse(request.body).messages.at(-1).content);
+    if (mode==='revoke') await revoke();
+    if (mode==='error') return new Response('',{status:500});
+    return Response.json({choices:[{message:{content:'Вывод'}}],usage:{cost:0.01}});
+  });
+  const agent=body=>call('/api/workspace?studio=main&view=agents','owner',body);
+  await agent({action:'policy',hourly:25,automatic:true});
+  for (const name of ['Аналитик','Редактор']) await agent({name,persona:name,revision:0,connection:'default',enabled:true,managersOnly:false});
+  const team=(await (await agent()).json()).agents.map(a=>a.id);
+  const make=async usd=>{
+    const created=await api({...flowDraft,team,calls:2,usd});
+    assert.ok(created.ok);
+    const {id}=await created.json();
+    await due();
+    await cron();
+    const row=(await list()).find(r=>r.id===id);
+    await api({action:'stop',id});
+    return row;
+  };
+  assert.equal((await make(1)).status,'draft');
+  assert.match(sent[0],/Проверить форму/);
+  assert.doesNotMatch(sent[1],/Проверить форму/);
+  assert.match(sent[1],/Вывод/);
+  assert.equal((await make(0.01)).state,'paused');
+  assert.equal(sent.length,3);
+  mode='error';
+  assert.equal((await make(1)).status,'review');
+  mode='revoke';
+  revoke=()=>access({action:'modules',hiddenModules:['documents']});
+  assert.equal((await make(1)).state,'paused');
+  assert.equal(sent.length,5);
+});
+
+test('1.5 · остановка во время запроса, таймаут и повтор создания',async t=>{
+  let hook,requests=0;
+  const {api,call,due,cron,list}=await flowSetup(t,async()=>{
+    requests++;
+    await hook();
+    return Response.json({choices:[{message:{content:'Поздний ответ'}}],usage:{cost:0.01}});
+  });
+  const agent=body=>call('/api/workspace?studio=main&view=agents','owner',body);
+  await agent({action:'policy',hourly:10,automatic:true});
+  await agent({name:'Исполнитель',persona:'Анализ',revision:0,connection:'default',enabled:true,managersOnly:false});
+  const first=(await (await agent()).json()).agents[0].id;
+  const draft={...flowDraft,team:[first,first],calls:2,usd:1,requestId:randomUUID()};
+  const {id}=await (await api(draft)).json();
+  assert.equal((await api(draft)).status,409);
+  hook=async()=>assert.ok((await api({action:'stop',id})).ok);
+  await due();
+  await cron();
+  const [stopped]=await list();
+  assert.equal(stopped.state,'stopped');
+  assert.equal(stopped.body,null);
+  assert.equal(requests,1);
+  hook=()=>new Promise(resolve=>setTimeout(resolve,1100));
+  await api({...draft,seconds:1,requestId:randomUUID()});
+  await due();
+  await cron();
+  const [late]=await list();
+  assert.equal(late.state,'paused');
+  assert.equal(late.status,'review');
+  assert.match(late.note,/Время/);
+  assert.equal(requests,2);
+  assert.equal((await api({action:'publish',id:late.run})).status,409);
+});
