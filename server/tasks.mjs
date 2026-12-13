@@ -5,7 +5,7 @@ import { studioTaskAssignees, studioWriteAllowed, studioWriteParams, workspaceMo
 // Indexed normal case, with the original lookup for ambiguous pre-migration IDs.
 export const taskExists=`(EXISTS (SELECT 1 FROM studio_tasks WHERE studio_id=? AND task_id=?)
   OR EXISTS (SELECT 1 FROM studio_workspaces w, json_each(w.payload,'$.tasks') task
-    WHERE w.studio_id=? AND json_extract(w.payload,task.fullkey || '.id')=?))`;
+    WHERE w.row_mode=0 AND w.studio_id=? AND json_extract(w.payload,task.fullkey || '.id')=?))`;
 export const taskParams=(studio,task)=>[studio,task,studio,task];
 
 export function invalidSubtasks(task) {
@@ -18,65 +18,101 @@ export function invalidSubtasks(task) {
 
 const conflict=()=>json({code:'workspace_conflict',message:'Карточка или доска изменилась. Черновик остался в этой вкладке.'},409);
 
-// A task revision is the workspace revision at its last edit. Unrelated edits do not invalidate it.
+// The snapshot and the task operation are committed in one database batch.
+// A random write ID gates every dependent statement if another transaction wins.
 export async function writeTask(db,access,email,userId,creator,input) {
-  const {revision,task,action}=input ?? {};
+  const {revision,task,action,before=null}=input ?? {};
   const studio=access.id;
+  const create=action==='create', remove=action==='delete', move=action==='move';
   if (access.hiddenModules.includes('tasks')) return json({code:'module_disabled',modules:['tasks'],message:'Модуль задач выключен.'},409);
-  if (!Number.isSafeInteger(revision) || revision<1 || !['create','update'].includes(action) ||
-      typeof task?.id!=='string' || !task.id || task.id.length>180 || typeof task.title!=='string' ||
-      !task.title.trim() || invalidSubtasks(task)) return json({message:'Проверь задачу и её шаги.'},400);
-
-  const update=action==='update';
-  const row=update?await db.prepare('SELECT revision,payload FROM studio_tasks WHERE studio_id=? AND task_id=?')
-    .bind(studio,task.id).first():null;
-  if (update && (!row || row.revision>revision)) return conflict();
-  const prior=row && JSON.parse(row.payload);
-  if (task.assigneeId && task.assigneeId!==prior?.assigneeId) {
-    const people=await studioTaskAssignees(db,access,email,userId);
-    if (!people.some(person=>person.id===task.assigneeId)) return json({message:'Выбери участника студии.'},400);
+  if (!Number.isSafeInteger(revision) || revision<0 || (!create && revision===0) ||
+      !['create','update','delete','move'].includes(action) ||
+      typeof task?.id!=='string' || !task.id || task.id.length>180 ||
+      (before!==null && (typeof before!=='string' || before===task.id)) ||
+      (!remove && (typeof task.title!=='string' || !task.title.trim() || invalidSubtasks(task)))) {
+    return json({message:'Проверь задачу и её шаги.'},400);
   }
-  const guard=`${studioWriteAllowed} AND ${workspaceModulesAllowed}`;
   const permissions=[...studioWriteParams(access,email,creator),studio,0,'["tasks"]'];
-  const payload=JSON.stringify(task);
-  const info=JSON.stringify({at:Date.now(),author:email,modules:['tasks'],taskWrite:update?task.id:undefined});
-  const bytes=new TextEncoder().encode(payload).length;
-  // Validate references against the current board even when a different card was saved first.
-  const context=`revision>=?
-    AND (? IS NULL OR EXISTS (SELECT 1 FROM json_each(payload,'$.projects') p WHERE json_extract(p.value,'$.id')=?))
-    AND (? IS NULL OR EXISTS (SELECT 1 FROM json_each(COALESCE(json_extract(payload,'$.taskColumns'),
-      '[{"id":"todo"},{"id":"doing"},{"id":"done"}]')) c WHERE json_extract(c.value,'$.id')=?))`;
-  const project=task.project && task.project!==prior?.project?task.project:null;
-  const stage=task.stage && task.stage!==prior?.stage?task.stage:null;
-  if ([project,stage].some(value=>value!==null && typeof value!=='string')) return conflict();
-  const checks=[revision,project,project,stage,stage];
-  let result;
-  if (update) {
-    const growth=bytes-new TextEncoder().encode(row.payload).length;
-    result=await db.prepare(`UPDATE studio_tasks SET payload=?,change_info=?,
-        revision=(SELECT revision+1 FROM studio_workspaces WHERE studio_id=?)
-      WHERE studio_id=? AND task_id=? AND revision=? AND ${guard}
-        AND EXISTS (SELECT 1 FROM studio_workspaces WHERE studio_id=? AND ${context}
-          AND length(CAST(payload AS BLOB))+?<=?)
-      RETURNING revision`)
-      .bind(payload,info,studio,studio,task.id,row.revision,...permissions,studio,...checks,growth,workspaceLimit).first();
-  } else {
-    // Allocate the number and append in one statement, even for two creators with the same base.
-    result=await db.prepare(`UPDATE studio_workspaces SET revision=revision+1, change_info=?,
-      payload=json_set(payload,'$.tasks[#]',json_set(?,'$.number',json_extract(payload,'$.nextTaskNumber')),
-        '$.nextTaskNumber',json_extract(payload,'$.nextTaskNumber')+1)
-      WHERE studio_id=? AND ${guard} AND ${context}
-        AND json_type(payload,'$.nextTaskNumber')='integer'
-        AND json_extract(payload,'$.nextTaskNumber') BETWEEN 1 AND 9007199254740990
-        AND NOT EXISTS (SELECT 1 FROM json_each(payload,'$.tasks') t
-          WHERE json_extract(t.value,'$.id')=? OR json_extract(t.value,'$.number')>=json_extract(payload,'$.nextTaskNumber'))
-        AND length(CAST(payload AS BLOB))+?<=?
-      RETURNING revision, json_extract(payload,'$.nextTaskNumber')-1 AS number`)
-      .bind(info,payload,studio,...permissions,...checks,task.id,bytes+32,workspaceLimit).first();
+  const guard=`${studioWriteAllowed} AND ${workspaceModulesAllowed}`;
+  const info=JSON.stringify({at:Date.now(),author:email,modules:['tasks'],operation:crypto.randomUUID()});
+  const eligible=async()=>!task.assigneeId || (await studioTaskAssignees(db,access,email,userId)).some(p=>p.id===task.assigneeId);
+  const unavailable=()=>json({message:'Выбери участника студии.'},400);
+  if (create && revision===0) {
+    if (!await eligible()) return unavailable();
+    const data={projects:[],ideas:[],tasks:[{...task,number:1}],nextTaskNumber:2,transactions:[],services:[],models:{},demo:false};
+    if (task.project || !['todo','doing','done'].includes(task.stage)) return conflict();
+    const first=await db.prepare(`INSERT OR IGNORE INTO studio_workspaces(studio_id,revision,payload,change_info)
+      SELECT ?,1,?,? WHERE ${guard}`).bind(studio,JSON.stringify(data),info,...permissions).run();
+    if (first.meta.changes) return json({revision:1,data});
   }
-  if (!result) return conflict();
-  if (result.revision===revision+1 && (update || result.number===task.number)) return json({revision:result.revision});
-  // Never attach a newer revision to a stale local copy.
-  const latest=await db.prepare('SELECT revision,payload FROM studio_workspaces WHERE studio_id=?').bind(studio).first();
-  return json({revision:latest.revision,data:JSON.parse(latest.payload)});
+
+  for (let attempt=0;attempt<5;attempt++) {
+    const row=await db.prepare(`SELECT w.revision AS current,t.revision,t.position,t.payload,
+        a.position AS anchor,COALESCE(w.task_counter,json_extract(w.payload,'$.nextTaskNumber'),1) AS counter,
+        json_extract(w.payload,'$.taskColumns') AS columns,
+        (SELECT count(*) FROM studio_tasks WHERE studio_id=w.studio_id) AS total,
+        CASE WHEN w.row_mode=0 THEN json_array_length(w.payload,'$.tasks') END AS expected,
+        EXISTS(SELECT 1 FROM json_each(w.payload,'$.projects') p WHERE json_extract(p.value,'$.id')=?) AS project_exists,
+        EXISTS(SELECT 1 FROM json_each(w.payload,'$.recordLinks') l WHERE
+          (json_extract(l.value,'$.from.module')='tasks' AND json_extract(l.value,'$.from.id')=?) OR
+          (json_extract(l.value,'$.to.module')='tasks' AND json_extract(l.value,'$.to.id')=?)) AS linked
+      FROM studio_workspaces w LEFT JOIN studio_tasks t ON t.studio_id=w.studio_id AND t.task_id=?
+      LEFT JOIN studio_tasks a ON a.studio_id=w.studio_id AND a.task_id=? WHERE w.studio_id=?`)
+      .bind(typeof task.project==='string'?task.project:null,task.id,task.id,task.id,before,studio).first();
+    if (!row || row.current<revision || (row.expected!==null && row.expected!==row.total) ||
+        (create ? row.payload!==null : !row.payload || row.revision>revision) ||
+        (move && before!==null && row.anchor===null) || (remove && row.linked)) return conflict();
+    const prior=row.payload && JSON.parse(row.payload);
+    if (!remove) {
+      if (task.assigneeId!==prior?.assigneeId && !await eligible()) return unavailable();
+      if (task.project && task.project!==prior?.project && !row.project_exists) return conflict();
+      const columns=row.columns?JSON.parse(row.columns).map(c=>c.id):['todo','doing','done'];
+      if (task.stage && task.stage!==prior?.stage && !columns.includes(task.stage)) return conflict();
+    }
+    let number=row.counter;
+    if (create) {
+      const highest=await db.prepare("SELECT max(json_extract(payload,'$.number')) AS n FROM studio_tasks WHERE studio_id=?").bind(studio).first();
+      number=Math.max(1,number,(highest.n ?? 0)+1);
+      if (!Number.isSafeInteger(number+1)) return conflict();
+    }
+    const payload=JSON.stringify(create?{...task,number}:task);
+    const growth=new TextEncoder().encode(payload).length-(new TextEncoder().encode(row.payload || '').length);
+    if (!remove && growth>0) {
+      const size=await db.prepare('SELECT length(CAST(payload AS BLOB)) AS bytes FROM workspace_current WHERE studio_id=?').bind(studio).first();
+      if (size?.bytes+growth+128>workspaceLimit) return json({message:'Достигнут предел размера снимка студии.'},413);
+    }
+    const next=row.current+1;
+    const batch=[{sql:`UPDATE studio_workspaces SET revision=?,row_mode=1,change_info=?,
+      task_counter=CASE WHEN ? THEN ? ELSE task_counter END
+      WHERE studio_id=? AND revision=? AND ${guard}`,
+      args:[next,info,Number(create),number+1,studio,row.current,...permissions]}];
+    function add(sql,...args) {
+      batch.push({sql:sql+' AND EXISTS (SELECT 1 FROM studio_workspaces WHERE studio_id=? AND change_info=?)',
+        args:[...args,studio,info]});
+    }
+    if (create) {
+      add('INSERT INTO studio_tasks(studio_id,task_id,position,revision,payload) SELECT ?,?,?,?,? WHERE 1',
+        studio,task.id,row.total,next,payload);
+    } else if (remove) {
+      add('DELETE FROM studio_task_comments WHERE studio_id=? AND task_id=?',studio,task.id);
+      add('DELETE FROM studio_tasks WHERE studio_id=? AND task_id=?',studio,task.id);
+      add('UPDATE studio_tasks SET position=position-1 WHERE studio_id=? AND position>?',studio,row.position);
+    } else {
+      let position=row.position;
+      if (move) {
+        const anchor=row.anchor ?? row.total;
+        position=anchor>row.position?anchor-1:anchor;
+        add('UPDATE studio_tasks SET position=position+? WHERE studio_id=? AND position BETWEEN ? AND ? AND task_id<>?',
+          position>row.position?-1:1,studio,Math.min(position,row.position),Math.max(position,row.position),task.id);
+      }
+      add('UPDATE studio_tasks SET payload=?,position=?,revision=?,change_info=NULL WHERE studio_id=? AND task_id=?',
+        payload,position,next,studio,task.id);
+    }
+    const [saved]=await db.batch(batch);
+    if (!saved.rowsAffected) continue;
+    if (revision===row.current && (!create || number===task.number)) return json({revision:next});
+    const latest=await db.prepare('SELECT revision,payload FROM workspace_current WHERE studio_id=?').bind(studio).first();
+    return json({revision:latest.revision,data:JSON.parse(latest.payload)});
+  }
+  return conflict();
 }

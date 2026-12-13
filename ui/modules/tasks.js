@@ -484,7 +484,7 @@ document.addEventListener('pointerup',async event=>{
   clearDrag();
   if (id===before) return;
   const column=columns().find(item=>item.id===stage);
-  if (column && await persist(state=>setTaskStage(state,id,stage,{before}),'Карточка перемещена · '+column.title)) {
+  if (column && await persist(state=>setTaskStage(state,id,stage,{before}),'Карточка перемещена · '+column.title,[],id)) {
     render();
   }
 });

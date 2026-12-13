@@ -27,7 +27,7 @@ export async function dailyReports(db,env,network) {
     const {studio_id:studio,id,revision,persona}=agent;
     const config=connections(env,studio).find(c=>c.alias===agent.connection);
     if (!config) return;
-    const workspace=await db.prepare('SELECT payload FROM studio_workspaces WHERE studio_id=?').bind(studio).first();
+    const workspace=await db.prepare('SELECT payload FROM workspace_current WHERE studio_id=?').bind(studio).first();
     const prompt=workspace && summaryInput(workspace.payload,day);
     if (!prompt) return;
     // Reserve delivery before contacting the provider, including concurrent cron retries.

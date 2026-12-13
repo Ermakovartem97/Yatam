@@ -1,3 +1,4 @@
+import { downloadBackup, restoreBackup } from './backup.mjs';
 import { writeTask, invalidSubtasks } from './tasks.mjs';
 import { connect, connectClient, devices } from './connect.mjs';
 import { personalConnections } from './personal-connections.mjs';
@@ -39,6 +40,8 @@ export default {
         if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) {
           return json({ message: 'Запрос с другого сайта.' }, 403);
         }
+        if (url.pathname==='/api/studios' && url.searchParams.get('view')==='restore' &&
+            request.headers.get('Content-Type')==='application/octet-stream') return await restoreBackup(request,db,email,userId);
         if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
           return json({ message: 'Ожидался JSON.' }, 415);
         }
@@ -84,6 +87,7 @@ export default {
         const view=url.searchParams.get('view');
         if (view==='connect-client') return await connectClient(request,db,initialCreator);
         if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
+        if (view==='backup') return await downloadBackup(request,db,access,email,initialCreator);
         if (view==='history') return await history(request,db,access,email,initialCreator);
         if (view==='agent-people' && request.method==='GET' && access.role!=='viewer') {
           return json({people:await studioTaskAssignees(db,access,email,userId,false,true)});
@@ -96,14 +100,14 @@ export default {
       }
       if (url.pathname === '/api/health') {
         if (request.method !== 'GET') return json({message:'Метод недоступен.'},405);
-        await db.prepare('SELECT revision FROM studio_workspaces WHERE studio_id = ?').bind(studioId).first();
+        await db.prepare('SELECT revision FROM workspace_current WHERE studio_id = ?').bind(studioId).first();
         return json({status:'ok'});
       }
       if (request.method === 'GET') {
         const since=url.searchParams.get('since');
         const row = await db.prepare(`SELECT revision,
           CASE WHEN CAST(revision AS TEXT) = ? THEN NULL ELSE payload END AS payload
-          FROM studio_workspaces WHERE studio_id = ?`).bind(since,studioId).first();
+          FROM workspace_current WHERE studio_id = ?`).bind(since,studioId).first();
         if (since!==null && since===String(row?.revision ?? 0)) return json({revision:row?.revision ?? 0,unchanged:true});
         return json(row ? { revision: row.revision, data: JSON.parse(row.payload) } : { revision: 0, data: null });
       }
@@ -125,7 +129,7 @@ export default {
         return json({message:'Неверный список модулей.'},400);
       }
       if (data.tasks.some(invalidSubtasks)) return json({message:'Проверь подзадачи. Можно добавить до 50 шагов.'},400);
-      const prior=await db.prepare('SELECT revision, payload FROM studio_workspaces WHERE studio_id = ?').bind(studioId).first();
+      const prior=await db.prepare('SELECT revision, payload FROM workspace_current WHERE studio_id = ?').bind(studioId).first();
       const previous=prior ? JSON.parse(prior.payload) : {
         projects:[],services:[],tasks:[],ideas:[],transactions:[],models:{},
         nextTaskNumber:data.nextTaskNumber===undefined ? undefined : 1,
@@ -161,7 +165,7 @@ export default {
       const activeModules=[studioId,scope===undefined?1:0,JSON.stringify(scopes)];
       const result = revision === 0
         ? await db.prepare(`INSERT OR IGNORE INTO studio_workspaces (studio_id, revision, payload, change_info) SELECT ?, 1, ?, ? WHERE ${studioWriteAllowed} AND ${workspaceModulesAllowed}`).bind(studioId,payload,info,...allowed,...activeModules).run()
-        : await db.prepare(`UPDATE studio_workspaces SET revision = revision + 1, payload = ?, change_info = ? WHERE studio_id = ? AND revision = ? AND ${studioWriteAllowed} AND ${workspaceModulesAllowed}`).bind(payload,info,studioId,revision,...allowed,...activeModules).run();
+        : await db.prepare(`UPDATE studio_workspaces SET row_mode=0,task_counter=NULL,revision = revision + 1, payload = ?, change_info = ? WHERE studio_id = ? AND revision = ? AND ${studioWriteAllowed} AND ${workspaceModulesAllowed}`).bind(payload,info,studioId,revision,...allowed,...activeModules).run();
       if (!result.meta.changes) {
         const latest=await getStudioAccess(db,studioId,email,initialCreator);
         if (!latest.role || latest.role==='viewer' || latest.archived) return json({message:'Доступ к редактированию изменился.'},403);

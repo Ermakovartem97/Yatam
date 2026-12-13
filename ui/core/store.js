@@ -49,7 +49,7 @@ async function request(method, body,view='') {
   return result;
 }
 
-async function persist(change, message='Изменения сохранены', required=[]) {
+async function persist(change, message='Изменения сохранены', required=[],moveId=null) {
   if (!canWork()) { report(new Error('У тебя доступ только на просмотр.')); return false; }
   if (saving || !data) return false;
   const updated = structuredClone(data);
@@ -67,7 +67,7 @@ async function persist(change, message='Изменения сохранены', 
   const submitters=[...document.querySelectorAll('button[type="submit"]:not(:disabled)')];
   submitters.forEach(button=>button.disabled=true);
   try {
-    const task=singleTaskChange(storedData,payload,scope);
+    const task=singleTaskChange(storedData ?? (!data.demo?data:null),payload,scope,moveId);
     const result=task ? await request('PUT',{revision,...task},'&view=task')
       : await request('PUT',{revision,data:payload,scope});
     if (!studioAccess.role || studioAccess.archived) return false;

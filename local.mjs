@@ -23,6 +23,21 @@ for (const {tag,statements} of migrations) {
   }
 }
 const DB = {
+  batch(statements) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const results=statements.map(({sql,args=[]})=>{
+        const statement=db.prepare(sql);
+        if (statement.columns().length) return {rows:statement.all(...args)};
+        return {rowsAffected:Number(statement.run(...args).changes),rows:[]};
+      });
+      db.exec('COMMIT');
+      return results;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  },
   prepare(query) {
     const statement = db.prepare(query);
     const execute = (...values) => ({

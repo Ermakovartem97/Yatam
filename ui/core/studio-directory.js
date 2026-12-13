@@ -1,3 +1,4 @@
+import { restoreButton, openBackup } from './backup.js';
 import { $, button, dialog, esc } from './ui.js';
 import { inviteInbox, loadInvitationInbox } from './invitations.js';
 import { studioLinkHash } from './studio-links.js';
@@ -161,6 +162,7 @@ export function studioStartScreen() {
         ${hosted?'':button('Проверить приглашения','','data-studio-check','quiet')}
       </article>
     </div>
+    ${guest?'':restoreButton()}
     ${inbox?`<section class="studio-welcome-owned"><h2>Новые приглашения</h2><div class="studio-welcome-list">${inbox}</div>
       <p class="auth-notice" data-invite-feedback role="status" hidden></p></section>`:''}
     ${owned.length?`<section class="studio-welcome-owned"><h2>Мои студии</h2><div class="studio-welcome-list">${owned.map(studioOption).join('')}</div></section>`:''}
@@ -190,6 +192,9 @@ function renderStudioSwitcher() {
 }
 
 export function bindStudioDirectory() {
+  document.addEventListener('click',event=>{
+    if (event.target.closest('[data-import-studio]') && canLeaveStudio()) openBackup();
+  });
   const picker=$('#studio-switcher');
   renderStudioSwitcher();
   picker.addEventListener('toggle',async()=>{

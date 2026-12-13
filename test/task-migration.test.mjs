@@ -26,7 +26,7 @@ test('0019 · переход с 0018, повторный запуск и отк�
   }
   await run("INSERT INTO studio_history VALUES ('legacy',6,?,NULL,'2026-01-01')",JSON.stringify(data));
   await run("INSERT INTO studio_task_comments(studio_id,task_id,author_id,author_name,client_id,body,created_at) VALUES ('legacy','a','u','Имя','1','Комментарий',1)");
-  const snapshot=()=>Promise.all(['studio_workspaces','studio_history','studio_task_comments','studios'].map(table=>rows('SELECT * FROM '+table+' ORDER BY rowid')));
+  const snapshot=()=>Promise.all(['studio_workspaces','studio_history','studio_task_comments','studios'].map(table=>rows('SELECT '+(table==='studio_workspaces'?'studio_id,revision,payload,change_info':'*')+' FROM '+table+' ORDER BY rowid')));
   const before=await snapshot();
   await migrate(client);
   await migrate(client);
@@ -60,8 +60,11 @@ test('Клиент выделяет только одну правку, оста
   const added={id:'c',number:3,title:'C'};
   assert.deepEqual(change({tasks:[a,b,added],nextTaskNumber:4}),{action:'create',task:added});
   assert.equal(singleTaskChange({...before,nextTaskNumber:undefined},{...before,tasks:[a,b,added]},['tasks']),null);
+  assert.deepEqual(singleTaskChange({...before,nextTaskNumber:undefined},{...before,nextTaskNumber:4,tasks:[a,b,added]},['tasks']),{action:'create',task:added});
   assert.equal(change({tasks:[edit,b],recordLinks:[]}),null);
   assert.equal(change({tasks:[b,edit]}),null);
   assert.equal(change({tasks:[edit]}),null);
+  assert.deepEqual(change({tasks:[b]}),{action:'delete',task:{id:'a'}});
+  assert.deepEqual(singleTaskChange(before,{...before,tasks:[b,a]},['tasks'],'b'),{action:'move',task:b,before:'a'});
   assert.equal(change({tasks:[edit,a]}),null);
 });

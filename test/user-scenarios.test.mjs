@@ -37,7 +37,7 @@ async function setup(t,options={}) {
     method,
     headers:{Origin:origin,...(identities[who]?{Cookie:identities[who]}:{}),
       ...(body?{'Content-Type':'application/json'}:{}),...headers},
-    body:body?JSON.stringify(body):undefined,
+    body:body instanceof Uint8Array?body:body?JSON.stringify(body):undefined,
   }));
   const workspace=(who='owner',studio='main',suffix='')=>call('/api/workspace?studio='+studio+suffix,who);
   const write=(data,revision=0,scope=['projects'],who='owner',studio='main')=>
@@ -752,4 +752,97 @@ test('Одновременное создание выдаёт разные но
   assert.deepEqual(data.tasks.map(t=>t.number),[1,2]);
   assert.equal(data.nextTaskNumber,3);
   assert.equal((await call(taskPath,'member',{action:'create',revision:1,task:{...task,id:'a'}})).status,409);
+});
+
+const archivePath='/api/workspace?studio=main&view=backup';
+const upload=(call,body,role='owner')=>call('/api/studios?view=restore&name=Restored',role,body,'PUT',{'Content-Type':'application/octet-stream'});
+
+test('Отдельное хранение · независимое перемещение, удаление, обсуждения и откат',async t=>{
+  const {db,call,write,workspace}=await setup(t);
+  const a=task,b={...task,id:'b',number:2},c={...task,id:'c',number:3};
+  const source={...empty(),tasks:[a,b,c],nextTaskNumber:4};
+  await write(source,0,['tasks']);
+  const thread='/api/workspace?studio=main&view=task-comments&task=b';
+  assert.ok((await call(thread,'member',{clientId:randomUUID(),body:'Комментарий'})).ok);
+  const save=(action,task,revision=1,before=null)=>call(taskPath,'member',{action,task,revision,before});
+  const get=async()=> (await (await workspace()).json()).data;
+  const moved={...c,stage:'doing'},edited={...a,title:'Новая'};
+  const both=await Promise.all([save('move',moved,1,a.id),save('update',edited)]);
+  assert.ok(both.every(r=>r.ok));
+  assert.deepEqual((await get()).tasks,[moved,edited,b]);
+  assert.equal((await save('delete',c)).status,409);
+  assert.ok((await save('delete',b)).ok);
+  assert.equal((await call(thread)).status,404);
+  assert.deepEqual((await get()).tasks,[moved,edited]);
+  assert.equal((await save('move',edited,4,'b')).status,409);
+  assert.ok((await save('move',moved,4)).ok);
+  assert.deepEqual((await get()).tasks,[edited,moved]);
+  const raw=await db.prepare("SELECT payload,row_mode FROM studio_workspaces WHERE studio_id='main'").first();
+  assert.equal(raw.row_mode,1);
+  assert.deepEqual(JSON.parse(raw.payload),source);
+  await db.prepare("CREATE TRIGGER broken BEFORE DELETE ON studio_tasks BEGIN SELECT RAISE(ABORT,'rollback'); END").run();
+  assert.equal((await save('delete',edited,5)).status,503);
+  assert.equal((await (await workspace()).json()).revision,5);
+  assert.deepEqual((await get()).tasks,[edited,moved]);
+  await db.prepare('DROP TRIGGER broken').run();
+  assert.ok((await call('/api/workspace?studio=main&view=history','owner',{revision:5,restore:3})).ok);
+  assert.deepEqual((await get()).tasks,[moved,edited,b]);
+  assert.equal((await (await call(thread)).json()).comments[0].body,'Комментарий');
+});
+
+test('Две первые задачи в новой студии создаются без перезаписи',async t=>{
+  const {call,workspace}=await setup(t);
+  const results=await Promise.all(['one','two'].map(id=>call(taskPath,'member',{action:'create',revision:0,task:{...task,project:'',id}})));
+  assert.ok(results.every(r=>r.ok));
+  assert.deepEqual((await (await workspace()).json()).data.tasks.map(t=>t.number),[1,2]);
+});
+
+test('Копия .yatam · действующие и архивные комментарии, история, модули, агенты, изоляция и проверка целостности',async t=>{
+  const {gunzipSync,gzipSync}=await import('node:zlib');
+  const {call,db,access,workspace,write}=await setup(t);
+  const b={...task,id:'b',number:2};
+  const original={...empty(),tasks:[task,b],projects:[project],nextTaskNumber:3,ideas:[idea],extensions:{custom:{факт:'🪐'}}};
+  assert.ok((await write(original,0,['tasks','projects','ideas'])).ok);
+  const thread=(studio,task)=>'/api/workspace?studio='+studio+'&view=task-comments&task='+task;
+  for (const id of ['task','b']) assert.ok((await call(thread('main',id),'member',{clientId:randomUUID(),body:'Сообщение '+id})).ok);
+  await db.prepare("INSERT INTO studio_agents(studio_id,id,revision,name,persona,connection,managers_only,enabled,daily) VALUES ('main',?,1,'Автор','Инструкция','default',0,1,1)").bind(randomUUID()).run();
+  await db.prepare("INSERT INTO studio_agents(studio_id,id,revision,name,persona,connection,managers_only,enabled,daily,owner_email) VALUES ('main',?,1,'Private','SecretPersona','default',0,1,0,'member@example.test')").bind(randomUUID()).run();
+  assert.ok((await call(taskPath,'member',{revision:1,action:'delete',task:b})).ok);
+  assert.ok((await call(taskPath,'owner',{revision:2,action:'update',task:{...task,title:'Последняя'}})).ok);
+  assert.ok((await access({action:'modules',hiddenModules:['ideas'],moduleOrder:['tasks','projects']})).ok);
+  for (const role of ['viewer','member','stranger']) assert.equal((await call(archivePath,role)).status,403);
+  const source=await (await workspace()).json();
+  const response=await call(archivePath,'admin');
+  assert.equal(response.status,200);
+  const raw=Buffer.from(await response.arrayBuffer());
+  const file=JSON.parse(gunzipSync(raw));
+  assert.equal(file.content.comments.length,2);
+  assert.equal(file.content.history.length,2);
+  assert.ok(!JSON.stringify(file).includes('SecretPersona'));
+  file.content.data.tasks[0].title='Испорчено';
+  assert.equal((await upload(call,gzipSync(JSON.stringify(file)))).status,400);
+  assert.equal((await upload(call,raw.subarray(0,40))).status,400);
+  assert.equal((await upload(call,raw,'anonymous')).status,401);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM studios').first()).n,1);
+  const restored=await upload(call,raw);
+  assert.equal(restored.status,201);
+  const {studio:{id}}=await restored.json();
+  assert.notEqual(id,'main');
+  assert.deepEqual(await (await workspace('owner',id)).json(),source);
+  assert.equal((await workspace('member',id)).status,403);
+  const settings=await (await access(undefined,'owner',id)).json();
+  assert.deepEqual(settings.hiddenModules,['ideas']);
+  assert.deepEqual(settings.moduleOrder,['tasks','projects']);
+  const agent=await db.prepare('SELECT enabled,daily,managers_only FROM studio_agents WHERE studio_id=?').bind(id).first();
+  assert.deepEqual([agent.enabled,agent.daily,agent.managers_only],[0,0,1]);
+  assert.equal((await (await call(thread(id,'task'))).json()).comments[0].body,'Сообщение task');
+  assert.ok((await call('/api/workspace?studio='+id+'&view=history','owner',{revision:3,restore:1})).ok);
+  assert.deepEqual((await (await workspace('owner',id)).json()).data,original);
+  assert.equal((await (await call(thread(id,'b'))).json()).comments[0].body,'Сообщение b');
+  assert.deepEqual(await (await workspace()).json(),source);
+  await db.prepare("CREATE TRIGGER stop_import BEFORE INSERT ON studio_agents BEGIN SELECT RAISE(ABORT,'rollback'); END").run();
+  assert.equal((await upload(call,raw)).status,409);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM studios').first()).n,2);
+  assert.deepEqual(await (await workspace()).json(),source);
+  assert.equal((await upload(call,Buffer.from(JSON.stringify({studio:'main',...source})))).status,201);
 });
