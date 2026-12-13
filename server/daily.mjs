@@ -1,8 +1,8 @@
 import { connections } from './agents.mjs';
-import { generate } from './assistant.mjs';
+import { runAgent } from './assistant.mjs';
 import { json } from './http.mjs';
 
-const active=`EXISTS (SELECT 1 FROM studios s WHERE s.id=studio_agents.studio_id AND s.archived=0
+const active=`EXISTS (SELECT 1 FROM studios s WHERE s.id=studio_agents.studio_id AND s.archived=0 AND s.ai_auto=1
   AND NOT EXISTS (SELECT 1 FROM json_each(s.hidden_modules) WHERE value='tasks'))`;
 
 function summaryInput(payload,day) {
@@ -21,12 +21,13 @@ export async function dailyReports(db,env,network) {
   await db.prepare('DELETE FROM studio_upload_parts WHERE expires<=?').bind(Date.now()).run();
   await db.prepare('DELETE FROM studio_connect WHERE expires_at<=?').bind(Date.now()).run();
   await db.prepare('DELETE FROM connect_history WHERE ended_at<=?').bind(Date.now()-30*86400000).run();
+  await db.prepare('DELETE FROM ai_runs WHERE started<?').bind(Date.now()-30*86400000).run();
   const day=new Date().toISOString().slice(0,10);
   const {results}=await db.prepare(`SELECT studio_id,id,revision,connection,persona FROM studio_agents
     WHERE daily=1 AND enabled=1 AND last_day IS NOT ? AND ${active}`).bind(day).all();
   let completed=0,failed=0;
   async function run(agent) {
-    const {studio_id:studio,id,revision,persona}=agent;
+    const {studio_id:studio,id,revision}=agent;
     const config=connections(env,studio).find(c=>c.alias===agent.connection);
     if (!config) return;
     const workspace=await db.prepare('SELECT payload FROM workspace_current WHERE studio_id=?').bind(studio).first();
@@ -37,7 +38,7 @@ export async function dailyReports(db,env,network) {
       AND revision=? AND enabled=1 AND daily=1 AND last_day IS NOT ? AND ${active}`)
       .bind(day,studio,id,revision,day).run();
     if (!claim.meta.changes) return;
-    const answer=await generate(network,config,persona,prompt);
+    const {answer}=await runAgent(db,network,config,agent,prompt,studio);
     await db.prepare(`UPDATE studio_agents SET report=? WHERE studio_id=? AND id=? AND revision=?
       AND daily=1 AND enabled=1 AND last_day=? AND ${active}`)
       .bind(answer || 'Не удалось получить сводку. Проверь подключение.',studio,id,revision,day).run();

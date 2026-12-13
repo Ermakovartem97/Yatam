@@ -50,17 +50,66 @@
     .mono { font-family:"Cascadia Mono","IBM Plex Mono",Consolas,monospace; color:#a7f3aa }
     footer { margin-top:36px; border-top:1px solid #2d2f36; padding-top:14px; color:#a0a2b0; font-size:.85rem }
     @media(max-width:680px) { main { padding:20px 15px 32px } .intro { padding:17px 0 25px } .grid { grid-template-columns:1fr } section { margin-top:24px } }
+    :root { scroll-behavior:smooth; scroll-padding-top:20px }
+    .intro { display:grid; grid-template-columns:1.55fr 1fr; gap:28px; align-items:center; padding-top:0 }
+    .intro h1 { font-size:clamp(3rem,7vw,5.2rem); font-weight:650 }
+    .intro p { color:#d3d4dc }
+    .plate { background:radial-gradient(circle,#655faa48,transparent 71%),radial-gradient(#393951 1px,transparent 1px) center/16px 16px,#191a1e; min-height:256px; display:grid; place-items:center; border:1px solid #333440; border-radius:16px; overflow:hidden }
+    .plate .mark { transform:scale(5); box-shadow:0 2px 6px #0004 }
+    nav,.line { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+    nav { margin-top:24px }
+    nav a,.key { font-size:.84rem; padding:7px 12px; text-decoration:none; border-radius:7px; background:#23252b; color:#d3d4dc; border:1px solid #3b3e48 }
+    nav a:hover { background:#29283f; border-color:#bab8fa }
+    :focus-visible { outline:2px solid #bab8fa; outline-offset:3px }
+    section { margin-top:48px }
+    h2 { display:flex; align-items:center; gap:14px; letter-spacing:-.03em }
+    h2:before { content:attr(data-index); font:normal .78rem monospace; color:#bab8fa; border:1px solid #3b3e48; padding:6px; border-radius:6px }
+    .box { padding:20px; border:1px solid #2d2f36; background:#191a1e; border-radius:10px; min-width:0 }
+    .box p,.note { margin-top:8px; color:#a0a2b0; font-size:.9rem }
+    .palette { margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px }
+    .tone { padding:10px; background:#1d1e23; border:1px solid #2d2f36; border-radius:8px; font-size:.84rem }
+    .tone div { height:42px; margin-bottom:10px; border-radius:4px; background:var(--tone); border:1px solid #ffffff0f }
+    .tone code { display:block; margin-top:5px; font-size:.78rem; color:#a0a2b0; user-select:all }
+    .line { margin:16px 0 12px }
+    .cta { background:#c7c5f8; color:#24213b; border-color:transparent; font-weight:600 }
+    .muted { opacity:.5 }
+    .live,.wait,.fail { display:inline-block; padding:4px 8px; border-radius:6px; font-size:.8rem }
+    .live { color:#81d8b5; background:#1b3230 }
+    .wait { color:#ebc582; background:#382e23 }
+    .fail { color:#ff9aab; background:#372329 }
+    .example { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px }
+    .example span { padding:10px 12px; border:1px solid #3b3e48; border-radius:8px; font-size:.9rem }
+    .example span:first-child { color:#bab8fa; background:#29283f; border-color:currentColor }
+    .example small { display:block; margin-top:4px; color:#d3d4dc }
+    .ruler { display:flex; align-items:end; gap:18px; font:13px monospace; color:#bab8fa; margin:16px 0 }
+    .ruler span::before { content:""; display:block; height:var(--n); width:var(--n); background:#bab8fa; margin-bottom:6px; border-radius:2px }
+    @media(max-width:680px) { .intro { grid-template-columns:1fr } .plate { min-height:160px } .plate .mark { transform:scale(3.5) } section { margin-top:32px } .box { padding:14px } }
+    @media(prefers-reduced-motion:reduce) { :root { scroll-behavior:auto } }
+    @media print { * { print-color-adjust:exact } section,.box,.tone { break-inside:avoid } nav { display:none } }
   </style>
 </head>
 <body>
   <main>
     <header class="intro">
-      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Yatam</div>
-      <h1>Брендбук</h1>
-      <p>Рабочее пространство студии. Знак из двух пересекающихся форм обозначает совместную работу и читается на маленьких размерах.</p>
+      <div>
+        <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Yatam</div>
+        <h1>Брендбук</h1>
+        <p>Одна студия для людей и агентов. Помогаем увидеть работу, выбрать следующий шаг и понять, кому он поручен.</p>
+        <nav aria-label="Разделы брендбука"><a href="#identity">Знак</a><a href="#themes">Темы</a><a href="#colors">Цвет</a><a href="#type">Шрифт</a><a href="#kit">Компоненты</a><a href="#components">Проверка</a></nav>
+      </div>
+      <div class="plate" aria-hidden="true"><span class="mark"><i></i><i></i></span></div>
     </header>
+    <section><h2 id="identity" data-index="01">Две формы, одна задача</h2>
+      <div class="grid">
+        <article class="box"><h3>Знак и название</h3>
+          <div class="line"><span class="mark"><i></i><i></i></span><strong>Yatam</strong></div>
+          <p>Контур и заливка пересекаются под углом 25°. Плитка 27 × 27 px, радиус 8 px, внутренние формы 9 × 13 px. Оставляй вокруг минимум 8 px. Сохраняй пропорции при масштабировании.</p>
+        </article>
+        <article class="box"><h3>Что как называется</h3><p>Yatam — продукт. Студия — пространство команды со своим именем. Yatam Connect — приложение на компьютере.</p><p>Ставь знак в шапке и на входе. В рабочих списках используй место для названия, статуса и лица исполнителя. Не повторяй логотип на каждой карточке.</p></article>
+      </div>
+    </section>
     <section aria-labelledby="themes">
-      <h2 id="themes">Палитры и оформление</h2>
+      <h2 id="themes" data-index="02">Палитры и оформление</h2>
       <div class="grid">
         <article class="sample standard">
           <h3>Стандартная</h3><p>Графитовая основа, тонкие границы и сиреневый акцент у активных действий.</p>
@@ -74,18 +123,50 @@
           <h3>Зелёный терминал</h3><p>Рамка дисплея, утопленные переключатели и статичная текстура ЭЛТ. Чистый режим убирает текстуру.</p>
           <div class="screen" aria-label="Пример темы терминала">
             <div class="rail"><strong>Yatam</strong><span>Проекты</span><span class="nav-active">Задачи</span><span class="avatar">А</span></div>
-            <div class="desk"><div class="toolbar"><span>Задачи</span><span class="toggle">Чистый / ЭЛТ</span></div><div class="issue"><b>Проверить оплату</b><small>Д-1 · В работе</small></div></div>
+            <div class="desk"><div class="toolbar"><span>Задачи</span><span class="toggle">Чистый / ЭЛТ</span></div><div class="issue"><b>Проверить оплату</b><small>В работе</small></div></div>
           </div>
           <dl class="swatches"><div><dt style="--chip:#131d13">Фон</dt><dd>#131D13</dd></div><div><dt style="--chip:#395840">Граница</dt><dd>#395840</dd></div><div><dt style="--chip:#dcf7de">Текст</dt><dd>#DCF7DE</dd></div><div><dt style="--chip:#a7f3aa">Акцент</dt><dd>#A7F3AA</dd></div></dl>
         </article>
       </div>
     </section>
+    <section><h2 id="colors" data-index="03">Цвет по назначению</h2>
+      <p class="note">Значения стандартной темы. Для новых компонентов бери переменные из ui/app.css. В терминале те же имена получают другую палитру. Нажми на код, чтобы выделить его.</p>
+      <div class="palette"><div class="tone" style="--tone:#191a1e"><div></div>Фон<code>--bg</code><code>#191A1E</code></div>
+<div class="tone" style="--tone:#111215"><div></div>Навигация<code>--rail</code><code>#111215</code></div>
+<div class="tone" style="--tone:#1d1e23"><div></div>Панель<code>--surface</code><code>#1D1E23</code></div>
+<div class="tone" style="--tone:#23252b"><div></div>Верхний слой<code>--raised</code><code>#23252B</code></div>
+<div class="tone" style="--tone:#17181c"><div></div>Ввод<code>--field</code><code>#17181C</code></div>
+<div class="tone" style="--tone:#292b32"><div></div>Наведение<code>--hover</code><code>#292B32</code></div>
+<div class="tone" style="--tone:#2d2f36"><div></div>Разделитель<code>--line</code><code>#2D2F36</code></div>
+<div class="tone" style="--tone:#3b3e48"><div></div>Контур поля<code>--line-strong</code><code>#3B3E48</code></div>
+<div class="tone" style="--tone:#f0f0f3"><div></div>Текст<code>--ink</code><code>#F0F0F3</code></div>
+<div class="tone" style="--tone:#d3d4dc"><div></div>Подпись<code>--subtle</code><code>#D3D4DC</code></div>
+<div class="tone" style="--tone:#a0a2b0"><div></div>Пояснение<code>--muted</code><code>#A0A2B0</code></div>
+<div class="tone" style="--tone:#bab8fa"><div></div>Выбор<code>--purple</code><code>#BAB8FA</code></div>
+<div class="tone" style="--tone:#29283f"><div></div>Фон выбора<code>--lav</code><code>#29283F</code></div>
+<div class="tone" style="--tone:#81d8b5"><div></div>Готово<code>--green</code><code>#81D8B5</code></div>
+<div class="tone" style="--tone:#1b3230"><div></div>Фон успеха<code>--mint</code><code>#1B3230</code></div>
+<div class="tone" style="--tone:#ebc582"><div></div>Внимание<code>--amber</code><code>#EBC582</code></div>
+<div class="tone" style="--tone:#382e23"><div></div>Фон подсказки<code>--peach</code><code>#382E23</code></div>
+<div class="tone" style="--tone:#ff9aab"><div></div>Ошибка<code>--red</code><code>#FF9AAB</code></div></div>
+    </section>
     <section aria-labelledby="type">
-      <h2 id="type">Типографика</h2>
+      <h2 id="type" data-index="04">Типографика</h2>
+      <div class="box" style="margin-bottom:12px"><strong style="font-size:24px">Мой день</strong><p style="font-size:16px;color:#f0f0f3">Проверить форму оплаты</p><p style="font-size:14px">Сегодня · В работе</p><p style="font-size:12px">24 px / 600 · раздел &nbsp; 16 px / 500 · задача &nbsp; 14 px / 400 · подпись &nbsp; 12 px · метка</p></div>
       <div class="grid"><div class="type"><h3>Inter / системный гротеск</h3><p>Основная тема. Названия разделов крупнее текста карточек. Вторичные подписи тише, но читаются на фоне.</p></div><div class="type"><h3 class="mono">Cascadia Mono / моноширинный</h3><p>Тема терминала. Номера задач, время и значения удобно сравнивать благодаря ровной ширине символов.</p></div></div>
     </section>
+    <section><h2 id="kit" data-index="05">Компоненты в работе</h2>
+      <div class="grid">
+        <article class="box"><h3>Действия</h3><div class="line"><span class="key cta">Создать задачу</span><span class="key">Отмена</span><span class="key muted">Отправить</span></div><p>Одна главная кнопка в текущем шаге. Заливка #C7C5F8, текст #24213B. У недоступной кнопки объясни причину. Опасное действие отделяй от сохранения.</p></article>
+        <article class="box"><h3>Статус и история</h3><div class="line"><span class="live">Доставлено</span><span class="wait">Ждёт подтверждения</span><span class="fail">Ошибка</span></div><p>В журнале сначала результат, ниже время и расход. Если цена неизвестна, так и пиши. При обрыве связи объясни, что произойдёт с запросом.</p></article>
+        <article class="box"><h3>Человек и программа</h3><div class="example"><span>◉ Codex<small>ChatGPT</small></span><span>○ OpenCode<small>DeepSeek Flash Free</small></span></div><p>Ответственный остаётся на карточке задачи. В Connect рядом показывай доступные программы. Перед запуском назови получателя данных, источник оплаты и шаг подтверждения.</p></article>
+        <article class="box"><h3>Ритм и движение</h3><div class="ruler"><span style="--n:4px">4</span><span style="--n:8px">8</span><span style="--n:12px">12</span><span style="--n:16px">16</span><span style="--n:24px">24</span><span style="--n:32px">32</span></div><p>4 px между подписью и полем, 8 между связанными элементами, 12–16 внутри панели, 24–32 между разделами. Граница 1 px. Переход цвета 130 мс, раскрытие 160 мс. Учитывай уменьшение движения.</p></article>
+        <article class="box"><h3>Первый экран</h3><p>На входе и в пустом проекте используй светлую сирень #D8CEFF, мягкое свечение и короткую подсказку. Пример — «Создай первую задачу». После появления данных освободи место для работы.</p></article>
+        <article class="box"><h3>Рабочий экран</h3><p>У карточки сначала название, затем важные поля, ниже история. Дополнительные настройки сверни под строку с кратким итогом. На узком экране перенеси поля в одну колонку. Оставь основное действие в пределах окна.</p></article>
+      </div>
+    </section>
     <section aria-labelledby="components">
-      <h2 id="components">Компоненты и тон</h2>
+      <h2 id="components" data-index="06">Перед выпуском</h2>
       <ul class="rules">
         <li>Аватар круглый в карточке профиля и навигации. Фото обрезается по центру, на месте фото можно показать символ или инициалы.</li>
         <li>Один главный акцент на экран. Текст и форма отмечают этапы, переключатели и ошибки вместе с цветом.</li>
@@ -94,7 +175,7 @@
         <li>Проверяй фокус с клавиатуры, контраст подписей и узкий экран. Декор терминала остаётся неподвижным.</li>
       </ul>
     </section>
-    <footer>Исходники оформления находятся в <code>ui/app.css</code> и <code>ui/themes/</code>. Референс приборного корпуса и регулятора — <a href="https://gear.bethesda.net/blogs/news/fallout-series-pip-boy-die-cast-replica">Pip-Boy у Bethesda</a>.</footer>
+    <footer>Yatam · Источники оформления — <code>ui/app.css</code>, <code>ui/themes/</code> и <code>ui/core/ui.js</code>. При изменении компонентов обнови примеры на этой странице.</footer>
   </main>
 </body>
 </html>

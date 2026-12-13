@@ -46,6 +46,10 @@ export async function connect(request,db,access,email,userId,creator) {
       .bind(...ids,body.id,body.state??null,body.state??null).run();
     return result.meta.changes?json({state:'empty'}):expired();
   }
+  // Project files require a separate local grant. This client accepts text only.
+  if (body && ['path','folder','cwd','directory','projectPath','files'].some(k=>Object.hasOwn(body,k)))
+    return json({message:'Доступ к папкам проекта закрыт.'},403);
+  if (body?.agent && !body.device) return json({message:'Для инструкций агента выбери личный компьютер.'},400);
   const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
   if (body?.action!=='create' || !prompt || prompt.length>6000) return json({message:'Нужен запрос до 6000 символов.'},400);
   const engine=body.engine===undefined?'codex':body.engine;

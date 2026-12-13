@@ -18,7 +18,7 @@ export function connections(env,id) {
 export async function visibleAgents(db,access,email,id=null) {
   const self=await studioPersonId(access.id,email);
   const {results}=await db.prepare(`WITH profiles AS (
-    SELECT id,revision,name,persona,connection,managers_only AS managersOnly,enabled,daily,
+    SELECT id,revision,hourly,name,persona,connection,managers_only AS managersOnly,enabled,daily,
       last_day AS lastDay,report,personal_model AS personalModel,audience,
       owner_email IS NOT NULL AS personal,
       CASE WHEN owner_email IS NULL THEN ? ELSE owner_email=? END AS editable
@@ -38,11 +38,25 @@ export async function agents(request,env,access,email,initialCreator,userId) {
   const list=connections(env,access.id);
   if (request.method==='GET') {
     const credentials=env.AI_VAULT_KEY ? (await db.prepare('SELECT provider,revision FROM personal_connections WHERE user_id=?').bind(userId).all()).results : [];
-    return json({credentials,self:await studioPersonId(access.id,email),canSchedule:access.role==='creator' && Boolean(env.cronReady),
+    const self=await studioPersonId(access.id,email);
+    const scope=new URL(request.url).searchParams.get('log');
+    const policy=scope==='studio' && access.role==='creator'?await db.prepare('SELECT ai_hourly AS hourly,ai_auto AS automatic FROM studios WHERE id=?').bind(access.id).first():null;
+    const runs=scope==='personal' || (scope==='studio' && manager)?(await db.prepare(`SELECT agent,provider,model,scheduled,started,duration,outcome,tokens,payer='studio' AS shared
+      FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?
+      ORDER BY started DESC LIMIT 40`).bind(access.id,scope==='studio'?'studio':self,Date.now()-30*86400000).all()).results:[];
+    return json({policy,runs,credentials,self,canSchedule:access.role==='creator' && Boolean(env.cronReady),
       agents:await visibleAgents(db,access,email),providers:[...providers.keys()],
       connections:list.map(({alias,model,provider})=>({alias,model,provider}))});
   }
   const input=await request.json().catch(()=>null);
+  if (input?.action==='policy') {
+    if (access.role!=='creator') return denied();
+    if (!Number.isInteger(input.hourly) || input.hourly<0 || input.hourly>30 || typeof input.automatic!=='boolean')
+      return json({message:'Выбери от 0 до 30 запусков в час.'},400);
+    const result=await db.prepare(`UPDATE studios SET ai_hourly=?,ai_auto=? WHERE id=? AND ${studioWriteAllowed}`)
+      .bind(input.hourly,Number(input.automatic),access.id,...studioWriteParams(access,email,initialCreator)).run();
+    return result.meta.changes?json({saved:true}):denied();
+  }
   const {id,revision,name,persona,connection,managersOnly,enabled,personalModel}=input ?? {};
   const personal=input?.personal===true;
   if (!personal && !manager) return denied();
@@ -79,13 +93,15 @@ export async function agents(request,env,access,email,initialCreator,userId) {
         if (audience.some(person=>!ids.has(person))) return json({message:'Состав команды изменился. Проверь доступ.'},409);
       }
     }
-    const fields=[name.trim(),persona.trim(),connection,Number(!personal && managersOnly),Number(enabled),Number(daily),
+    const hourly=input.hourly ?? 30;
+    if (!Number.isInteger(hourly) || hourly<0 || hourly>30) return json({message:'Проверь лимит запусков.'},400);
+    const fields=[hourly,name.trim(),persona.trim(),connection,Number(!personal && managersOnly),Number(enabled),Number(daily),
       personal?personalModel:null,audience===null?null:JSON.stringify([...new Set(audience)])];
-    result=revision ? await db.prepare(`UPDATE OR IGNORE studio_agents SET name=?,persona=?,connection=?,managers_only=?,enabled=?,daily=?,report=NULL,
+    result=revision ? await db.prepare(`UPDATE OR IGNORE studio_agents SET hourly=?,name=?,persona=?,connection=?,managers_only=?,enabled=?,daily=?,report=NULL,
       personal_model=?,audience=?,revision=revision+1 WHERE ${match}`)
       .bind(...fields,access.id,id,revision,owner,...allowed).run() :
-      await db.prepare(`INSERT OR IGNORE INTO studio_agents(studio_id,id,revision,name,persona,connection,managers_only,enabled,daily,personal_model,audience,owner_email)
-        SELECT ?,?,1,?,?,?,?,?,?,?,?,? WHERE ${studioWriteAllowed} AND (SELECT count(*) FROM studio_agents WHERE studio_id=? AND owner_email IS ?)<12`)
+      await db.prepare(`INSERT OR IGNORE INTO studio_agents(studio_id,id,revision,hourly,name,persona,connection,managers_only,enabled,daily,personal_model,audience,owner_email)
+        SELECT ?,?,1,?,?,?,?,?,?,?,?,?,? WHERE ${studioWriteAllowed} AND (SELECT count(*) FROM studio_agents WHERE studio_id=? AND owner_email IS ?)<12`)
         .bind(access.id,crypto.randomUUID(),...fields,owner,...allowed,access.id,owner).run();
   }
   if (!result.meta.changes) return json({message:'Проверь права и обнови список. Лимит — 12 профилей на владельца в студии.'},409);

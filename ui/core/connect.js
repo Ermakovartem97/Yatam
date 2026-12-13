@@ -69,7 +69,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || '':'';
     create.textContent=linked?'Передать на компьютер':'Создать код';
     box.querySelector('[data-help]').textContent=linked?
-      (open?'После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Запуск Codex и отправку ответа нужно подтвердить на компьютере.'):
+      (open?'Бесплатная модель · остаток неизвестен. После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Codex · твой лимит ChatGPT. Модель и остаток лимита определяет клиент. Подтверди запуск и отправку ответа на компьютере.'):
       'Для работы без кодов подключи компьютер в профиле → Подключения. Для ручной передачи запусти npm run connect и введи код.';
   }
   computer.onchange=runner.onchange=describe;

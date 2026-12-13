@@ -58,6 +58,13 @@ class Connect : ApplicationContext {
         diagnostics.Click+=(s,e)=>Diagnose();
         menu.Items.Add(check);
         menu.Items.Add(pause);
+        var startup=new ToolStripMenuItem("Запускать при входе в Windows");
+        menu.Opening+=(s,e)=>startup.Checked=Startup.Enabled(Application.ExecutablePath);
+        startup.Click+=(s,e)=>{
+            try { Startup.Set(Application.ExecutablePath,!startup.Checked); }
+            catch(Exception) { MessageBox.Show("Windows не разрешила изменить автозапуск.","Yatam Connect"); }
+        };
+        menu.Items.Add(startup);
         menu.Items.Add(link);
         menu.Items.Add("Выход",null,(s,e)=>{ if(!busy || Confirm("Выйти из Connect?","Текущая передача может прерваться.","Выйти")) ExitThread(); });
         icon.ContextMenuStrip=menu;
@@ -109,9 +116,23 @@ class Connect : ApplicationContext {
         link.Text=id==null?"Подключить":"Отключить компьютер";
     }
     static string Hex(byte[] bytes) { return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant(); }
+    // .NET Framework uses Host for TLS hostname validation and SNI.
+    // Switch only on transport failures. Never replay a claim or a start.
+    static bool alternate;
+    static async Task<HttpResponseMessage> Request(string path,HttpContent content=null) {
+        bool fallback=alternate;
+        using(var request=new HttpRequestMessage(content==null?HttpMethod.Get:HttpMethod.Put,
+            (fallback?"https://76.76.21.21":Site)+path)) {
+            request.Headers.Host=new Uri(Site).Host;
+            request.Content=content;
+            try { return await Http.SendAsync(request); }
+            catch(HttpRequestException) { alternate=!fallback; throw; }
+            catch(TaskCanceledException) { alternate=!fallback; throw; }
+        }
+    }
     static async Task<Reply> Send(object body) {
         using(var data=new StringContent(Json.Serialize(body),Encoding.UTF8,"application/json"))
-        using(var response=await Http.PutAsync(Site+"/api/workspace?view=connect-client",data)) {
+        using(var response=await Request("/api/workspace?view=connect-client",data)) {
             if(response.StatusCode==HttpStatusCode.Unauthorized) throw new Disconnected();
             if(response.StatusCode==HttpStatusCode.Conflict || response.StatusCode==HttpStatusCode.Forbidden ||
                 response.StatusCode==HttpStatusCode.BadRequest || response.StatusCode==HttpStatusCode.Gone) throw new Rejected();
@@ -143,9 +164,9 @@ class Connect : ApplicationContext {
                 try {
                     var reply=await Send(new {action="inspect",secret});
                     return form.Visible?reply:null;
-                } catch(Disconnected) { }
-                catch(HttpRequestException) { }
-                catch(TaskCanceledException) { }
+                } catch(Disconnected) { if(form.Visible) label.Text="Сверь отпечаток и нажми «Подключить к аккаунту» в браузере. Это окно обновится автоматически."; }
+                catch(HttpRequestException) { if(form.Visible) label.Text="Проверяем другой маршрут к Yatam…"; }
+                catch(TaskCanceledException) { if(form.Visible) label.Text="Сервер не ответил. Пробуем ещё раз…"; }
             }
             if(form.Visible) MessageBox.Show("Время ожидания истекло. Подключи компьютер заново из трея.","Yatam Connect");
             return null;
@@ -328,7 +349,7 @@ class Connect : ApplicationContext {
 
     static async Task<string> ServiceStatus() {
         try {
-            using(var response=await Http.GetAsync(Site+"/api/auth/session")) {
+            using(var response=await Request("/api/auth/session")) {
                 if(!response.IsSuccessStatusCode) return "Сервер ответил с ошибкой. Повтори проверку позже.";
                 var session=Json.Deserialize<Session>(await response.Content.ReadAsStringAsync());
                 return session.ready?"Сервис доступен":"Сервис ещё настраивается";

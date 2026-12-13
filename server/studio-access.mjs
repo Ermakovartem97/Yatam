@@ -148,7 +148,13 @@ async function changeStudioAccess(db,access,email,change,initialCreator) {
   if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(target) || target.length>254) return json({message:'Укажи email аккаунта.'},400);
   if (target===access.creator || target===email) return json({message:'Роль создателя и собственный доступ защищены.'},403);
   if (action==='revoke') {
-    await db.prepare(`DELETE FROM studio_members WHERE studio_id = ? AND email = ? AND ${studioWriteAllowed}`).bind(access.id,target,...allowed).run();
+    const person=await studioPersonId(access.id,target);
+    await db.batch([
+      {sql:`UPDATE studio_agents SET audience=(SELECT json_group_array(value) FROM json_each(audience) WHERE value<>?),
+        revision=revision+1 WHERE studio_id=? AND EXISTS(SELECT 1 FROM json_each(audience) WHERE value=?) AND ${studioWriteAllowed}`,
+        args:[person,access.id,person,...allowed]},
+      {sql:`DELETE FROM studio_members WHERE studio_id=? AND email=? AND ${studioWriteAllowed}`,args:[access.id,target,...allowed]}
+    ]);
     return null;
   }
   if (action==='grant' && assignableStudioRoles.has(change.role)) {

@@ -119,6 +119,28 @@ try {
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
   const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});
   assert.equal(picked.engine,'opencode');
+  await a.keyboard.press('Escape');
+  await a.goto(origin+'/?studio=main#profile/team');
+  await a.waitForSelector('[data-agents=studio] > summary',{visible:true});
+  await a.focus('[data-agents=studio] > summary');
+  await a.keyboard.press('Space');
+  await a.waitForSelector('[data-policy]');
+  await a.focus('[data-agent-list]:has([data-policy]) .disclosure summary');
+  await a.keyboard.press('Space');
+  await a.focus('[data-auto]');
+  await a.keyboard.press('Space');
+  await a.focus('[data-policy]');
+  await a.keyboard.press('Space');
+  await a.waitForFunction(()=>document.querySelector('[data-agents=studio]').innerText.includes('расписание остановлено'));
+  await a.goto(new URL('../dist/public/brandbook.html',import.meta.url).href);
+  const colors=await a.$$eval('.tone',nodes=>nodes.map(el=>[el.querySelector('code').textContent,el.style.getPropertyValue('--tone')]));
+  assert.equal(colors.length,18);
+  for (const [key,color] of colors) assert.equal(await b.evaluate(k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim(),key),color);
+  for (const width of [390,1280]) {
+    await a.setViewport({width,height:900});
+    assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+      [...document.querySelectorAll('nav a')].every(a=>document.querySelector(a.hash))));
+  }
   assert.deepEqual(errors,[]);
   console.log('Concurrent writes, comparison, draft retention, CSV, independent idea creation and Connect history passed.');
 } finally {

@@ -1013,3 +1013,10 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .task-comparison tr:first-child { font-weight:600 }
 .task-comparison td:nth-child(3) { background:var(--raised) }
 .task-modal-error:has(.task-comparison) { max-height:35vh; overflow:auto }
+
+[data-agent-list] .disclosure { margin-top:12px }
+.agent-budget { display:grid; gap:12px; justify-items:start }
+.agent-budget label { display:flex; align-items:center; gap:8px }
+.agent-budget [data-budget] { width:76px }
+.agent-budget input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--purple) }
+[data-agent-list] [data-jobs] { font-size:.86rem }

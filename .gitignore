@@ -9,3 +9,5 @@ dist/
 .vercel/
 node_modules/
 /connect/YatamConnect.exe
+
+/connect/YatamConnectSetup.exe

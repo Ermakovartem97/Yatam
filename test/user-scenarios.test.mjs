@@ -457,6 +457,12 @@ test('Утренняя сводка запускается один раз, с �
   assert.equal((await call(path,'owner',profile)).status,409);
   assert.ok((await write({...empty(),tasks:[{...task,description:'private-note'},
     {...task,id:'done',title:'private-done',stage:'done'}]},0,['tasks'])).ok);
+  const policy={action:'policy',automatic:false,hourly:2};
+  assert.equal((await call(path,'admin',policy)).status,403);
+  assert.ok((await call(path,'owner',policy)).ok);
+  await run();
+  assert.equal(sent.length,0);
+  assert.ok((await call(path,'owner',{...policy,automatic:true})).ok);
   await Promise.all([run(),run()]);
   assert.equal(sent.length,1);
   assert.ok(sent[0].includes(task.title));
@@ -703,6 +709,7 @@ test('Connect Windows · привязка, очередь персон, два �
   const agent=randomUUID();
   await db.prepare(`INSERT INTO studio_agents(studio_id,id,revision,name,persona,connection,managers_only,enabled,daily)
     VALUES ('main',?,1,'Автор','Инструкция','default',1,1,0)`).bind(agent).run();
+  assert.equal((await call(jobs,'member',{...create,folder:'project'})).status,403);
   const assign=()=>call(jobs,'member',{...create,agent,revision:1});
   assert.equal((await assign()).status,409);
   await db.prepare('UPDATE studio_agents SET managers_only=0').run();
@@ -1097,4 +1104,53 @@ test('Connect · однократное разрешение запуска, н�
   assert.equal((await db.prepare('SELECT count(*) n FROM connect_history').first()).n,20);
   await db.prepare('UPDATE connect_history SET ended_at=0').run();
   assert.deepEqual((await get()).history,[]);
+});
+
+test('Лимит личного агента, журнал без текста и повторное приглашение',async t=>{
+  const provider='OpenAI',model='sample';
+  const {call,access}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>Response.json({choices:[{message:{content:'private-output'}}],usage:{total_tokens:19}})});
+  const path='/api/workspace?studio=main&view=agents';
+  const catalog=async who=>(await call(path,who)).json();
+  const person=(await catalog('member')).self;
+  const profile={revision:0,personal:true,name:'Тест',connection:provider,personalModel:model,persona:'Инструкции',
+    enabled:true,managersOnly:false,hourly:1,audience:[person]};
+  assert.ok((await call(path,'owner',profile)).ok);
+  const {id}= (await catalog('owner')).agents[0];
+  const run=(who,params)=>call(path.replace('agents','assistant'),who,{provider,model,prompt:'private-input',...params});
+  const input={agent:id,revision:1,key:'test-only-key'};
+  const responses=await Promise.all([run('member',input),run('member',input)]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,429]);
+  assert.ok((await run('owner',input)).ok);
+  assert.ok((await run('member')).ok);
+  const {runs}=await (await call(path+'&log=personal','member')).json();
+  assert.deepEqual((await (await call(path+'&log=studio','member')).json()).runs,[]);
+  assert.equal((await (await call(path+'&log=studio','owner')).json()).runs.length,1);
+  assert.equal(runs.length,1);
+  assert.equal(runs[0].tokens,19);
+  assert.ok(runs[0].duration>=0);
+  assert.doesNotMatch(JSON.stringify(runs),/private-|test-only-key/);
+  assert.ok((await call(path,'owner',{action:'policy',hourly:0,automatic:false})).ok);
+  assert.equal((await run('member')).status,429);
+  const email='member@example.test';
+  assert.ok((await access({action:'revoke',email})).ok);
+  assert.ok((await access({action:'grant',email,role:'member'})).ok);
+  assert.deepEqual((await catalog('member')).agents,[]);
+  assert.equal((await run('member',input)).status,409);
+});
+
+test('Журнал API сохраняет тип ошибки, без содержимого ответа провайдера',async t=>{
+  const provider='OpenAI',model='sample';
+  let status;
+  const {call}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>Response.json({error:{message:'confidential'}},{status})});
+  for (const [code,type] of [[401,'key'],[402,'budget'],[404,'model'],[429,'limit'],[503,'failed']]) {
+    status=code;
+    const result=await call('/api/workspace?studio=main&view=assistant','owner',{provider,model,prompt:'test'});
+    assert.equal(result.status,502);
+    assert.doesNotMatch(await result.text(),/confidential/);
+    const {runs}=await (await call('/api/workspace?studio=main&view=agents&log=studio')).json();
+    assert.ok(runs.some(r=>r.outcome===type && r.tokens===null));
+    assert.doesNotMatch(JSON.stringify(runs),/confidential/);
+  }
 });

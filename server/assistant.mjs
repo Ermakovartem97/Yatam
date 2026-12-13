@@ -1,13 +1,46 @@
 import { savedKey } from './personal-connections.mjs';
 import { json } from './http.mjs';
-import { studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
+import { studioPersonId, studioWriteAllowed, studioWriteParams } from './studio-access.mjs';
 import { connections, visibleAgents } from './agents.mjs';
 
 import { providers, validKey, authHeaders } from './providers.mjs';
 
-export async function generate(network,config,persona,prompt) {
+const errors={
+  key:'Ключ отклонён. Проверь подключение.',
+  model:'Модель недоступна. Проверь её ID и права подключения.',
+  budget:'У провайдера закончился баланс или квота.',
+  limit:'Провайдер ограничил частоту запросов.',
+  failed:'Провайдер не вернул ответ. Запрос мог быть оплачен.',
+  quota:'Лимит запусков на этот час исчерпан или доступ изменился.'
+};
+
+// Reserve before the network call. An ambiguous timeout still consumes a slot.
+export async function runAgent(db,network,config,agent,prompt,studio,actor=null) {
+  const payer=agent?.personal?await studioPersonId(studio,actor.email):'studio';
+  const id=crypto.randomUUID(),started=Date.now(),hour=Math.floor(started/3600000);
+  const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
+  const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
+  const result=await db.prepare(`INSERT INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started)
+    SELECT ?,?,?,?,?,?,?,? WHERE ${guard}
+    AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='tasks')
+    AND (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?)
+      + COALESCE((SELECT requests FROM studio_ai_usage WHERE studio_id=? AND hour=? AND ?='studio'),0)
+      < CASE WHEN ?='studio' THEN (SELECT ai_hourly FROM studios WHERE id=?) ELSE 30 END
+    AND (? IS NULL OR (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=? AND agent=?)
+      < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`)
+    .bind(id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,
+      studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
+      agent?.id??null,studio,agent?.id??null,agent?.revision??null).run();
+  if (!result.meta.changes) return {error:errors.quota,status:429};
+  const {answer,outcome,tokens}=await generate(network,config,agent?.persona,prompt);
+  await db.prepare('UPDATE ai_runs SET duration=?,outcome=?,tokens=? WHERE id=?')
+    .bind(Date.now()-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,id).run();
+  return answer?{answer}:{error:errors[outcome],status:502};
+}
+
+async function generate(network,config,persona,prompt) {
   const base=providers.get(config.provider);
-  if (!base) return null;
+  if (!base) return {outcome:'failed'};
   const claude=config.provider==='Claude';
   const url=base+(claude?'/messages':'/chat/completions');
   const headers={'Content-Type':'application/json',...authHeaders(config.provider,config.key)};
@@ -22,10 +55,18 @@ export async function generate(network,config,persona,prompt) {
       const result=await response.json();
       const answer=claude?result.content?.filter(c=>c.type==='text').map(c=>c.text).join('\n'):
         result.choices?.[0]?.message?.content;
-      if (typeof answer==='string' && answer.trim()) return answer.slice(0,12000);
+      const usage=result.usage;
+      const tokens=usage?.total_tokens ?? (usage?.input_tokens+usage?.output_tokens);
+      if (typeof answer==='string' && answer.trim()) return {answer:answer.slice(0,12000),outcome:'done',tokens};
+      return {outcome:'failed',tokens};
+    } else {
+      const code=await response.json().then(data=>data?.error?.code).catch(()=>null);
+      if (code==='insufficient_quota') return {outcome:'budget'};
+      return {outcome:({401:'key',402:'budget',403:'key',404:'model',429:'limit'})[response.status] ||
+        (code==='model_not_found'?'model':'failed')};
     }
   } catch { /* Do not log prompts, credentials or provider responses. */ }
-  return null;
+  return {outcome:'failed'};
 }
 
 export async function assistant(request,env,access,email,initialCreator,userId) {
@@ -47,14 +88,6 @@ export async function assistant(request,env,access,email,initialCreator,userId) 
     if (!config.key) return json({message:'Перепроверь подключение в профиле и открой помощника заново.'},409);
   }
   if (!validKey(config.key)) return json({message:'Введи свой API-ключ выбранного провайдера.'},400);
-  const hour=Math.floor(Date.now()/3600000);
-  const quota=await env.DB.prepare(`INSERT INTO studio_ai_usage (studio_id,hour,requests)
-    SELECT ?,?,1 WHERE ${studioWriteAllowed}
-    ON CONFLICT(studio_id) DO UPDATE SET hour=excluded.hour,
-      requests=CASE WHEN hour=excluded.hour THEN requests+1 ELSE 1 END
-    WHERE hour<>excluded.hour OR requests<30`)
-    .bind(access.id,hour,...studioWriteParams(access,email,initialCreator)).run();
-  if (!quota.meta.changes) return json({message:'Проверь доступ или дождись следующего часа. Лимит студии — 30 запусков в час.'},429);
-  const answer=await generate(env.network,config,agent?.persona,input.prompt);
-  return answer ? json({answer}) : json({message:'Нет ответа от провайдера. Проверь модель, ключ и баланс.'},502);
+  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator});
+  return result.answer?json({answer:result.answer}):json({message:result.error},result.status);
 }

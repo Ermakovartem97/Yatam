@@ -36,3 +36,4 @@ export default { fetch: (request, env) => worker.fetch(request, env, assets) };
   writeFile('dist/server/migrations.js','export default '+JSON.stringify(migrations)+';\n'),
   cp('ui','dist/public',{recursive:true}),
 ]);
+await copyFile('docs/brandbook.html','dist/public/brandbook.html');

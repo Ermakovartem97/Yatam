@@ -19,7 +19,7 @@ export function agentsPanel(personal=false) {
 }
 
 function accessLevel(agent) {
-  if (agent.audience?.length) return 'selected';
+  if (agent.audience?.length || (!agent.personal && Array.isArray(agent.audience))) return 'selected';
   if (agent.personal) return agent.audience===null?'team':'private';
   return agent.managersOnly===0?'team':'managers';
 }
@@ -83,6 +83,7 @@ function editor(agent,{connections,providers,canSchedule},people,saved) {
       <label>Кто может запускать<select data-rights>${options(rights,level)}</select></label>
       <label>Состояние<select data-state>${options({off:'На паузе',on:'Активен'},agent.enabled?'on':'off')}</select></label>
     </div>
+    <label>Запусков через API в час${personal?' на человека':' на студию'}<input type="number" min="0" max="30" data-hourly value="${agent.hourly??30}"></label>
     <div class="agent-people" data-people ${level==='selected'?'':'hidden'}>
       ${people.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${agent.audience?.includes(p.id)?'checked':''}>${esc(p.name)} · ${esc(p.id.slice(0,6))}</label>`).join('') || '<span class="meta">Других участников с правом редактирования пока нет.</span>'}
     </div>
@@ -91,6 +92,27 @@ function editor(agent,{connections,providers,canSchedule},people,saved) {
     <p class="meta">${canSchedule?'Один агент студии может готовить сводку в 9–10 утра по Москве. Передаются названия, сроки и высокий приоритет до 20 открытых задач. Сводка видна тем, кому разрешён запуск.':'Для расписания нужны права создателя и CRON_SECRET в Vercel.'} Агент не может менять записи.</p>`}
     <div class="actions">${button('Сохранить агента','','data-save-agent','primary')}${button('Отмена','','data-cancel-agent','quiet')}
       ${agent.id?button('Удалить','','data-remove-agent','quiet danger'):''}</div></div>`;
+}
+
+function controls({policy,runs,agents},personal) {
+  const limits=!personal && policy?disclosure('Расходы студии',`
+    <div class="agent-budget">
+      <label>Запусков API в час<input data-budget type="number" min="0" max="30" value="${policy.hourly}"></label>
+      <label><input data-auto type="checkbox" ${policy.automatic?'checked':''}> Разрешить запуск по расписанию</label>
+      <p class="meta">0 отключает общий API. Учитываем и неудачные попытки. Денежный лимит задай у провайдера.</p>
+      ${button('Сохранить лимит','','data-policy')}
+    </div>`,{description:policy.hourly+' в час · расписание '+(policy.automatic?'разрешено':'остановлено')}):'';
+  const labels={done:'Готово',key:'Ключ отклонён',budget:'Нет средств',model:'Нет модели',failed:'Ошибка',limit:'Лимит провайдера'};
+  const rows=runs.filter(r=>Boolean(r.shared)!==personal);
+  const log=rows.map(r=>{
+    const name=agents.find(a=>a.id===r.agent)?.name || (r.agent?'Агент':'Помощник');
+    const date=new Date(r.started).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div><span>${esc(name)} · ${esc(r.provider)} / ${esc(r.model)}</span>
+      <span data-outcome="${esc(r.outcome)}">${labels[r.outcome] || 'Нет подтверждения'}</span>
+      <small class="meta">${date}${r.scheduled?' · по расписанию':''} · ${r.duration==null?'—':r.duration+' мс'} · ${r.tokens??'—'} ток.</small></div>`;
+  }).join('');
+  return limits+disclosure('Журнал API',log?`<div data-jobs>${log}</div>`:'<p class="meta">Запусков пока нет.</p>',
+    {description:(personal?'Твой ключ':'Ключи студии')+' · до 40 последних запусков за 30 дней'});
 }
 
 export function bindAgents(main) {
@@ -106,15 +128,28 @@ export function bindAgents(main) {
       status.textContent='Загружаем агентов…';
       panel.dataset.loading='true';
       try {
-        const [catalog,{people}]=await Promise.all([aiRequest('agents'),aiRequest('agent-people')]);
+        const [catalog,{people}]=await Promise.all([aiRequest('agents&log='+panel.dataset.agents),aiRequest('agent-people')]);
         const {connections,canSchedule}=catalog;
         const agents=catalog.agents.filter(a=>Boolean(a.personal)===personal && a.editable);
         const labels={private:'Только я',selected:'Выбранные коллеги',team:'Команда',managers:'Руководители'};
         list.innerHTML=`<ul class="studio-member-list">${agents.map(a=>`<li><div><strong>${esc(a.name)}</strong>
-          <div class="meta">${a.daily?'Ежедневно':a.enabled?'Активен':'На паузе'} · ${labels[accessLevel(a)]} · ${esc(a.connection)}</div></div>
+          <div class="meta">${a.daily?'Ежедневно':a.enabled?'Активен':'На паузе'} · ${labels[accessLevel(a)]} · ${esc(a.connection)} · ${a.hourly}/ч</div>
+          <div class="meta">${(a.audience||[]).map(id=>esc(people.find(p=>p.id===id)?.name || (id===catalog.self?'Ты':'Нет доступа'))).join(', ')}</div></div>
           ${button('Изменить','','data-edit="'+a.id+'"','quiet')}</li>`).join('')}</ul>
           ${personal || connections.length?'':'<p class="meta">Подключений пока нет. Можно сохранить агента на паузе. Для запуска настрой AI_CONNECTIONS на сервере.</p>'}
-          ${button('＋ Добавить агента','','data-edit=""')}`;
+          ${button('＋ Добавить агента','','data-edit=""')}
+          ${controls(catalog,personal)}`;
+        const apply=list.querySelector('[data-policy]');
+        if (apply) apply.onclick=async()=>{
+          const field=list.querySelector('[data-budget]');
+          if (!field.value || !field.reportValidity()) { status.textContent='Укажи от 0 до 30 запусков.'; return; }
+          apply.disabled=true;
+          try {
+            await aiRequest('agents',{action:'policy',hourly:field.valueAsNumber,automatic:list.querySelector('[data-auto]').checked});
+            await refresh();
+            status.textContent='Настройки сохранены';
+          } catch (e) { status.textContent=errorText(e); apply.disabled=false; }
+        };
         status.textContent='';
         list.onclick=async e=>{
           const control=e.target.closest('[data-edit]');
@@ -144,6 +179,7 @@ export function bindAgents(main) {
             status.textContent='';
             if (!target.hasAttribute('data-cancel-agent')) {
               if (personal && !remove && !chosenModel()) { status.textContent='Выбери модель или введи её ID.'; return; }
+              if (!remove && (!field('hourly').value || !field('hourly').reportValidity())) { status.textContent='Укажи от 0 до 30 запусков.'; return; }
               const level=field('rights').value;
               const audience=level==='selected'?[...field('people').querySelectorAll('input:checked')].map(el=>el.value):null;
               if (!remove && audience?.length===0) { status.textContent='Выбери хотя бы одного коллегу.'; return; }
@@ -153,7 +189,7 @@ export function bindAgents(main) {
               form.ariaBusy='true';
               try {
                 await aiRequest('agents',{id:agent.id,revision:agent.revision,remove,daily,personal,audience,shareTeam:level==='team',
-                  personalModel:chosenModel?.(),
+                  personalModel:chosenModel?.(),hourly:field('hourly').valueAsNumber,
                   name:field('name').value,persona:field('persona').value,connection:field('connection').value,
                   enabled:field('state').value==='on',managersOnly:field('rights').value==='managers'});
               } catch (e) { status.textContent=errorText(e); return; }
