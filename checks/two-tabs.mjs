@@ -91,6 +91,12 @@ try {
   await post('connect-client',{action:'start',code:receipt});
   await post('connect-client',{action:'finish',code:receipt,answer:'private result'});
   await post('connect',{action:'cancel',task:'one',id:entry.id,state:'done'});
+  const secret=crypto.randomUUID().replaceAll('-','').repeat(2);
+  const hash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret))).toString('hex');
+  const paired=await fetch(origin+'/api/profile?view=devices',{method:'PUT',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'pair',name:'Test PC',hash})});
+  const device=await paired.json();
+  await post('connect-client',{action:'activate',secret,id:device.id,opencode:true});
   await edit(a,'one','saved title');
   await a.click('dialog [data-assistant] summary');
   await a.waitForSelector('dialog [data-agent]:enabled');
@@ -100,6 +106,12 @@ try {
   const log=await a.$eval('dialog [data-jobs]',node=>node.innerText);
   assert.match(log,/Доставлено/);
   assert.doesNotMatch(log,/private/);
+  await a.waitForSelector('dialog [data-engine] option[value=opencode]');
+  await a.select('dialog [data-engine]','opencode');
+  await a.click('dialog [data-create-code]');
+  await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
+  const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});
+  assert.equal(picked.engine,'opencode');
   assert.deepEqual(errors,[]);
   console.log('Concurrent writes, comparison, draft retention, CSV, independent idea creation and Connect history passed.');
 } finally {

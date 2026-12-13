@@ -681,6 +681,25 @@ test('Connect Windows · привязка, очередь персон, два �
   const jobs='/api/workspace?studio=main&view=connect&task=task';
   const create={action:'create',device:id,prompt:'Задача'};
   assert.equal((await call(jobs,'admin',create)).status,403);
+  const open={...create,engine:'opencode'};
+  assert.equal((await call(jobs,'member',open)).status,409);
+  assert.equal((await call(jobs,'member',{...create,engine:'other'})).status,400);
+  assert.equal((await call(jobs,'member',{...open,device:undefined})).status,400);
+  const pollOpen=()=>client({action:'poll',secret,id,opencode:true});
+  await pollOpen();
+  assert.equal((await list('member'))[0].opencode,true);
+  const assigned=await (await call(jobs,'member',open)).json();
+  assert.equal(assigned.label,'OpenCode · Ноутбук');
+  assert.equal((await (await poll()).json()).idle,true);
+  const openJob=await (await pollOpen()).json();
+  assert.equal(openJob.engine,'opencode');
+  assert.equal(openJob.prompt,create.prompt);
+  const startOpen=()=>client({action:'start',code:openJob.receipt});
+  assert.equal((await startOpen()).status,200);
+  assert.equal((await startOpen()).status,409);
+  assert.equal((await client({action:'finish',code:openJob.receipt,answer:'Готово'})).status,200);
+  await call(jobs,'member',{action:'cancel',id:assigned.id});
+  assert.equal((await (await call(jobs,'member')).json()).history[0].label,'OpenCode · Ноутбук');
   const agent=randomUUID();
   await db.prepare(`INSERT INTO studio_agents(studio_id,id,revision,name,persona,connection,managers_only,enabled,daily)
     VALUES ('main',?,1,'Автор','Инструкция','default',1,1,0)`).bind(agent).run();

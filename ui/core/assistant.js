@@ -80,7 +80,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       const defaultAvailable=connections.some(c=>c.alias==='default');
       const entries=available.map(a=>[a.id,a.name+' · '+(a.personal?(a.editable?'Мой':'Поделились'):'Студия')]);
       if (defaultAvailable || (!form && !entries.length)) entries.unshift(['','Помощник студии']);
-      if (form) entries.push(['connect','Yatam Connect · Codex']);
+      if (form) entries.push(['connect','Yatam Connect']);
       agentSelect.innerHTML=options(Object.fromEntries(entries),agentSelect.value);
       function choose() {
         const local=agentSelect.value==='connect';

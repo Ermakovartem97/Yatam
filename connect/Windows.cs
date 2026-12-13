@@ -29,7 +29,7 @@ class Connect : ApplicationContext {
     string secret,id,name;
     bool busy,paused;
     class Device { public string secret,id,name; }
-    class Reply { public bool started=false; public string state=null; public string account=null,id=null,name=null,label=null,prompt=null,receipt=null; }
+    class Reply { public bool started=false; public string state=null; public string engine=null,account=null,id=null,name=null,label=null,prompt=null,receipt=null; }
     class SetupError : Exception { public SetupError(string text):base(text) {} }
     class Session { public bool ready=false; }
     class Disconnected : Exception {}
@@ -124,6 +124,33 @@ class Connect : ApplicationContext {
         secret=id=name=null; paused=false;
         if(File.Exists(FileName)) File.Delete(FileName);
     }
+    async Task<Reply> WaitForPair(string fingerprint) {
+        using(var form=new Form {Text="Yatam Connect",StartPosition=FormStartPosition.CenterScreen,
+            ClientSize=new Size(415,175),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,
+            BackColor=Color.FromArgb(26,27,34),ForeColor=Color.WhiteSmoke,Font=new Font("Segoe UI",10)}) {
+            var label=new Label {Text="Сверь отпечаток и нажми «Подключить к аккаунту» в браузере. Это окно обновится автоматически.",
+                Location=new Point(20,18),Size=new Size(375,64)};
+            var code=new Label {Text=fingerprint,Font=new Font("Segoe UI",16,FontStyle.Bold),Location=new Point(20,100),
+                AutoSize=true,ForeColor=Color.FromArgb(195,184,255)};
+            var cancel=new Button {Text="Отмена",Location=new Point(268,99),Size=new Size(120,38),FlatStyle=FlatStyle.Flat};
+            cancel.Click+=(s,e)=>form.Close();
+            form.Controls.AddRange(new Control[]{label,code,cancel});
+            form.Show();
+            var until=DateTime.UtcNow.AddMinutes(5);
+            while(form.Visible && DateTime.UtcNow<until) {
+                await Task.Delay(3000);
+                if(!form.Visible) return null;
+                try {
+                    var reply=await Send(new {action="inspect",secret});
+                    return form.Visible?reply:null;
+                } catch(Disconnected) { }
+                catch(HttpRequestException) { }
+                catch(TaskCanceledException) { }
+            }
+            if(form.Visible) MessageBox.Show("Время ожидания истекло. Подключи компьютер заново из трея.","Yatam Connect");
+            return null;
+        }
+    }
     async void Manage() {
         if(busy) return;
         busy=true;
@@ -141,15 +168,15 @@ class Connect : ApplicationContext {
             string hash;
             using(var sha=SHA256.Create()) hash=Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(secret)));
             Process.Start(Site+"/connect.html#"+hash);
-            if(!Confirm("Подключение к Yatam","В браузере проверь аккаунт и отпечаток, затем нажми «Подключить к аккаунту».\r\n\r\nОтпечаток    "+hash.Substring(0,8).ToUpperInvariant()+"\r\n\r\nПосле этого вернись сюда.","Проверить")) return;
-            var reply=await Send(new {action="inspect",secret});
-            if(!Confirm("Разрешить приём задач?",reply.account+"\r\n"+reply.name+"\r\n\r\nКаждый запрос к Codex и возврат ответа требуют твоего согласия.","Разрешить")) {
+            var reply=await WaitForPair(hash.Substring(0,8).ToUpperInvariant());
+            if(reply==null) return;
+            if(!Confirm("Разрешить приём задач?",reply.account+"\r\n"+reply.name+"\r\n\r\nКаждый запрос к исполнителю и возврат ответа требуют твоего согласия.","Разрешить")) {
                 await Send(new {action="remove",secret,id=reply.id}); return;
             }
             Directory.CreateDirectory(Folder);
             var device=new Device {secret=secret,id=reply.id,name=reply.name};
             File.WriteAllBytes(FileName,ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.Serialize(device)),null,DataProtectionScope.CurrentUser));
-            await Send(new {action="activate",secret,id=reply.id});
+            await Send(new {action="activate",secret,id=reply.id,opencode=HasOpenCode()});
             id=reply.id; name=reply.name;
             icon.ShowBalloonTip(5000,"Компьютер подключён","Открой задачу → ИИ-помощник → Yatam Connect.",ToolTipIcon.Info);
         } catch(Disconnected) {
@@ -220,12 +247,16 @@ class Connect : ApplicationContext {
         return expected=="done"?"Ответ доставлен":expected=="unknown"?"Результат неизвестен":"Ответ не отправлен";
     }
     async Task Execute(Reply job) {
-        if(!Confirm("Передать запрос в Codex?",job.label+"\r\nБудет использован лимит ChatGPT.\r\n\r\n"+job.prompt,"Запустить")) {
+        bool open=job.engine=="opencode";
+        if(job.engine!=null && !open && job.engine!="codex") { Stage("decline",job.receipt); return; }
+        var program=open?"OpenCode":"Codex";
+        var notice=open?"OpenCode Zen · "+OpenModel+". Текст может использоваться для обучения. Не отправляй секреты.":"Будет использован лимит ChatGPT.";
+        if(!Confirm("Передать запрос в "+program+"?",job.label+"\r\n"+notice+"\r\n\r\n"+job.prompt,"Запустить")) {
             Stage("decline",job.receipt);
             return;
         }
-        Set("Проверяем вход в Codex");
-        try { await Task.Run(()=>Login()); }
+        Set("Проверяем "+program);
+        try { await Task.Run(()=>open?CheckOpenCode():Login()); }
         catch(Exception error) {
             Stage("decline",job.receipt);
             MessageBox.Show(error is SetupError?error.Message:"Проверь вход в меню диагностики.","Yatam Connect");
@@ -235,11 +266,11 @@ class Connect : ApplicationContext {
         Stage("unknown",job.receipt);
         var permission=await Send(new {action="start",code=job.receipt});
         if(permission==null || !permission.started) throw new Rejected();
-        Set("Codex работает");
+        Set(program+" работает");
         string text;
         try {
-            text=await Task.Run(()=>Run(job.prompt));
-            if(text.Length==0) throw new SetupError("Codex вернул пустой ответ.");
+            text=await Task.Run(()=>Run(job.prompt,false,open));
+            if(text.Length==0) throw new SetupError(program+" вернул пустой ответ.");
         } catch(Exception error) {
             MessageBox.Show(error is SetupError?error.Message:"Запуск прервался. Проверь расход лимита перед новым заданием.","Yatam Connect");
             return;
@@ -253,7 +284,7 @@ class Connect : ApplicationContext {
         string result=name+" · На связи";
         try {
             if(pending==null) {
-                var job=await Send(new {action="poll",secret,id});
+                var job=await Send(new {action="poll",secret,id,opencode=HasOpenCode()});
                 if(job.receipt==null) return;
                 Set("Ждём подтверждения");
                 await Execute(job);
@@ -290,7 +321,7 @@ class Connect : ApplicationContext {
                 FlatStyle=FlatStyle.Flat,Anchor=yes.Anchor};
             form.CancelButton=no;
             form.Controls.AddRange(new Control[]{heading,preview,no,yes});
-            form.Shown+=(s,e)=>{ preview.Select(0,0); preview.Focus(); form.Activate(); };
+            form.Shown+=(s,e)=>{ form.TopMost=true; form.TopMost=false; preview.Select(0,0); preview.Focus(); form.Activate(); };
             return form.ShowDialog()==DialogResult.OK;
         }
     }
@@ -327,13 +358,13 @@ class Connect : ApplicationContext {
         Set("Диагностика");
         try {
             using(var form=new Form {Text="Yatam Connect",StartPosition=FormStartPosition.CenterScreen,
-                ClientSize=new Size(490,384),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,
+                ClientSize=new Size(490,463),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,
                 BackColor=Color.FromArgb(26,27,34),ForeColor=Color.WhiteSmoke,Font=new Font("Segoe UI",10)}) {
                 form.Controls.Add(new Label {Text="Диагностика подключения",Font=new Font("Segoe UI",15,FontStyle.Bold),
                     AutoSize=true,Location=new Point(20,18)});
-                var values=new Label[3];
-                var titles=new[]{"Сервис Yatam","Этот компьютер","Codex CLI"};
-                for(int i=0;i<3;i++) {
+                var values=new Label[4];
+                var titles=new[]{"Сервис Yatam","Этот компьютер","Codex CLI","OpenCode"};
+                for(int i=0;i<titles.Length;i++) {
                     int y=66+i*79;
                     form.Controls.Add(new Label {Text=titles[i],ForeColor=Color.FromArgb(195,184,255),
                         AutoSize=true,Location=new Point(22,y)});
@@ -341,18 +372,18 @@ class Connect : ApplicationContext {
                     form.Controls.Add(values[i]);
                 }
                 values[1].Text=id==null?"Нет привязки. Выбери «Подключить» в меню Connect.":name+(paused?"  ·  Пауза":"  ·  Привязка сохранена");
-                var refresh=new Button {Text="Проверить ещё раз",Location=new Point(281,325),Size=new Size(185,38),
+                var refresh=new Button {Text="Проверить ещё раз",Location=new Point(281,404),Size=new Size(185,38),
                     BackColor=Color.FromArgb(195,184,255),ForeColor=Color.Black,FlatStyle=FlatStyle.Flat};
-                var help=new LinkLabel {Text="Как настроить Codex",Location=new Point(22,333),AutoSize=true,
+                var help=new LinkLabel {Text="Как настроить Codex",Location=new Point(22,412),AutoSize=true,
                     LinkColor=Color.WhiteSmoke,ActiveLinkColor=Color.White};
                 help.LinkClicked+=(s,e)=>Process.Start("https://developers.openai.com/codex/cli/");
                 form.Controls.AddRange(new Control[]{refresh,help});
                 refresh.Click+=async(s,e)=>{
                     refresh.Enabled=false;
-                    values[0].Text=values[2].Text="Проверяем…";
+                    values[0].Text=values[2].Text=values[3].Text="Проверяем…";
                     var service=ServiceStatus();
                     var codex=Task.Run(()=>CodexStatus());
-                    await Task.WhenAll(ShowResult(values[0],service),ShowResult(values[2],codex));
+                    await Task.WhenAll(ShowResult(values[0],service),ShowResult(values[2],codex),ShowResult(values[3],Task.Run(()=>OpenStatus())));
                     if(!form.IsDisposed) refresh.Enabled=true;
                 };
                 form.Shown+=(s,e)=>refresh.PerformClick();
@@ -381,24 +412,69 @@ class Connect : ApplicationContext {
         if(file==null) throw new SetupError("Не найден codex.exe. Установи Codex CLI и перезапусти Connect.");
         return file;
     }
-    static async Task<string> Run(string prompt,bool version=false) {
+    const string OpenVersion="1.19.6";
+    const string OpenModel="opencode/deepseek-v4.1-flash-free";
+    static string OpenPath { get { return Path.Combine(Path.GetDirectoryName(typeof(Connect).Assembly.Location),"opencode.exe"); } }
+    static bool HasOpenCode() { return File.Exists(OpenPath); }
+    static async Task CheckOpenCode() {
+        if(!HasOpenCode()) throw new SetupError("Положи opencode.exe "+OpenVersion+" рядом с YatamConnect.exe.");
+        if((await Run(null,true,true).ConfigureAwait(false)).Trim()!=OpenVersion)
+            throw new SetupError("Нужна проверенная версия OpenCode "+OpenVersion+".");
+    }
+    static async Task<string> OpenStatus() {
+        try {
+            await CheckOpenCode().ConfigureAwait(false);
+            return OpenVersion+" · DeepSeek Flash Free · лимит проверяется при запуске";
+        } catch(SetupError error) { return error.Message; }
+        catch { return "Не удалось запустить OpenCode."; }
+    }
+    class Part { public string text=null; }
+    class EventRow { public string type=null; public Part part=null; }
+    static string OpenAnswer(string output) {
+        var answer=new StringBuilder();
+        bool finished=false;
+        foreach(var line in output.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries)) {
+            var row=Json.Deserialize<EventRow>(line);
+            if(row.type=="error" || row.type=="tool_use") throw new SetupError("OpenCode не завершил запрос. Проверь доступность модели.");
+            if(row.type=="text" && row.part!=null) answer.AppendLine(row.part.text);
+            if(row.type=="step_finish") finished=true;
+        }
+        if(!finished || answer.Length==0) throw new SetupError("OpenCode не вернул готовый ответ.");
+        return answer.ToString().Trim();
+    }
+    static void IsolateOpenCode(ProcessStartInfo info,string cwd) {
+        var env=info.EnvironmentVariables;
+        foreach(var key in "HOME USERPROFILE APPDATA LOCALAPPDATA XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME".Split(' ')) env[key]=cwd;
+        foreach(var key in "DISABLE_AUTOUPDATE DISABLE_DEFAULT_PLUGINS DISABLE_CLAUDE_CODE DISABLE_PROJECT_CONFIG".Split(' ')) env["OPENCODE_"+key]="1";
+        env["OPENCODE_CONFIG_CONTENT"]=@"{""agent"":{""title"":{""disable"":true},""summary"":{""disable"":true}},""permission"":""deny"",""share"":""disabled"",""autoupdate"":false,""snapshot"":false,""enabled_providers"":[""opencode""]}";
+    }
+    static async Task<string> Run(string prompt,bool version=false,bool open=false) {
         string cwd=Path.Combine(Path.GetTempPath(),"yatam-"+Guid.NewGuid().ToString("N"));
         var info=new ProcessStartInfo {
-            FileName=Codex(),UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=cwd,
+            FileName=open?OpenPath:Codex(),UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=cwd,
             RedirectStandardInput=true,RedirectStandardError=true,RedirectStandardOutput=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
-            Arguments=version?"--version":prompt==null?"login status":"exec --ignore-user-config --ignore-rules --skip-git-repo-check --ephemeral --sandbox read-only --color never -c web_search=\\\"disabled\\\" --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable multi_agent -"
+            Arguments=version?"--version":open?"run --pure --print-logs --format json --model "+OpenModel:prompt==null?"login status":"exec --ignore-user-config --ignore-rules --skip-git-repo-check --ephemeral --sandbox read-only --color never -c web_search=\\\"disabled\\\" --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable multi_agent -"
         };
         info.EnvironmentVariables.Clear();
-        foreach(var key in "PATH PATHEXT SYSTEMROOT WINDIR USERPROFILE HOME APPDATA LOCALAPPDATA TEMP TMP CODEX_HOME LANG".Split(' ')) {
+        foreach(var key in (open?"SYSTEMROOT WINDIR TEMP TMP":"PATH PATHEXT SYSTEMROOT WINDIR USERPROFILE HOME APPDATA LOCALAPPDATA TEMP TMP CODEX_HOME LANG").Split(' ')) {
             var value=Environment.GetEnvironmentVariable(key);
             if(value!=null) info.EnvironmentVariables[key]=value;
         }
+        if(open) IsolateOpenCode(info,cwd);
         Directory.CreateDirectory(cwd);
         try {
             using(var child=Process.Start(info)) {
                 var output=child.StandardOutput.ReadToEndAsync();
-                var error=child.StandardError.ReadToEndAsync();
+                bool limit=false;
+                child.ErrorDataReceived+=(s,e)=>{
+                    if(open && e.Data!=null && e.Data.Contains("Free usage limit reached")) {
+                        limit=true;
+                        try { child.Kill(); } catch(InvalidOperationException) {}
+                    }
+                };
+                Task<string> error=null;
+                if(open) child.BeginErrorReadLine(); else error=child.StandardError.ReadToEndAsync();
                 if(prompt!=null) {
                     var bytes=Encoding.UTF8.GetBytes("Дай текстовый ответ. Не используй инструменты, файлы и сетевые источники.\n"+prompt);
                     child.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
@@ -406,6 +482,12 @@ class Connect : ApplicationContext {
                 child.StandardInput.Close();
                 if(!child.WaitForExit(prompt==null?15000:300000)) { child.Kill(); throw new TimeoutException(); }
                 var result=await output.ConfigureAwait(false);
+                if(open) {
+                    child.WaitForExit();
+                    if(limit) throw new SetupError("Лимит бесплатной модели OpenCode исчерпан. Платного переключения нет.");
+                    if(child.ExitCode!=0) throw new SetupError("OpenCode недоступен. Проверь сеть и лимит модели.");
+                    return version?result:OpenAnswer(result);
+                }
                 var diagnostic=await error.ConfigureAwait(false);
                 if(child.ExitCode!=0) {
                     if(prompt==null && !version && (result+diagnostic).IndexOf("Not logged in",StringComparison.OrdinalIgnoreCase)>=0)
@@ -414,6 +496,6 @@ class Connect : ApplicationContext {
                 }
                 return prompt==null?result+diagnostic:result.Trim();
             }
-        } finally { try { Directory.Delete(cwd); } catch(IOException) {} }
+        } finally { try { Directory.Delete(cwd,open); } catch(IOException) {} catch(UnauthorizedAccessException) {} }
     }
 }

@@ -4,7 +4,8 @@ import { button, options } from './ui.js';
 export const connectPanel=`<div data-connect hidden>
   <div data-target>
     <label>Компьютер<select data-computer></select></label>
-    <label data-persona>Исполнитель<select data-runner></select></label>
+    <label data-program>Исполнитель<select data-engine></select></label>
+    <label data-persona>Инструкции агента<select data-runner></select></label>
     <p class="meta" data-preview></p>
     <p class="meta" data-help></p>
   </div>
@@ -29,6 +30,8 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const cancel=box.querySelector('[data-cancel-code]');
   const status=box.querySelector('[data-state]');
   const computer=box.querySelector('[data-computer]');
+  const engine=box.querySelector('[data-engine]');
+  let devices=[];
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
   const journal=box.querySelector('[data-job-log]');
@@ -48,14 +51,18 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   }
   function describe() {
     const linked=Boolean(computer.value);
-    box.querySelector('[data-persona]').hidden=!linked;
-    box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || 'Текстовый помощник Codex':'';
+    box.querySelector('[data-persona]').hidden=box.querySelector('[data-program]').hidden=!linked;
+    const available=linked && devices.find(d=>d.id===computer.value)?.opencode;
+    if (!available) engine.value='codex';
+    engine.innerHTML=options(available?{codex:'Codex · ChatGPT',opencode:'OpenCode · DeepSeek Flash Free'}:{codex:'Codex · ChatGPT'},engine.value || 'codex');
+    const open=engine.value==='opencode';
+    box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || 'Только текст задачи':'';
     create.textContent=linked?'Поручить задачу':'Создать код';
     box.querySelector('[data-help]').textContent=linked?
-      'Выполнение через Codex на выбранном компьютере. Подтверди запрос и ответ в окне Connect. Отправятся только инструкции и текст выше.':
+      (open?'После подтверждения текст и инструкции получит OpenCode Zen для DeepSeek. Бесплатная модель может использовать данные для обучения. Не отправляй секреты.':'Подтверди отправку в Codex и возврат ответа на компьютере.'):
       'Для работы без кодов подключи компьютер в профиле → Подключения. Для ручной передачи запусти npm run connect и введи код.';
   }
-  computer.onchange=runner.onchange=describe;
+  computer.onchange=runner.onchange=engine.onchange=describe;
   function watch() {
     clearTimeout(timer);
     if (!local || !['claimed','pending'].includes(current.state)) return;
@@ -117,10 +124,10 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     if (current.history?.[0]?.state==='unknown' && !confirm('Предыдущий запрос мог использовать лимит. Создать новое задание с отдельным расходом?')) return;
     const agent=computer.value && agents.find(a=>a.id===runner.value);
     update({action:'create',task,prompt:prompt.value,device:computer.value || undefined,
-      agent:agent?.id,revision:agent?.revision});
+      engine:computer.value?engine.value:'codex',agent:agent?.id,revision:agent?.revision});
   };
   cancel.onclick=async()=>{
-    if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенный Codex. Продолжить?')) return;
+    if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенную программу. Продолжить?')) return;
     if (current.state==='done' && !confirm('Удалить личный ответ? В истории останется только статус.')) return;
     await update({action:'cancel',task,id:current.id,state:current.state});
     if (local) await update();
@@ -141,9 +148,9 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     agents=available;
     select.disabled=create.disabled=true;
     try {
-      const {devices}=await (await fetch('/api/profile?view=devices')).json();
+      devices=(await (await fetch('/api/profile?view=devices')).json()).devices;
       computer.innerHTML=options(Object.fromEntries([...devices.map(d=>[d.id,d.name+(Date.now()-d.seen<120000?' · На связи':' · Не в сети')]),['','Вручную · один код']]),computer.value || devices[0]?.id);
-      runner.innerHTML=options(Object.fromEntries([['','Codex'],...agents.map(a=>[a.id,a.name])]),runner.value);
+      runner.innerHTML=options(Object.fromEntries([['','Без агента'],...agents.map(a=>[a.id,a.name])]),runner.value);
       describe();
       await update();
     } catch { status.textContent='Не удалось загрузить компьютеры. Открой помощника ещё раз.'; }

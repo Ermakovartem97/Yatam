@@ -48,29 +48,33 @@ export async function connect(request,db,access,email,userId,creator) {
   }
   const prompt=typeof body?.prompt==='string'?body.prompt.trim():'';
   if (body?.action!=='create' || !prompt || prompt.length>6000) return json({message:'Нужен запрос до 6000 символов.'},400);
+  const engine=body.engine===undefined?'codex':body.engine;
+  if (!['codex','opencode'].includes(engine) || engine==='opencode' && !body.device)
+    return json({message:'Выбери поддерживаемую программу на подключённом компьютере.'},400);
   let device=null, agent=null, label=null;
   if (body.device!==undefined) {
     if (typeof body.device!=='string') return expired();
-    device=await db.prepare('SELECT id,name FROM connect_devices WHERE id=? AND user_id=? AND last_seen>0')
+    device=await db.prepare('SELECT id,name,opencode FROM connect_devices WHERE id=? AND user_id=? AND last_seen>0')
       .bind(body.device,userId).first();
     if (!device) return json({message:'Нет доступа к компьютеру.'},403);
+    if (engine==='opencode' && !device.opencode) return json({message:'OpenCode недоступен. Проверь диагностику Connect.'},409);
     if (body.agent) {
       if (typeof body.agent!=='string') return expired();
       [agent]=await visibleAgents(db,access,email,body.agent);
       if (!agent?.enabled || body.revision!==agent.revision) return json({message:'Агент изменился. Открой задачу заново.'},409);
     }
-    label=(agent?.name || 'Codex')+' · '+device.name;
+    label=(engine==='opencode'?(agent?agent.name+' · ':'')+'OpenCode':agent?.name || 'Codex')+' · '+device.name;
   }
   const id=crypto.randomUUID(), code=device?undefined:token(), expires=Date.now()+(device?1800000:600000);
   await db.prepare('DELETE FROM studio_connect WHERE expires_at<=?').bind(Date.now()).run();
   const result=await db.prepare(`INSERT INTO studio_connect
-    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision,created_at)
-    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,? WHERE ${allowed}
+    (studio_id,user_id,task_id,email,role,id,state,token_hash,prompt,expires_at,device_id,label,agent_id,agent_revision,created_at,engine)
+    SELECT ?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,? WHERE ${allowed}
       AND (? IS NULL OR EXISTS (SELECT 1 FROM connect_devices WHERE id=? AND user_id=?))
       AND (? IS NULL OR EXISTS (SELECT 1 FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))
     ON CONFLICT(studio_id,user_id,task_id) DO NOTHING`)
     .bind(...ids,email,access.role,id,code?await digest(code):null,agent?agent.persona+'\n\n'+prompt:prompt,expires,
-      device?.id??null,label,agent?.id??null,agent?.revision??null,Date.now(),...guard,device?.id??null,device?.id??null,userId,
+      device?.id??null,label,agent?.id??null,agent?.revision??null,Date.now(),engine,...guard,device?.id??null,device?.id??null,userId,
       agent?.id??null,access.id,agent?.id??null,agent?.revision??null).run();
   return result.meta.changes?json({id,state:'pending',label,code,expires}):
     json({message:'Обнови статус или проверь, что задача сохранена.'},409);
@@ -123,9 +127,9 @@ export async function connectClient(request,db,creator='') {
 
 export async function devices(request,db,user,email) {
   if (request.method==='GET') {
-    const {results}=await db.prepare(`SELECT id,name,last_seen AS seen FROM connect_devices
+    const {results}=await db.prepare(`SELECT id,name,last_seen AS seen,opencode FROM connect_devices
       WHERE user_id=? AND last_seen>0 ORDER BY last_seen DESC`).bind(user).all();
-    return json({devices:results,account:email});
+    return json({devices:results.map(({opencode,...d})=>opencode?{...d,opencode:true}:d),account:email});
   }
   const body=await input(request);
   if (body?.action==='remove' && typeof body.id==='string') {
@@ -136,10 +140,11 @@ export async function devices(request,db,user,email) {
   if (body?.action!=='pair' || typeof body.hash!=='string' || !/^[a-f0-9]{64}$/.test(body.hash) ||
       !name || name.length>48) return json({message:'Открой подключение из приложения.'},400);
   await db.prepare('DELETE FROM connect_devices WHERE last_seen=0 AND created_at<?').bind(Date.now()-300000).run();
+  const deviceId=crypto.randomUUID();
   const result=await db.prepare(`INSERT OR IGNORE INTO connect_devices(id,user_id,account,name,secret_hash,created_at)
     SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM connect_devices WHERE user_id=?)<20`)
-    .bind(crypto.randomUUID(),user,email,name,body.hash,Date.now(),user).run();
-  return result.meta.changes?json({paired:true}):json({message:'Проверь список устройств или начни подключение заново.'},409);
+    .bind(deviceId,user,email,name,body.hash,Date.now(),user).run();
+  return result.meta.changes?json({paired:true,id:deviceId}):json({message:'Проверь список устройств или начни подключение заново.'},409);
 }
 
 async function deviceRequest(db,body,creator) {
@@ -156,15 +161,16 @@ async function deviceRequest(db,body,creator) {
     await db.prepare('DELETE FROM connect_devices WHERE id=?').bind(id).run();
     return json({removed:true});
   }
+  const supports=Number(body.opencode===true);
   if (body.action==='activate' && !seen) {
-    const result=await db.prepare('UPDATE connect_devices SET last_seen=? WHERE id=? AND last_seen=0 AND created_at>?')
-      .bind(Date.now(),id,Date.now()-300000).run();
+    const result=await db.prepare('UPDATE connect_devices SET last_seen=?,opencode=? WHERE id=? AND last_seen=0 AND created_at>?')
+      .bind(Date.now(),supports,id,Date.now()-300000).run();
     return result.meta.changes?json({active:true}):denied();
   }
   if (!seen || body.action!=='poll') return denied();
-  if (Date.now()-seen>60000) await db.prepare('UPDATE connect_devices SET last_seen=? WHERE id=?').bind(Date.now(),id).run();
+  if (Date.now()-seen>60000 || supports!==device.opencode) await db.prepare('UPDATE connect_devices SET last_seen=?,opencode=? WHERE id=?').bind(Date.now(),supports,id).run();
   const row=await db.prepare(`SELECT * FROM studio_connect WHERE device_id=? AND user_id=? AND state='pending'
-    AND expires_at>? ORDER BY expires_at LIMIT 1`).bind(id,user,Date.now()).first();
+    AND expires_at>? AND (engine='codex' OR ?=1) ORDER BY expires_at LIMIT 1`).bind(id,user,Date.now(),supports).first();
   if (!row) return json({idle:true});
   const guard=params({id:row.studio_id,role:row.role},row.email,creator,row.task_id);
   const receipt=token();
@@ -175,5 +181,5 @@ async function deviceRequest(db,body,creator) {
     await db.prepare("DELETE FROM studio_connect WHERE id=? AND state='pending'").bind(row.id).run();
     return json({idle:true});
   }
-  return json({receipt,prompt:row.prompt,label:row.label});
+  return json({receipt,prompt:row.prompt,label:row.label,engine:row.engine});
 }
