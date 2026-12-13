@@ -1,3 +1,4 @@
+import { checkDesk } from './desk.mjs';
 import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
 import { checkDocuments } from './documents.mjs';
@@ -16,7 +17,15 @@ const realFetch=globalThis.fetch;
 let modelCalls=0;
 const modelReply=Promise.withResolvers();
 globalThis.fetch=(url,options)=>{
+  if (String(url).startsWith('https://api.github.com/repos/owner/repo')) {
+    const sha='a'.repeat(40);
+    if (url.endsWith('owner/repo')) return Response.json({full_name:'owner/repo',private:false});
+    if (url.endsWith('pulls/17')) return Response.json({state:'closed',number:17,head:{sha}});
+    if (url.includes('check-runs')) return Response.json({total_count:1,check_runs:[{status:'completed',conclusion:'success'}]});
+    return Response.json({sha});
+  }
   if (url!=='https://api.openai.com/v1/chat/completions') return realFetch(url,options);
+  if (JSON.parse(options.body).messages.at(-1).content==='DESK_TEST') return new Response('',{status:500});
   if (JSON.parse(options.body).messages[0].content.includes('SKILL_TEST'))
     return Promise.resolve(Response.json({choices:[{message:{content:'Этап, результат и риски'}}]}));
   modelCalls++;
@@ -293,6 +302,7 @@ try {
   await secondEditor.close();
   await checkSkills(a,origin);
   await checkFlows(a,origin);
+  await checkDesk(a,origin);
   await a.goto(new URL('../dist/public/brandbook.html',import.meta.url).href);
   const colors=await a.$$eval('.tone',nodes=>nodes.map(el=>[el.querySelector('code').textContent,el.style.getPropertyValue('--tone')]));
   assert.equal(colors.length,18);

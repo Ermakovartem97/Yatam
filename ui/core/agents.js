@@ -1,3 +1,4 @@
+import { data as workspace } from './store.js';
 import { personalCatalog } from './connections.js';
 import { button, disclosure, esc, options } from './ui.js';
 import { studioEndpoint } from './studio-directory.js';
@@ -94,7 +95,7 @@ function editor(agent,{connections,providers,canSchedule},people,saved) {
       ${agent.id?button('Удалить','','data-remove-agent','quiet danger'):''}</div></div>`;
 }
 
-function controls({policy,runs,agents},personal) {
+function controls({policy,runs},personal) {
   const limits=!personal && policy?disclosure('Расходы студии',`
     <div class="agent-budget">
       <label>Запусков API в час<input data-budget type="number" min="0" max="30" value="${policy.hourly}"></label>
@@ -102,17 +103,45 @@ function controls({policy,runs,agents},personal) {
       <p class="meta">0 отключает общий API. Учитываем и неудачные попытки. Денежный лимит задай у провайдера.</p>
       ${button('Сохранить лимит','','data-policy')}
     </div>`,{description:policy.hourly+' в час · расписание '+(policy.automatic?'разрешено':'остановлено')}):'';
+  return limits+disclosure('Журнал API',`<div class="usage-filters">
+    <select data-usage-project aria-label="Проект">${options(Object.fromEntries((workspace?.projects || []).filter(p=>runs.some(r=>r.project===p.id)).map(p=>[p.id,p.name])),null,'Все проекты')}</select>
+    <select data-usage-period aria-label="Период"><option value="30">30 дней</option><option value="7">7 дней</option><option value="1">За сутки</option></select>
+    <select data-usage-kind aria-label="Результат"><option value="">Все запуски</option><option value="errors">Ошибки</option></select>
+    </div><p data-usage-total class="meta"></p><div data-jobs></div>`,
+    {description:(personal?'Твой ключ':'Ключи студии')+' · за 30 дней'});
+}
+
+function bindUsage(list,{runs,agents}) {
+  const filters=list.querySelector('.usage-filters');
+  if (!filters) return;
+  const show=()=>{
+    const [project,period,kind]=filters.querySelectorAll('select');
+    const since=Date.now()-Number(period.value)*86400000;
+    const rows=runs.filter(r=>r.started>=since && (!project.value || r.project===project.value) &&
+      (!kind.value || r.outcome && r.outcome!=='done'));
+    const price=rows.length && rows.every(r=>r.cost!=null)?Number(rows.reduce((n,r)=>n+r.cost,0).toFixed(8))+' USD':'Нет данных';
+    const tokens=rows.length && rows.every(r=>r.tokens!=null)?rows.reduce((n,r)=>n+r.tokens,0):'Нет данных';
+    list.querySelector('[data-usage-total]').textContent='Запусков '+rows.length+' · Ошибок '+rows.filter(r=>r.outcome && r.outcome!=='done').length+
+      ' · Токены · '+tokens+' · Стоимость · '+price;
+    list.querySelector('[data-jobs]').innerHTML=usageRows(rows.slice(0,40),agents)+(rows.length>40?'<small>Показаны 40 последних запусков</small>':'');
+  };
+  filters.onchange=show;
+  show();
+}
+
+function usageRows(rows,agents) {
   const labels={done:'Готово',key:'Ключ отклонён',budget:'Нет средств',model:'Нет модели',failed:'Ошибка',limit:'Лимит провайдера'};
-  const rows=runs.filter(r=>Boolean(r.shared)!==personal);
-  const log=rows.map(r=>{
+  return rows.map(r=>{
+    const task=workspace?.tasks.find(t=>t.id===r.task);
+    const project=workspace?.projects.find(p=>p.id===r.project);
     const name=agents.find(a=>a.id===r.agent)?.name || (r.agent?'Агент':'Помощник');
     const date=new Date(r.started).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     return `<div><span>${esc(name)} · ${esc(r.provider)} / ${esc(r.model)}</span>
       <span data-outcome="${esc(r.outcome)}">${labels[r.outcome] || 'Нет подтверждения'}</span>
-      <small class="meta">${date}${r.scheduled?' · по расписанию':''} · ${r.duration==null?'—':r.duration+' мс'} · ${r.tokens??'—'} ток.</small></div>`;
+      <small class="meta">${date}${r.scheduled?' · по расписанию':''} · ${r.duration==null?'—':r.duration+' мс'} · ${r.tokens??'—'} ток. · ${r.cost==null?'Нет данных':r.cost+' USD'} · ${esc(project?.name)}</small>
+      ${task?`<button class="text-btn" data-action="task" data-id="${esc(task.id)}">${esc(task.title)} →</button>`:''}</div>`;
   }).join('');
-  return limits+disclosure('Журнал API',log?`<div data-jobs>${log}</div>`:'<p class="meta">Запусков пока нет.</p>',
-    {description:(personal?'Твой ключ':'Ключи студии')+' · до 40 последних запусков за 30 дней'});
+
 }
 
 export function bindAgents(main) {
@@ -139,6 +168,7 @@ export function bindAgents(main) {
           ${personal || connections.length?'':'<p class="meta">Подключений пока нет. Можно сохранить агента на паузе. Для запуска настрой AI_CONNECTIONS на сервере.</p>'}
           ${button('＋ Добавить агента','','data-edit=""')}
           ${controls(catalog,personal)}`;
+        bindUsage(list,catalog);
         const apply=list.querySelector('[data-policy]');
         if (apply) apply.onclick=async()=>{
           const field=list.querySelector('[data-budget]');

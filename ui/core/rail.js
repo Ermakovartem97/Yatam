@@ -1,6 +1,7 @@
 import { esc } from './ui.js';
 
 const symbols=new Map([
+  ['inbox','M3 13l4-9h10l4 9v7H3zM3 13h5l2 3h4l2-3h5'],
   ['overview','M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z'],
   ['projects','M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h18'],
   ['tasks','M19 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h9M8 11l4 4 9-10'],

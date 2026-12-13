@@ -140,7 +140,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       if ((fresh || redraw) && !holdRender()) {
         redraw=false;
         render();
-        if (fresh) renderWidgets();
+        if (fresh || visibilityChanged || privilegesChanged) renderWidgets();
       }
     } catch { /* Recheck when the network returns, without replacing an open editor. */ }
     finally {

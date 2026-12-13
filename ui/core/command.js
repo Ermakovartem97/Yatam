@@ -35,6 +35,8 @@ function updateCommand(value) {
   const query=value.trim().toLocaleLowerCase('ru-RU');
   const modules=enabledModules();
   const pages=modules.map(({id,title:label})=>({kind:'route',id,label,detail:'Раздел'}));
+  if (modules.some(m=>m.id==='overview') && modules.some(m=>m.id==='tasks'))
+    pages.push({kind:'route',id:'overview',label:'Мой день',detail:'Приоритеты и помощник'});
   const records=query ? modules.flatMap(module=>module.search?.() ?? []) : [];
   commandMatches=[...pages,...records]
     .filter(result=>[result.label,result.context].join(' ').toLocaleLowerCase('ru-RU').includes(query))

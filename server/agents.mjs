@@ -41,9 +41,10 @@ export async function agents(request,env,access,email,initialCreator,userId) {
     const self=await studioPersonId(access.id,email);
     const scope=new URL(request.url).searchParams.get('log');
     const policy=scope==='studio' && access.role==='creator'?await db.prepare('SELECT ai_hourly AS hourly,ai_auto AS automatic FROM studios WHERE id=?').bind(access.id).first():null;
-    const runs=scope==='personal' || (scope==='studio' && manager)?(await db.prepare(`SELECT agent,provider,model,scheduled,started,duration,outcome,tokens,payer='studio' AS shared
+    const runs=scope==='personal' || (scope==='studio' && manager)?(await db.prepare(`SELECT agent,provider,model,scheduled,started,duration,outcome,tokens,cost,
+      CASE WHEN ? THEN task_ref END AS task,CASE WHEN ? THEN project_ref END AS project,payer='studio' AS shared
       FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?
-      ORDER BY started DESC LIMIT 40`).bind(access.id,scope==='studio'?'studio':self,Date.now()-30*86400000).all()).results:[];
+      ORDER BY started DESC`).bind(Number(!access.hiddenModules.includes('tasks')),Number(!access.hiddenModules.includes('projects')),access.id,scope==='studio'?'studio':self,Date.now()-30*86400000).all()).results:[];
     return json({policy,runs,credentials,self,canSchedule:access.role==='creator' && Boolean(env.cronReady),
       agents:await visibleAgents(db,access,email),providers:[...providers.keys()],
       connections:list.map(({alias,model,provider})=>({alias,model,provider}))});

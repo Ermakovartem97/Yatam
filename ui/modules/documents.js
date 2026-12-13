@@ -241,6 +241,11 @@ async function mount(root,id) {
     if (!root.isConnected) return;
     panel.innerHTML=editor(result.document,result.history);
     bindDocument(panel,result.document);
+    const discussion=panel.querySelector('.skill-review');
+    if (discussion && location.hash.endsWith('/discussion')) {
+      discussion.open=true;
+      discussion.scrollIntoView({block:'center'});
+    }
   } catch (error) {
     panel.innerHTML=`<p role="alert">${esc(error.message)}</p>`;
   }

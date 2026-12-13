@@ -85,6 +85,34 @@ async function activity(db,repository,force,network) {
   }
 }
 
+async function reference(db,repo,ref,network) {
+  const match=/^(pull|commit)\/(\d{1,9}|[a-f0-9]{7,40})$/i.exec(ref);
+  if (!match || !(match[1]==='pull'?/^[1-9]\d{0,8}$/:/^[a-f0-9]{7,40}$/i).test(match[2])) return failure('Проверь ссылку GitHub.',400);
+  const key=repo.toLowerCase()+'/'+ref;
+  const cached=await db.prepare('SELECT payload,updated_at FROM studio_github_cache WHERE repository=?').bind(key).first();
+  if (cached && Date.now()-cached.updated_at<freshFor) return json(JSON.parse(cached.payload));
+  async function read() {
+    const {repository}=await publicRepository(repo,network);
+    const pull=match[1]==='pull';
+    const item=await githubGet(repository,(pull?'/pulls/':'/commits/')+match[2],network);
+    const sha=pull?item.head?.sha:item.sha;
+    if (!/^[a-f0-9]{40,64}$/i.test(sha)) throw new GitHubResponseError(404);
+    const runs=await githubGet(repository,'/commits/'+sha+'/check-runs?per_page=100',network).catch(()=>null);
+    const checks=runs?.check_runs ?? [];
+    const state=checks.some(c=>['failure','cancelled','timed_out','action_required','startup_failure'].includes(c.conclusion))?'failed':
+      checks.some(c=>c.status!=='completed')?'running':
+      checks.length && checks.every(c=>['success','skipped','neutral'].includes(c.conclusion)) && checks.some(c=>c.conclusion==='success') &&
+        runs.total_count<=checks.length?'passed':'unknown';
+    const result={repository,state,status:pull?parsePullRequests([item])[0]?.status:'commit',updatedAt:Date.now()};
+    await db.prepare('INSERT OR REPLACE INTO studio_github_cache(repository,payload,updated_at) VALUES(?,?,?)')
+      .bind(key,JSON.stringify(result),result.updatedAt).run();
+    return result;
+  }
+  if (!inFlight.has(key)) inFlight.set(key,read().finally(()=>inFlight.delete(key)));
+  try { return json(await inFlight.get(key)); }
+  catch (e) { return failure('Не удалось проверить ссылку GitHub.',e.status || 503); }
+}
+
 export async function projectGitHubRoute(request,url,db,email,network=fetch,initialCreator='') {
   if (!['GET','POST'].includes(request.method)) return failure('Метод недоступен.',405);
   const studio=url.searchParams.get('studio'), projectId=url.searchParams.get('project');
@@ -99,6 +127,10 @@ export async function projectGitHubRoute(request,url,db,email,network=fetch,init
   if (row && row.project_index===null) return failure('Проект не найден.',404);
   if (request.method==='GET') {
     const repository=githubRepository(row?.repository);
+    if (repository && url.searchParams.has('ref')) {
+      if (access.hiddenModules.includes('tasks')) return failure('Задачи отключены.',403);
+      return reference(db,repository,url.searchParams.get('ref'),network);
+    }
     return repository ? activity(db,repository,url.searchParams.get('refresh')==='1',network) :
       failure('К проекту пока не привязан репозиторий.',404);
   }

@@ -1465,8 +1465,11 @@ test('1.4 · навыки, бюджет, MCP, версии, отзыв, согл
   assert.doesNotMatch(calls.at(-1).messages.at(-1).content,/после/);
   const discussion=await (await call(path+'skills&document='+shared,'member')).json();
   assert.equal(discussion.discussion[0].proposal,'Новый текст');
+  const inbox=async()=> (await (await call(path+'desk&day=2026-12-14','member')).json()).items;
+  assert.equal((await inbox())[0].route,'documents/'+shared+'/discussion');
   const apply={action:'apply',result:answer.id};
   assert.ok((await ask(apply,'member')).ok);
+  assert.deepEqual(await inbox(),[]);
   assert.equal((await ask(apply)).status,409);
   const read=async()=> (await (await call(path+'documents&id='+shared)).json()).document;
   assert.equal((await read()).body,'До Новый текст после');
@@ -1549,7 +1552,7 @@ async function flowSetup(t,network=async()=>assert.fail('unexpected API')) {
 }
 
 test('1.5 · согласие, расписание, повтор события и публикация документа',async t=>{
-  const {db,api,list,due,cron}=await flowSetup(t);
+  const {db,call,api,list,due,cron}=await flowSetup(t);
   for (const role of ['admin','viewer','member']) assert.equal((await api(flowDraft,role)).status,403);
   const preview=await (await api({...flowDraft,action:'preview'})).json();
   assert.match(preview.sample,/Проверить форму/);
@@ -1564,9 +1567,13 @@ test('1.5 · согласие, расписание, повтор события
   assert.equal(item.status,'draft');
   assert.equal((await db.prepare('SELECT count(*) n FROM flow_runs').first()).n,1);
   assert.equal((await db.prepare('SELECT count(*) n FROM studio_documents').first()).n,0);
+  const drafts=async who=>(await (await call('/api/workspace?studio=main&view=desk&day=2026-12-14',who)).json()).items;
+  assert.equal((await drafts('owner'))[0].route,'flows/'+item.run);
+  assert.deepEqual(await drafts('member'),[]);
   const publish={action:'publish',id:item.run};
   assert.ok((await api(publish)).ok);
   assert.equal((await api(publish)).status,409);
+  assert.deepEqual(await drafts('owner'),[]);
   assert.equal((await db.prepare('SELECT body FROM studio_documents').first()).body,item.body);
   for (const action of ['pause','resume','stop']) assert.ok((await api({id:item.id,action})).ok);
   assert.equal((await api({id:item.id,action:'resume'})).status,409);
@@ -1668,4 +1675,66 @@ test('1.5 · остановка во время запроса, таймаут �
   assert.match(late.note,/Время/);
   assert.equal(requests,2);
   assert.equal((await api({action:'publish',id:late.run})).status,409);
+});
+
+test('1.6 · входящие, повтор сообщения, чтение, личные приоритеты, отключение источника',async t=>{
+  const {call,write,access}=await setup(t);
+  const people=(await (await call('/api/access?studio=main&view=task-assignees')).json()).assignees;
+  const person=people.find(p=>p.name==='Участник');
+  const assigned={...task,assigneeId:person.id,due:'2026-12-14'};
+  assert.ok((await write({...empty(),projects:[project],tasks:[assigned]},0,['tasks','projects'])).ok);
+  const endpoint='/api/workspace?studio=main&view=desk&day=2026-12-14';
+  const ask=(body,who='member')=>call(endpoint,who,body);
+  const read=async who=>(await ask(undefined,who)).json();
+  const comment=body=>call('/api/workspace?studio=main&view=task-comments&task=task','owner',body);
+  const mention={clientId:randomUUID(),body:'@Участник проверь'};
+  await comment(mention);
+  await comment(mention);
+  const {items}=await read();
+  assert.equal(items.length,1);
+  assert.deepEqual(Object.keys(items[0].events).sort(),['assigned','due','mention']);
+  assert.equal((await read('admin')).items.length,0);
+  assert.ok((await ask({kind:'seen',key:items[0].key,stamp:items[0].stamp})).ok);
+  assert.equal((await read()).items[0].read,true);
+  await comment({clientId:randomUUID(),body:'Ответ'});
+  const [item]=(await read()).items;
+  assert.ok(item.events.reply && !item.read);
+  await ask({kind:'mute',key:'reply',stamp:'1'});
+  assert.equal((await read()).items[0].events.reply,undefined);
+  await ask({kind:'focus',key:'task',stamp:'2026-12-14'});
+  assert.deepEqual((await read()).focus,['task']);
+  assert.deepEqual((await read('owner')).focus,[]);
+  assert.deepEqual((await (await call(endpoint.replace('12-14','12-15'),'member')).json()).focus,[]);
+  await access({action:'modules',hiddenModules:['tasks']});
+  assert.deepEqual((await read()).items,[]);
+  assert.equal((await ask(null,'stranger')).status,403);
+});
+
+test('1.6 · PR и проверки коммита не меняют задачу, ошибки API сохраняют контекст',async t=>{
+  const sha='a'.repeat(40);
+  const {call,write,workspace,access}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider:'OpenRouter',model:'test',key:'test'}}})},network:async url=>{
+    if (url.endsWith('chat/completions')) return new Response('',{status:500});
+    if (url.endsWith('/pulls/7')) return Response.json({state:'closed',number:7,head:{sha}});
+    if (url.includes('/check-runs')) return Response.json({total_count:1,check_runs:[{status:'completed',conclusion:'success'}]});
+    if (url.endsWith('/commits/'+sha)) return Response.json({sha});
+    return Response.json({full_name:'owner/repo',private:false});
+  }});
+  await write({...empty(),projects:[{...project,githubRepository:'owner/repo'}],tasks:[{...task,pullRef:'7',commitRef:sha,refRepo:'owner/repo'}]},0,['projects','tasks']);
+  const path='/api/project-github?studio=main&project=project&ref=';
+  assert.equal((await (await call(path+'pull/7')).json()).status,'closed');
+  assert.equal((await (await call(path+'commit/'+sha)).json()).state,'passed');
+  assert.equal((await call(path+'other/7')).status,400);
+  assert.equal((await (await workspace()).json()).data.tasks[0].stage,'todo');
+  const api='/api/workspace?studio=main&view=';
+  assert.equal((await call(api+'assistant','owner',{source:'task',provider:'OpenRouter',model:'test',prompt:'Тест'})).status,502);
+  const log=async()=> (await (await call(api+'agents&log=studio')).json()).runs[0];
+  const row=await log();
+  assert.equal(row.task,'task');
+  assert.equal(row.project,'project');
+  assert.equal(row.cost,null);
+  assert.ok((await (await call(api+'desk&day=2026-12-14')).json()).items[0].events.error);
+  await access({action:'modules',hiddenModules:['projects','tasks']});
+  assert.equal((await call(path+'pull/7')).status,403);
+  assert.equal((await log()).task,null);
+  assert.equal((await log()).project,null);
 });

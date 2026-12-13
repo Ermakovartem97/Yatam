@@ -1,6 +1,6 @@
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
-import { esc, uid } from '../core/ui.js';
+import { esc, uid, options } from '../core/ui.js';
 import { showTaskAvatars, taskAvatar, taskPeople } from './task-people.js';
 
 const maxSteps=50;
@@ -83,7 +83,7 @@ const commentTime=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'
 
 export function taskDiscussion() {
   return `<section class="task-detail-section" data-task-discussion>
-    <header><h3>Обсуждение</h3></header>
+    <header><h3>Обсуждение</h3>${canWork()?'<select aria-label="Упомянуть участника" data-mention hidden></select>':''}</header>
     <button type="button" class="text-btn" data-comments-older hidden>Показать предыдущие</button>
     <ol class="task-comment-list" aria-label="Комментарии"></ol>
     <p class="meta" role="status" data-comments-message>Загружаю комментарии…</p>
@@ -191,7 +191,26 @@ export function bindTaskDiscussion(form,dialog) {
   }
   setSend();
   void refresh();
-  taskPeople().then(people=>{ if (active()) { team=people; showTaskAvatars(list,team); } }).catch(()=>{});
+  taskPeople().then(people=>{
+    if (!active()) return;
+    team=people;
+    showTaskAvatars(list,team);
+    const mention=section.querySelector('[data-mention]');
+    const others=team.filter(p=>!p.self);
+    if (mention && others.length) {
+      const name=p=>p.name+(team.filter(x=>x.name===p.name).length>1?'·'+p.id.slice(0,6):'');
+      mention.hidden=false;
+      mention.innerHTML=options(Object.fromEntries(others.map(p=>[p.id,name(p)])),null,'@ Упомянуть');
+      mention.onchange=()=>{
+        const person=others.find(p=>p.id===mention.value);
+        if (!person) return;
+        draft.setRangeText('@'+name(person)+' ',draft.selectionStart,draft.selectionEnd,'end');
+        draft.dispatchEvent(new Event('input',{bubbles:true}));
+        draft.focus();
+        mention.value='';
+      };
+    }
+  }).catch(()=>{});
   const interval=setInterval(()=>{ if (!document.hidden) void refresh(); },8000);
   dialog.addEventListener('close',()=>{ clearInterval(interval); controller.abort(); },{once:true});
 }

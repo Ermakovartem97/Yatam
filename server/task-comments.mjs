@@ -38,13 +38,22 @@ export async function taskComments(request,url,db,access,email,userId,initialCre
   if (!body || body.length>2000 || typeof clientId!=='string' || !/^[0-9a-f-]{36}$/.test(clientId)) {
     return json({message:'Введи комментарий до 2000 символов.'},400);
   }
-  const author=(await studioTaskAssignees(db,access,email,userId)).find(person=>person.self);
+  const people=await studioTaskAssignees(db,access,email,userId);
+  const author=people.find(person=>person.self);
   if (!author) return json({message:'Доступ к обсуждению изменился.'},403);
-  await db.prepare(`INSERT OR IGNORE INTO studio_task_comments
+  const insert={sql:`INSERT OR IGNORE INTO studio_task_comments
     (studio_id,task_id,author_id,author_name,client_id,body,created_at)
-    SELECT ?,?,?,?,?,?,? WHERE ${studioWriteAllowed} AND ${workspaceModulesAllowed} AND ${taskExists}`)
-    .bind(access.id,task,author.id,author.name,clientId,body,Date.now(),
-      ...studioWriteParams(access,email,initialCreator),access.id,0,'["tasks"]',...taskParams(access.id,task)).run();
+    SELECT ?,?,?,?,?,?,? WHERE ${studioWriteAllowed} AND ${workspaceModulesAllowed} AND ${taskExists}`,
+    args:[access.id,task,author.id,author.name,clientId,body,Date.now(),
+      ...studioWriteParams(access,email,initialCreator),access.id,0,'["tasks"]',...taskParams(access.id,task)]};
+  const mentions=body.includes('@')?people.filter(p=>!p.self && body.split('@'+p.name).slice(1).some(rest=>
+    rest.startsWith('·'+p.id.slice(0,6)) || (/^(?:$|[\s,.!?;:])/u.test(rest) && people.filter(x=>x.name===p.name).length===1))):[];
+  if (mentions.length) {
+    await db.batch([insert,{sql:`INSERT OR IGNORE INTO comment_mentions(sequence,person)
+      SELECT c.sequence,j.value FROM studio_task_comments c,json_each(?) j
+      WHERE changes()=1 AND c.studio_id=? AND c.task_id=? AND c.author_id=? AND c.client_id=?`,
+      args:[JSON.stringify(mentions.map(p=>p.id)),access.id,task,author.id,clientId]}]);
+  } else await db.prepare(insert.sql).bind(...insert.args).run();
   const comment=await db.prepare(`SELECT sequence AS id,author_id AS authorId,author_name AS authorName,
     body,created_at AS createdAt FROM studio_task_comments WHERE studio_id=? AND task_id=? AND author_id=? AND client_id=?`)
     .bind(access.id,task,author.id,clientId).first();

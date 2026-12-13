@@ -1,3 +1,4 @@
+import { desk } from './desk.mjs';
 import { flows } from './flows.mjs';
 import { skills } from './skills.mjs';
 import { resourceServer } from './skill-resources.mjs';
@@ -90,9 +91,10 @@ export default {
       if (access.archived) {
         return json({message:'Студия удалена.'},410);
       }
-      if (request.method==='PUT' && access.role==='viewer') return json({message:'У тебя доступ только на просмотр.'},403);
+      if (request.method==='PUT' && access.role==='viewer' && !(url.pathname==='/api/workspace' && url.searchParams.get('view')==='desk')) return json({message:'У тебя доступ только на просмотр.'},403);
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
+        if (view==='desk') return await desk({db,email,userId,access},request,url);
         if (view==='flows') return await flows({db,env,email,userId,access,initialCreator},request);
         if (view==='skills' || view==='mcp') {
           if (access.role==='viewer' || access.hiddenModules.includes('skills')) return json({message:'Нет доступа к навыкам.'},403);

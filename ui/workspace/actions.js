@@ -1,3 +1,4 @@
+import { validateLinks } from '../modules/task-links.js';
 import { viewState } from './state.js';
 import { $, button, dialog, esc, main, options, uid } from '../core/ui.js';
 import { data, lookup, persist, report, saving, upsert } from '../core/store.js';
@@ -341,6 +342,8 @@ document.addEventListener('submit',async event=>{
   if (kind==='task') {
     values.title=values.title.replace(/\s+/g,' ');
     values.tags=[...new Set(values.tags.split(',').map(tag=>tag.trim()).filter(Boolean))];
+    const issue=validateLinks(values,id);
+    if (issue) { form.querySelector('[data-task-links]').open=true; return report(Error(issue)); }
     values.subtasks=readTaskSubtasks(form);
     if (form.plan) {
       const {id,indices,choices,fields,review}=form.plan;

@@ -22,15 +22,17 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
   const started=Date.now(),hour=Math.floor(started/3600000);
   const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
   const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
-  const reserve={sql:`INSERT OR IGNORE INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started)
-    SELECT ?,?,?,?,?,?,?,? WHERE ${guard}
+  const source=plan?.task ?? actor?.source ?? config.flow?.task ?? null;
+  const task=typeof source==='string' && source?await db.prepare("SELECT task_id,json_extract(payload,'$.project') AS project FROM studio_tasks WHERE studio_id=? AND task_id=?").bind(studio,source).first():null;
+  const reserve={sql:`INSERT OR IGNORE INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started,task_ref,project_ref)
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${guard}
     AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value=?)
     AND (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?)
       + COALESCE((SELECT requests FROM studio_ai_usage WHERE studio_id=? AND hour=? AND ?='studio'),0)
       < CASE WHEN ?='studio' THEN (SELECT ai_hourly FROM studios WHERE id=?) ELSE 30 END
     AND (? IS NULL OR (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=? AND agent=?)
       < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`,
-    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,...args,studio,actor?.skill?'skills':'tasks',
+    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,task?.task_id??null,task?.project||config.flow?.project||null,...args,studio,actor?.skill?'skills':'tasks',
       studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
       agent?.id??null,studio,agent?.id??null,agent?.revision??null]};
   if (config.flow) {
@@ -74,8 +76,8 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
   } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) return {error:errors.quota,status:429};
   const {answer,outcome,tokens,cost}=await generate(network,config,agent?.persona,prompt);
   const finished=Date.now();
-  const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=? WHERE id=?',
-    args:[finished-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,id]}];
+  const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=?,cost=? WHERE id=?',
+    args:[finished-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,cost??null,id]}];
   if (plan) updates.push({sql:`UPDATE studio_connect SET state=?,answer=?,finished_at=?
     WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='claimed'`,
     args:[answer?'done':'error',answer??null,finished,studio,actor.userId,plan.task,id]});
@@ -140,7 +142,7 @@ export async function assistant(request,env,access,email,initialCreator,userId) 
   if (plan!==undefined && (!plan || typeof plan.task!=='string' || !plan.task || plan.task.length>180 ||
       typeof plan.id!=='string' || !/^[a-f0-9-]{36}$/.test(plan.id) || !Number.isSafeInteger(plan.version) || plan.version<1))
     return json({message:'Открой сохранённую задачу и проверь параметры плана.'},400);
-  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan});
+  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan,source:input.source});
   if (plan && result.answer) return json({saved:true});
   return result.answer?json({answer:result.answer}):json({message:result.error},result.status);
 }

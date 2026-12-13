@@ -25,7 +25,7 @@ const picks=keys=>`<div class="skill-cards">${keys.map(k=>`<button data-route="f
 
 function draft(r) {
   const task=r.config.output==='task';
-  return `<details class="flow-draft"><summary>${r.published?'Опубликовано':r.status==='review'?'Проверь вручную':'Черновик'} · ${task?'Задача':'Документ'}</summary>
+  return `<details class="flow-draft" data-run="${esc(r.run || r.id)}"><summary>${r.published?'Опубликовано':r.status==='review'?'Проверь вручную':'Черновик'} · ${task?'Задача':'Документ'}</summary>
     <pre>${esc(task?r.body.slice(0,1000):r.body)}</pre>
     ${task && r.body.length>1000?'<p class="meta">В описание войдут первые 1 000 символов, показанные выше.</p>':''}
     ${r.published?routeLink(task?'К задачам':'Открыть документ',task?'tasks':'documents/'+r.run):
@@ -161,6 +161,10 @@ async function mount(panel,trigger) {
   }
   if (result.items.some(r=>r.state==='running') && !editing) {
     setTimeout(()=>{if (panel.isConnected && !panel.querySelector('details[open]')) render();},4000);
+  }
+  if (trigger && !editing) {
+    const target=[...panel.querySelectorAll('[data-run]')].find(el=>el.dataset.run===trigger);
+    if (target) { target.open=true; target.scrollIntoView({block:'center'}); }
   }
   if (editing) return configure(panel,trigger,result,report);
   panel.onclick=async e=>{
