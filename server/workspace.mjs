@@ -1,4 +1,4 @@
-import { connect, connectClient } from './connect.mjs';
+import { connect, connectClient, devices } from './connect.mjs';
 import { personalConnections } from './personal-connections.mjs';
 import { headers, json } from './http.mjs';
 import { changeStudioAccess, createStudio, getStudioAccess, initialStudioId, listStudios,
@@ -42,6 +42,7 @@ export default {
           return json({ message: 'Ожидался JSON.' }, 415);
         }
       }
+      if (url.pathname==='/api/profile' && url.searchParams.get('view')==='devices') return await devices(request,db,userId,email);
       if (url.pathname==='/api/profile' && url.searchParams.get('view')==='connections') return await personalConnections(request,env,userId);
       if (url.pathname==='/api/profile') return await personalProfile(request,db,userId,env.STUDIO_GITHUB_PROFILE);
       if (url.pathname==='/api/studios') {

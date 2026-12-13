@@ -8,3 +8,4 @@ dist/
 .openai/
 .vercel/
 node_modules/
+/connect/YatamConnect.exe

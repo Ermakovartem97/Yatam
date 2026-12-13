@@ -16,7 +16,9 @@ export async function loadConnections(root,notice='') {
   root.dataset.request=request;
   root.innerHTML=`<header class="connections-intro"><h2>Подключения</h2>
     <p class="meta">Личные ключи для всех студий и устройств этого аккаунта. Коллеги используют свои ключи.</p></header>
+    <section class="connection" data-devices></section>
     <p class="meta connections-status" role="status">Загружаем подключения…</p>`;
+  loadDevices(root.querySelector('[data-devices]'));
   const status=root.querySelector('[role=status]');
   try {
     const {ready,providers,saved}=await personalCatalog();
@@ -86,4 +88,24 @@ export async function loadConnections(root,notice='') {
     root.insertAdjacentHTML('beforeend',button('Повторить','','data-retry'));
     root.querySelector('[data-retry]').onclick=()=>loadConnections(root);
   }
+}
+
+async function loadDevices(box,remove) {
+  box.innerHTML='<strong>Yatam Connect · Windows</strong>　<a href="https://github.com/Ermakovartem97/Yatam/tree/main/connect" target="_blank" rel="noopener">Установить ↗</a>';
+  try {
+    const path='/api/profile?view=devices';
+    if (remove) {
+      const result=await fetch(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove',id:remove})});
+      if (!result.ok) throw Error('Не удалось отключить устройство.');
+    }
+    const {devices}=await (await fetch(path)).json();
+    box.insertAdjacentHTML('beforeend',devices.map(d=>`<div class="connection-row"><div>${esc(d.name)}
+      <div class="meta">${Date.now()-d.seen<120000?'На связи':'Последняя связь · '+new Date(d.seen).toLocaleString('ru')}</div></div>
+      ${button('Отключить','','data-unpair="'+esc(d.id)+'"','danger quiet')}</div>`).join('') ||
+      '<p class="meta">Запусти приложение и подтверди привязку в браузере. Задачи можно будет отправлять из любой твоей студии.</p>');
+    box.onclick=e=>{
+      const id=e.target.closest('[data-unpair]')?.dataset.unpair;
+      if (id && confirm('Отключить компьютер и отменить его незавершённые передачи во всех студиях?')) loadDevices(box,id);
+    };
+  } catch { box.insertAdjacentHTML('beforeend','<p>Проверь связь с сервером и открой раздел снова.</p>'); }
 }

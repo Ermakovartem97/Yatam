@@ -975,3 +975,12 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .agent-model { display:grid; gap:6px; min-width:0 }
 .agent-model input { min-width:0; width:100% }
 @media (max-width:560px) { .connection { padding:12px } .connection-row > div { flex-basis:calc(100% - 55px) } }
+
+[data-assistant] [hidden] { display:none !important }
+[data-connect] { display:grid; gap:12px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--raised) }
+[data-target] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px }
+[data-target] label { min-width:0 }
+[data-target] select { width:100% }
+[data-target] p { grid-column:1/-1; margin:0; overflow-wrap:anywhere; white-space:pre-wrap }
+[data-target] [data-preview] { max-height:9em; overflow:auto }
+[data-connect] .actions { flex-wrap:wrap }

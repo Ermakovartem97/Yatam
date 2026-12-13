@@ -84,7 +84,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       agentSelect.innerHTML=options(Object.fromEntries(entries),agentSelect.value);
       function choose() {
         const local=agentSelect.value==='connect';
-        toggleConnect?.(local);
+        toggleConnect?.(local,available);
         selected=available.find(a=>a.id===agentSelect.value);
         connection=local?null:selected?.personal?{provider:selected.connection,model:selected.personalModel}:connections.find(c=>c.alias===(selected?.connection || 'default'));
         credential=selected?.personal?credentials.find(c=>c.provider===connection.provider)?.revision:undefined;
