@@ -79,6 +79,17 @@ export async function checkShell(browser,origin) {
       await page.reload();
       await page.waitForSelector('html[data-theme="'+theme+'"][data-studio-role="'+role+'"] .nav-btn');
       await page.waitForSelector('[data-task-card="one"]');
+      if (role==='creator') {
+        await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+        await page.click('.command-trigger');
+        await page.waitForSelector('#command-query:focus');
+        assert.equal(await page.$eval('dialog[open]',e=>getComputedStyle(e).animationName),'none');
+        assert.ok(await page.$eval('.command-panel',e=>e.scrollWidth<=e.clientWidth));
+        await page.keyboard.sendCharacter('нет такой записи');
+        await page.waitForSelector('#command-query:not([aria-activedescendant])');
+        await page.click('.command-panel [data-action=close]');
+        await page.emulateMediaFeatures([]);
+      }
       assert.equal(Boolean(await page.$('.nav-module-settings')),['creator','admin'].includes(role));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+' '+role+' tasks');
       hiddenModules=['tasks','projects'];

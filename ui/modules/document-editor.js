@@ -10,7 +10,7 @@ export function preview(text,editable=false) {
     }
     const task=line.match(/^- \[([ xX])\] (.*)$/);
     if (task) return `<label><input type="checkbox" data-line="${i}" ${editable?'':'disabled'} ${task[1]===' '?'':'checked'}>${esc(task[2])}</label>`;
-    if (line.startsWith('- ')) return `<p>•  ${esc(line.slice(2))}</p>`;
+    if (line.startsWith('- ')) return `<p>• ${esc(line.slice(2))}</p>`;
     return `<p>${esc(line) || '<br>'}</p>`;
   }).join('');
 }

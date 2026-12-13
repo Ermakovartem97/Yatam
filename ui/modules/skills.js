@@ -19,7 +19,7 @@ function library({versions,templates}) {
   const mine=[...new Map([...versions].reverse().map(v=>[v.id,v])).values()].reverse();
   return `<div class="skill-intro"><div><h2>От инструкции до результата</h2>
     <p>Выбери агента и документы, затем проверь запрос на примере.</p>
-    ${routeLink('01 · Подключения','profile/connections')}　${routeLink('02 · Агенты','profile/agents')}　03 · Проба навыка</div>
+    ${routeLink('01 · Подключения','profile/connections')}&emsp;${routeLink('02 · Агенты','profile/agents')}&emsp;03 · Проба навыка</div>
     <button class="button primary" data-route="skills/new">＋ Новый навык</button></div>
     ${mine.length?'<h3>Мои навыки</h3>'+cards(mine):''}
     <h3>Начать с шаблона</h3>${cards(presets)}

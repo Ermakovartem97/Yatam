@@ -66,6 +66,13 @@ export async function checkDesk(a,origin) {
   await a.setViewport({width:360,height:800});
   await a.goto(url+'#inbox');
   await a.waitForSelector('.mail-item[data-read=true]');
+  await go('[data-mark]');
+  await a.waitForSelector('.mail-item[data-read=false] [data-mark]:focus');
+  await go('[data-filter-mail=new]');
+  await go('[data-mark]');
+  await a.waitForSelector('[data-filter-mail=new]:focus');
+  await go('[data-reset-mail]');
+  assert.ok(await a.$('[data-filter-mail=all]:focus'));
   await go('[data-mail-open]');
   for (const [i,selector] of ['[data-task-assignee]','[name=stage]','[data-comment-draft]'].entries()) {
     await go('.desk-jump button:nth-child('+(i+2)+')');

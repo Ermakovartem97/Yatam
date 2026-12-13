@@ -96,7 +96,7 @@ strong, b { font-weight: 630 }
 .studio-switcher-menu section + section { margin-top: 5px; border-top: 1px solid var(--line) }
 .studio-switcher-menu h2 { padding: 5px 6px; color: var(--muted); font-size: .72rem }
 .studio-switch-item,.studio-switch-create { display: flex; justify-content: space-between; align-items: center; gap: 7px; width: 100%; padding: 5px 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink); text-align: left; font-size: .81rem; overflow-wrap: anywhere }
-.studio-switch-item small { color: var(--muted); font-size: .69rem; text-align: right }
+.studio-switch-item small { color: var(--subtle); font-size: .69rem; text-align: right }
 .studio-switch-item[aria-current],.studio-switch-item:hover,.studio-switch-create:hover { border-color: var(--line); background: var(--hover) }
 .studio-switch-create { margin-top: 4px; color: var(--purple) }
 .nav-label { color: var(--muted); font-size: .73rem; font-weight: 520; margin: 15px 8px 4px }
@@ -440,6 +440,8 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .lane-empty { padding: 12px 6px; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 7px; text-align: center; font-size: .8rem }
 .lane-add { margin-top: 6px; padding: 6px 7px; min-height: 33px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: .82rem; text-align: left }
 .board-task { position: relative; display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; padding: 12px; box-shadow: 0 1px 3px #0001; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: grab; user-select: none; overflow-wrap: anywhere }
+/* Keep cards searchable and keyboard accessible while deferring offscreen layout. */
+.task-lane-cards > .board-task { content-visibility:auto; contain-intrinsic-block-size:auto 96px }
 .board-task:hover { background: var(--hover); border-color: var(--line-strong) }
 .board-task:active,.drag-handle:active { cursor: grabbing }
 .board-task.is-dragging { opacity: .36 }
@@ -740,15 +742,31 @@ dialog:has(.task-modal) { width: min(94vw,630px); max-width: none; overflow: hid
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; min-height: 19px; padding: 1px 4px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--field); color: var(--muted); font: inherit; font-size: .68rem; white-space: nowrap }
 .command-trigger kbd { margin-left: auto }
 dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,570px) }
-.command-panel { padding: 13px }
-.command-panel h2 { margin-bottom: 8px }
-.command-panel input { width: 100%; min-height: 41px }
-.command-results { display: grid; gap: 3px; overflow: auto; max-height: min(50vh,420px); padding: 3px; margin: 8px -3px 0 }
-.command-result { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font-size: .88rem; text-align: left }
-.command-result span:first-child { overflow-wrap: anywhere; min-width: 0 }
-.command-result span:last-child { color: var(--muted); font-size: .74rem; flex: none }
-.command-result:hover,.command-result.is-current { border-color: #4d426d; background: var(--lav) }
-.command-foot { display: flex; align-items: center; gap: 5px; justify-content: end; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: .73rem }
+.command-panel { padding:16px }
+.command-panel header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px }
+.command-panel h2 { margin:0 }
+.command-panel header button { font-size:1.25rem; width:36px; height:36px }
+.command-panel input { width:100%; min-height:44px }
+.command-results { display:grid; gap:4px; overflow:auto; max-height:min(50dvh,420px); padding:4px; margin:8px -4px 0 }
+.command-result { display:flex; align-items:center; gap:12px; width:100%; min-height:40px; padding:8px 12px; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--ink); font-size:.88rem; text-align:left }
+.command-result span { flex:1; min-width:0; overflow-wrap:anywhere }
+.command-result small,.command-result svg { color:var(--muted); flex:none }
+.command-result small { max-width:40%; overflow-wrap:anywhere }
+.command-result:hover { background:var(--hover) }
+.command-result.is-current { border-color:color-mix(in srgb,var(--purple) 50%,transparent); background:var(--lav) }
+.command-result.is-current :is(svg,small) { color:var(--purple) }
+.command-foot { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-top:8px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:.75rem }
+#command-count { margin-right:auto }
+@media (max-width:560px) {
+  .command-result { min-height:44px; gap:8px; padding:8px }
+  .command-keys { display:none }
+  #command-count { font-size:.8rem }
+  dialog:has(.command-panel) { margin-top:4dvh; max-height:92dvh }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-reduce-motion]) dialog[open]:has(.command-panel) { animation:command-open 160ms ease-out }
+}
+@keyframes command-open { from { opacity:0; transform:translateY(-4px) } }
 
 @media(max-width:1120px) {
   :root { --rail-width: 177px }

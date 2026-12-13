@@ -55,3 +55,21 @@ button.widget-tile { color:var(--subtle) }
 .git-fields :is([data-pick-git],[data-git-options]) { grid-column:1/-1; min-width:0 }
 [data-git-options] label { min-width:0; display:grid; grid-template-columns:minmax(0,1fr) }
 [data-git-options]:empty { display:none }
+
+.mail-head [data-filter-mail] { display:inline-flex; align-items:center; gap:8px; min-height:36px }
+.mail-head [data-filter-mail] span { margin:0 }
+.mail-head [data-filter-mail] span:not(:empty) { font-variant-numeric:tabular-nums; background:var(--field); padding:0 4px; border-radius:4px; font-size:.75rem }
+.mail-head summary { display:flex; align-items:center; gap:8px; min-height:36px; list-style:none }
+.mail-head summary::-webkit-details-marker { display:none }
+.mail-head summary::after { content:""; width:6px; height:6px; margin:0 4px 4px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg) }
+.mail-head details[open] summary::after { transform:rotate(225deg); margin-bottom:0 }
+.mail-empty { display:grid; justify-items:center; gap:8px; padding:32px 16px; border-top:1px solid var(--line); text-align:center }
+.mail-empty p { margin:0; max-width:48ch }
+@media (max-width:560px) {
+  .mail-head .day-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100% }
+  .mail-head [data-filter-mail] { justify-content:center; min-height:44px; white-space:normal; height:auto }
+  .mail-item [data-mark] { min-height:40px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-reduce-motion]) .mail-head summary::after { transition:transform 160ms ease-out }
+}

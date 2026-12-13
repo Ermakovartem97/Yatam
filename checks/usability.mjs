@@ -64,6 +64,19 @@ export async function checkUsability(browser,origin) {
     const elapsed=performance.now()-start;
     assert.ok(elapsed<=300000);
     console.log('New studio to first persisted task with retry: '+Math.round(elapsed)+' ms');
+    await page.setViewport({width:1280,height:800});
+    const card=await page.waitForSelector('.board-task .drag-handle',{visible:true});
+    const from=await card.boundingBox();
+    const to=await (await page.$('[data-column=doing] .lane-empty')).boundingBox();
+    const saved=page.waitForResponse(r=>r.url().includes('view=task') && r.request().method()==='PUT' && r.ok());
+    await page.mouse.move(from.x+4,from.y+4);
+    await page.mouse.down();
+    await page.mouse.move(to.x+24,to.y+8,{steps:10});
+    await page.mouse.up();
+    await saved;
+    await page.reload();
+    await page.waitForSelector('[data-column=doing] .board-task-title');
+    await page.setViewport({width:360,height:720});
     await page.goto(studio+'#profile/connections');
     const sync='[data-sync-devices]:enabled';
     await page.waitForSelector(sync,{visible:true});
@@ -98,12 +111,30 @@ export async function checkLargeBoard(browser,origin) {
     await page.goto(origin+'/?studio='+id+'#tasks');
     await page.waitForSelector('[data-task-card="load9999"]');
     const ready=performance.now();
+    await page.keyboard.down('Control');
+    await page.keyboard.press('k');
+    await page.keyboard.up('Control');
+    await page.waitForSelector('#command-query:focus');
+    await page.keyboard.sendCharacter('Карточка 1000');
+    await page.waitForSelector('#command-result-1');
+    assert.equal(await page.$eval('#command-result-0 span',n=>n.textContent),'Карточка 1000');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.$eval('#command-query',n=>n.getAttribute('aria-activedescendant')),'command-result-1');
+    await page.keyboard.press('Escape');
+    const search=performance.now();
+    const last='[data-task-card="load9999"] .board-task-title';
+    await page.focus(last);
+    await page.waitForFunction(selector=>{
+      const el=document.querySelector(selector);
+      const rect=el.getBoundingClientRect();
+      return document.activeElement===el && el.contains(document.elementFromPoint(rect.x+8,rect.y+8));
+    },{},last);
     await page.focus('[data-filter=taskSearch]');
     await page.keyboard.sendCharacter('Карточка 10000');
     await page.waitForFunction(()=>document.querySelectorAll('[data-task-card]').length===1);
     await page.click('[data-task-card="load9999"] .board-task-title');
     await page.waitForSelector('dialog textarea[name=title]');
     assert.equal(await page.$eval('dialog textarea[name=title]',e=>e.value),'Карточка 10000');
-    console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-ready)+' ms');
+    console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-search)+' ms, global search and keyboard '+Math.round(search-ready)+' ms');
   } finally { await page.close(); }
 }

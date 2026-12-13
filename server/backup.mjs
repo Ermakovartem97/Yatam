@@ -45,6 +45,8 @@ export async function downloadBackup(request,db,access,email,creator) {
 
 function validData(data) {
   return ['tasks','ideas','projects','services','transactions'].every(key=>Array.isArray(data?.[key]) &&
+    // Legacy IDs may contain Unicode. Only the original ASCII control range is excluded.
+    // eslint-disable-next-line no-control-regex
     data[key].every(item=>item && typeof item.id==='string' && item.id.length>0 && item.id.length<=180 && !/[<>"'\x00-\x1f]/.test(item.id))) &&
     data.models && typeof data.models==='object' && !Array.isArray(data.models) &&
     validRelationData(data) && !data.tasks.some(invalidSubtasks);
