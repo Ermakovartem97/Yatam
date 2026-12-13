@@ -1036,3 +1036,20 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 
 [data-job-active] :is([data-own-key],[data-instructions],[data-report]) { display:none }
 [data-outcome=error] { color:var(--red) }
+
+[data-materials] .disclosure-body,[data-plan-journal] .disclosure-body { font-size:.86rem; overflow-wrap:anywhere; color:var(--subtle) }
+.plan-sources { display:grid; gap:4px; max-height:220px; overflow:auto }
+.plan-sources label { display:flex; gap:8px; padding:8px; cursor:pointer; border-radius:6px; white-space:pre-wrap; font-weight:400 }
+.plan-sources label:hover { background:var(--hover) }
+.plan-sources label:has(:checked) { background:var(--lav) }
+.plan-sources input[type=checkbox] { width:16px; height:16px; min-height:0; flex:none; margin:2px 0; accent-color:var(--purple) }
+.plan-sources strong { display:block; margin-bottom:4px; color:var(--purple) }
+[data-review] .plan-field { border:1px solid var(--line); font-weight:400; line-height:1.55 }
+.plan-field > span { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:4px 10px; min-width:0 }
+.plan-field strong,.plan-field small:last-child { grid-column:1/-1 }
+.plan-field span span,.plan-sources span { min-width:0; white-space:pre-wrap }
+.plan-field span span { max-height:9em; overflow:auto }
+@media(max-width:520px) { .plan-field > span { grid-template-columns:minmax(0,1fr); gap:1px } }
+.plan-field small { display:block; margin-top:2px; font-size:.78rem; color:var(--muted) }
+.plan-field small:nth-of-type(2) { color:var(--green) }
+[data-plan-journal] [data-jobs] { max-height:300px }

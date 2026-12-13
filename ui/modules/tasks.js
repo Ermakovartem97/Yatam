@@ -1,3 +1,4 @@
+import { bindPlanJournal, journalPanel } from '../core/plan-tools.js';
 import { parseTasks } from './task-csv.js';
 import { assistantPanel, bindAssistant } from '../core/assistant.js';
 import { data, lookup, persist, report, saving } from '../core/store.js';
@@ -352,6 +353,7 @@ function openTaskDialog(task,project,stage) {
       </details>
       ${task.id ? recordLinksPanel('tasks',task.id) : ''}
       ${task.id && canWork() ? assistantPanel('',true) : ''}
+      ${task.id ? journalPanel : ''}
       ${task.id ? taskDiscussion() : ''}
     </div>
     <p class="dialog-error task-modal-error" role="alert" hidden></p>
@@ -368,6 +370,7 @@ function openTaskDialog(task,project,stage) {
   void bindAssigneeField(form);
   bindTaskSubtasks(form);
   bindTaskDiscussion(form,dialog);
+  bindPlanJournal(form);
   const assistant=form.querySelector('[data-assistant]');
   if (assistant) bindAssistant(assistant,[],form);
   if (isEdit) form.elements.title.addEventListener('input',()=>{

@@ -1,4 +1,4 @@
-import { proposedSteps } from './plans.mjs';
+import { planDecision, proposedFields, proposedSteps } from './plans.mjs';
 import { taskExists, taskParams } from './tasks.mjs';
 import { visibleAgents } from './agents.mjs';
 import { json } from './http.mjs';
@@ -44,7 +44,7 @@ export async function connect(request,db,access,email,userId,creator) {
       const row=await db.prepare('SELECT revision,payload FROM studio_tasks WHERE studio_id=? AND task_id=?').bind(access.id,task).first();
       if (row) {
         const card=JSON.parse(row.payload);
-        live.review={version:row.revision,changed:row.revision!==live.planRevision,
+        live.review={fields:proposedFields(live.answer,card),version:row.revision,changed:row.revision!==live.planRevision,
           existing:(card.subtasks??[]).map(s=>s.title),choices:proposedSteps(live.answer,card)};
       }
     }
@@ -55,26 +55,19 @@ export async function connect(request,db,access,email,userId,creator) {
     return json({...live,state:live?.state??'empty',history});
   }
   if (body?.action==='cancel' && typeof body.id==='string') {
-    if (body.state==='claimed' && body.api===true) {
-      const [removed]=await db.batch([
-        {sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND state='claimed'
-          AND EXISTS(SELECT 1 FROM ai_runs WHERE id=studio_connect.id) AND ${allowed}`,args:[...ids,body.id,...guard]},
-        {sql:`UPDATE connect_history SET state='cancelled' WHERE ${key} AND id=? AND changes()=1`,args:[...ids,body.id]}
-      ]);
-      return removed.rowsAffected?json({state:'empty'}):expired();
+    if (body.state!=null && typeof body.state!=='string') return expired();
+    const decision=await planDecision(access.id,email,userId,task,body.id);
+    decision.sql+=` AND (? IS NULL OR c.state=?) AND ${allowed}`;
+    decision.args.push(body.state??null,body.state??null,...guard);
+    const batch=[decision,{sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND (? IS NULL OR state=?) AND ${allowed}`,
+      args:[...ids,body.id,body.state??null,body.state??null,...guard]}];
+    if (body.api===true && body.state==='claimed' || body.reject===true && body.state==='done') {
+      batch.push({sql:`UPDATE connect_history SET state=?,ended_at=? WHERE ${key} AND id=? AND changes()=1
+        AND EXISTS(SELECT 1 FROM plan_decisions d WHERE d.job=connect_history.id AND d.decision=?)`,
+        args:[body.state==='done'?'rejected':'cancelled',Date.now(),...ids,body.id,body.state==='done'?'rejected':'cancelled']});
     }
-    if (body.reject===true && body.state==='done') {
-      const [removed]=await db.batch([
-        {sql:`DELETE FROM studio_connect WHERE ${key} AND id=? AND state='done' AND plan_revision IS NOT NULL AND ${allowed}`,
-          args:[...ids,body.id,...guard]},
-        {sql:`UPDATE connect_history SET state='rejected',ended_at=? WHERE ${key} AND id=? AND state='done' AND changes()=1`,
-          args:[Date.now(),...ids,body.id]}
-      ]);
-      return removed.rowsAffected?json({state:'empty'}):expired();
-    }
-    const result=await db.prepare(`DELETE FROM studio_connect WHERE ${key} AND id=? AND (? IS NULL OR state=?)`)
-      .bind(...ids,body.id,body.state??null,body.state??null).run();
-    return result.meta.changes?json({state:'empty'}):expired();
+    const [,removed]=await db.batch(batch);
+    return removed.rowsAffected?json({state:'empty'}):expired();
   }
   // Project files require a separate local grant. This client accepts text only.
   if (body && ['path','folder','cwd','directory','projectPath','files'].some(k=>Object.hasOwn(body,k)))

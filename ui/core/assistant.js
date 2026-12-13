@@ -1,3 +1,4 @@
+import { materialPicker } from './plan-tools.js';
 import { bindConnect, connectPanel } from './connect.js';
 import { aiRequest } from './agents.js';
 import { button, disclosure, options } from './ui.js';
@@ -14,6 +15,7 @@ export function assistantPanel(extra='',task=false) {
       <div data-report class="day-answer" hidden></div>
       ${extra}
       ${task?'<div data-intent hidden role="group" aria-label="Результат поручения"><button type="button" aria-pressed="true">Ответ</button><button type="button" aria-pressed="false">План подзадач</button></div>':''}
+      ${task?materialPicker:''}
       <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
       <p class="meta" data-provider-note>Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
       <div data-own-key hidden>

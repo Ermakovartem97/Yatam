@@ -14,8 +14,11 @@ const modelReply=Promise.withResolvers();
 globalThis.fetch=(url,options)=>{
   if (url!=='https://api.openai.com/v1/chat/completions') return realFetch(url,options);
   modelCalls++;
+  const content=JSON.parse(options.body).messages.at(-1).content;
+  assert.match(content,/Справка по проекту/);
+  assert.doesNotMatch(content,/Проверить пароль|НЕ ПЕРЕДАВАТЬ/);
   return modelReply.promise.then(()=>Response.json({
-    choices:[{message:{content:'- Сверить поля\n- Проверить перевод'}}]
+    choices:[{message:{content:'Название: Новая форма\nПриоритет: Высокий\nОписание: <b>Только предложение</b>\n- Сверить поля\n- Проверить перевод'}}]
   }));
 };
 await import('../local.mjs');
@@ -25,8 +28,8 @@ const browser=await puppeteer.launch({headless:true,pipe:true,executablePath});
 const folder=await mkdtemp(join(tmpdir(),'yatam-ci-'));
 const csv=join(folder,'tasks.csv');
 try {
-  const state={tasks:[{id:'one',title:'Alpha',stage:'todo',number:1,extra:'keep'},{id:'two',title:'Beta',stage:'todo',number:2}],
-    nextTaskNumber:3,ideas:[],projects:[],services:[],models:{},transactions:[],demo:false};
+  const state={tasks:[{id:'one',title:'Alpha',stage:'todo',number:1,extra:'keep',project:'project'},{id:'two',title:'Beta',stage:'todo',number:2}],
+    nextTaskNumber:3,ideas:[],projects:[{id:'project',name:'Проект',description:'Справка по проекту',notes:'НЕ ПЕРЕДАВАТЬ',stage:'development'}],services:[],models:{},transactions:[],demo:false};
   const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
   assert.equal(seed.status,200);
   const a=await browser.newPage(),b=await browser.newPage(),errors=[];
@@ -84,9 +87,9 @@ try {
   await a.click('main [data-action="idea-create"]');
   await a.waitForSelector('#idea-create input[name=title]',{visible:true});
   await a.type('#idea-create input[name=title]','Standalone idea');
-  const saved=a.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/workspace'));
+  const savedResponse=a.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/workspace'));
   await a.click('#idea-create button[type=submit]');
-  const response=await saved;
+  const response=await savedResponse;
   assert.equal(response.status(),200);
   assert.equal(new URL(response.url()).searchParams.get('view'),'record');
   const latest=await (await fetch(endpoint)).json();
@@ -153,6 +156,12 @@ try {
   await a.waitForSelector('dialog [data-send]:enabled',{visible:true});
   await a.click('dialog [data-intent] button:last-child');
   assert.match(await a.$eval('dialog [data-model]',el=>el.innerText),/Платит студия/);
+  await a.click('dialog [data-materials] > summary');
+  await a.waitForSelector('dialog .plan-sources input',{visible:true});
+  assert.equal(await a.$eval('dialog .plan-sources',el=>el.querySelectorAll(':checked').length),0);
+  await a.click('dialog .plan-sources input');
+  await a.click('dialog [data-insert]');
+  assert.match(await a.$eval('dialog [data-assistant] textarea',el=>el.value),/Справка по проекту/);
   await a.click('dialog [data-send]');
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('Выполняется'));
   modelReply.resolve();
@@ -162,12 +171,26 @@ try {
   await a.click('dialog [data-assistant] summary');
   await a.waitForSelector(check,{visible:true});
   await a.setViewport({width:390,height:844});
+  assert.equal(await a.$('dialog .plan-field b'),null);
+  await a.focus('dialog [data-plan-field=priority]');
+  await a.keyboard.press('Space');
   await a.focus(check);
   await a.keyboard.press('Space');
   await a.click('dialog [data-accept]');
   await a.waitForSelector('dialog[open]',{hidden:true});
   assert.equal(modelCalls,1);
   const updated=await (await fetch(endpoint)).json();
+  const saved=updated.data.tasks.find(t=>t.id==='one');
+  assert.equal(saved.priority,'high');
+  assert.equal(saved.title,'saved title');
+  assert.ok(!saved.description);
+  await edit(a,'one','saved title');
+  await a.click('dialog [data-plan-journal] > summary');
+  await a.waitForSelector('dialog [data-plan-journal] [data-outcome=accepted]',{visible:true});
+  const journalText=await a.$eval('dialog [data-plan-journal]',el=>el.innerText);
+  assert.match(journalText,/Приоритет/);
+  assert.doesNotMatch(journalText,/Только предложение|Проверить пароль|Справка по проекту/);
+  await a.keyboard.press('Escape');
   assert.deepEqual(updated.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль','Проверить перевод']);
   await a.setViewport({width:1280,height:900});
   await a.goto(origin+'/?studio=main#profile/team');

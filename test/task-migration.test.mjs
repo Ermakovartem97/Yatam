@@ -120,3 +120,22 @@ test('0022 · перенос из 1.1 не меняет документы, ар
   await run("DELETE FROM studio_workspaces WHERE studio_id='old'");
   for (const table of ['studio_records','studio_record_state']) assert.deepEqual(await rows("SELECT * FROM "+table+" WHERE studio_id='old'"),[]);
 });
+
+test('0027 · миграция и повторный запуск сохраняют личный план без переноса ответа в командный журнал',async t=>{
+  const client=createClient({url:'file::memory:'});
+  t.after(()=>client.close());
+  const run=(sql,...args)=>client.execute({sql,args});
+  await run('CREATE TABLE studio_migrations (tag TEXT PRIMARY KEY NOT NULL)');
+  for (const migration of migrations) {
+    if (migration.tag==='0027_plan_decisions') break;
+    for (const sql of migration.statements) await run(sql);
+    await run('INSERT INTO studio_migrations VALUES (?)',migration.tag);
+  }
+  await run(`INSERT INTO studio_connect(studio_id,user_id,task_id,email,role,id,state,answer,expires_at,plan_revision)
+    VALUES('main','user','test','user@example.test','member','job','done','private answer',?,1)`,Date.now()+60000);
+  const before=await run('SELECT * FROM studio_connect');
+  await migrate(client);
+  await migrate(client);
+  assert.deepEqual((await run('SELECT * FROM studio_connect')).rows,before.rows);
+  assert.deepEqual((await run('SELECT * FROM plan_decisions')).rows,[]);
+});

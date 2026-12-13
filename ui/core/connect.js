@@ -1,4 +1,5 @@
 import { aiRequest } from './agents.js';
+import { bindMaterials, fieldComparison } from './plan-tools.js';
 import { revision } from './store.js';
 import { button, esc, options } from './ui.js';
 
@@ -45,7 +46,8 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const intent=panel.querySelector('[data-intent]');
   const review=box.querySelector('[data-review]');
   const form=panel.closest('form');
-  const instruction='Составь план. Каждый шаг с критерием готовности напиши отдельной строкой с «- », до 180 символов. Без вступления.';
+  bindMaterials(panel,prompt);
+  const instruction='Составь план. Каждый шаг с критерием готовности напиши отдельной строкой с «- », до 180 символов. Если нужно, предложи изменения отдельными строками без маркеров: «Название: …», «Описание: …», «Приоритет: Высокий/Обычный/Низкий». Не дублируй текущие значения.';
   let plan=false;
   const drafts=[prompt.value];
   function choosePlan(value) {
@@ -60,6 +62,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
 
   function showReview(row) {
     intent.hidden=Boolean(row.id);
+    panel.querySelector('[data-materials]').hidden=Boolean(row.id);
     select.closest('label').hidden=Boolean(row.id);
     panel.toggleAttribute('data-job-active',Boolean(row.id));
     panel.querySelector('[data-provider-note]').hidden=local || Boolean(row.id);
@@ -71,23 +74,32 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     review.hidden=!row.review;
     review.replaceChildren();
     if (!row.review) return;
-    const {choices,existing,changed,version}=row.review;
+    const {choices,existing,changed,version,fields={}}=row.review;
     const stale=version>revision;
+    const comparison=fieldComparison(form,fields,stale);
+    const before=Object.fromEntries(Object.keys(fields).map(key=>[key,form.elements.namedItem(key)?.value]));
     review.innerHTML=`<strong>Проверка плана</strong>
+      <p class="meta">Решение попадёт в журнал команды. Полный ответ останется личным.</p>
       <p class="meta">Сейчас · ${existing.length?existing.map(esc).join(' · '):'подзадач нет'}</p>
       ${changed || stale?'<p class="plan-warning">'+(stale?'Открой задачу заново, чтобы увидеть изменения.':'Задача изменилась после запуска. Сверь план с новой версией.')+'</p>':''}
-      ${choices.length?'<p class="meta">Выбери новые подзадачи. Исполнитель останется прежним.</p>':'<p class="meta">Новых пунктов не найдено. Проверь текст ответа ниже.</p>'}
+      ${comparison}
+      ${choices.length?'<p class="meta">Выбери новые подзадачи. Исполнитель останется прежним.</p>':comparison?'':'<p class="meta">Новых пунктов не найдено. Проверь текст ответа ниже.</p>'}
       ${choices.map((title,i)=>`<label><input type="checkbox" value="${i}" ${stale?'disabled':''}><span>${esc(title)}</span></label>`).join('')}
       <div class="actions">${button('Принять и сохранить задачу','','data-accept hidden','primary')}
       ${button('На доработку','','data-revise','quiet')}</div>
       <details data-plan-answer><summary>Полный ответ</summary><div class="day-answer">${esc(row.answer)}</div></details>`;
     const accept=review.querySelector('[data-accept]');
-    const selected=()=>[...review.querySelectorAll('input:checked')].map(el=>Number(el.value));
-    review.onchange=()=>{accept.hidden=!selected().length;};
+    review.onchange=()=>{accept.hidden=!review.querySelector('input:checked');};
     accept.onclick=()=>{
-      const indices=selected();
-      if (!indices.length || stale) return;
-      form.plan={id:row.id,indices,choices,review:{id:row.id,indices,version}};
+      const indices=[...review.querySelectorAll('input:checked:not([data-plan-field])')].map(el=>Number(el.value));
+      const keys=[...review.querySelectorAll('[data-plan-field]:checked')].map(el=>el.dataset.planField);
+      if ((!indices.length && !keys.length) || stale) return;
+      if (keys.some(key=>form.elements.namedItem(key).value!==before[key])) {
+        showReview(row);
+        status.textContent='Поля изменились. Проверь сравнение ещё раз.';
+        return;
+      }
+      form.plan={id:row.id,indices,choices,fields,review:{id:row.id,indices,version,fields:keys}};
       try { form.requestSubmit(); } finally { delete form.plan; }
     };
     review.querySelector('[data-revise]').onclick=async()=>{
@@ -131,7 +143,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     const open=engine==='opencode';
     box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || '':'';
     panel.querySelector('[data-provider-note]').textContent=plan?
-      'Провайдер получит текст и инструкции. Ответ доступен тебе сутки. Команда увидит только принятые подзадачи.':
+      'Провайдер получит текст и инструкции. Ответ доступен тебе сутки. Команда увидит решение и принятые изменения.':
       'Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.';
     panel.querySelector('[data-send]').textContent=plan?'Поручить план':'Отправить запрос';
     create.textContent=linked?(plan?'Поручить план':'Передать на компьютер'):'Создать код';
@@ -166,6 +178,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       box.querySelector('[data-target]').hidden=!local || Boolean(row.id);
       if (row.id===current.id && row.state==='pending') row.code=current.code;
       current=row;
+      if (body?.action==='cancel') form.dispatchEvent(new Event('plan-closed'));
       const log=row.history || [];
       showReview(row);
       showHistory(row.ended && !row.review?[row,...log].slice(0,20):log);

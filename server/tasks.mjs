@@ -1,4 +1,4 @@
-import { checkPlan } from './plans.mjs';
+import { checkPlan, planDecision } from './plans.mjs';
 import { json } from './http.mjs';
 import { studioTaskAssignees, studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 
@@ -113,6 +113,8 @@ export async function writeTask(db,access,email,userId,creator,input) {
       // The same transaction consumes the live result, archives it and saves the task.
       batch[0].sql+=" AND EXISTS(SELECT 1 FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='done' AND expires_at>?)";
       batch[0].args.push(studio,userId,task.id,review.id,Date.now());
+      const decision=await planDecision(studio,email,userId,task.id,review.id,review);
+      add(decision.sql,...decision.args);
       add('DELETE FROM studio_connect WHERE studio_id=? AND user_id=? AND task_id=? AND id=?',studio,userId,task.id,review.id);
       add("UPDATE connect_history SET state='accepted',ended_at=? WHERE studio_id=? AND user_id=? AND id=?",Date.now(),studio,userId,review.id);
     }

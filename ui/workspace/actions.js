@@ -343,7 +343,8 @@ document.addEventListener('submit',async event=>{
     values.tags=[...new Set(values.tags.split(',').map(tag=>tag.trim()).filter(Boolean))];
     values.subtasks=readTaskSubtasks(form);
     if (form.plan) {
-      const {id,indices,choices}=form.plan;
+      const {id,indices,choices,fields,review}=form.plan;
+      for (const key of review.fields) values[key]=fields[key].after;
       if (values.subtasks.length+indices.length>50) return report(Error('В задаче может быть до 50 подзадач.'));
       for (const i of indices) values.subtasks.push({id:id+':'+i,title:choices[i],done:false});
     }

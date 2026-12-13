@@ -1191,6 +1191,11 @@ test('Поручение Connect · проверка версии, выбор ш
   const saves=await Promise.all([submit(fresh,'member',changed,2),submit(fresh,'member',changed,2)]);
   assert.deepEqual(saves.map(r=>r.status).sort(),[200,409]);
   assert.equal((await status()).history[0].state,'accepted');
+  const log=(await (await call(base+'plan-journal&task=task','viewer')).json()).entries;
+  assert.deepEqual(log.map(item=>item.decision),['accepted','rejected']);
+  assert.equal(log[0].steps,1);
+  assert.match(log[0].author,/Участник/);
+  assert.doesNotMatch(JSON.stringify(log),/example.test|Сравнить|Введение|Открыть форму/);
   const saved=(await (await workspace()).json()).data.tasks[0];
   assert.equal(saved.owner,card.owner);
   assert.equal(saved.title,changed.title);
@@ -1259,6 +1264,12 @@ test('Личный агент API · отмена во время запроса
   const final=await status();
   assert.equal(final.state,'empty');
   assert.equal(final.history[0].state,'cancelled');
+  const journal=await (await call(base+'plan-journal&task=task','owner')).json();
+  assert.equal(journal.entries.length,1);
+  assert.equal(journal.entries[0].decision,'cancelled');
+  assert.equal(journal.entries[0].version,1);
+  assert.equal(journal.entries[0].executor,'Личный агент · API');
+  assert.doesNotMatch(JSON.stringify(journal),/secret|test-only-key|Тест|Личный результат/);
   assert.equal((await call(base+'assistant','member',input)).status,409);
   assert.equal(calls,1);
 });
@@ -1284,4 +1295,57 @@ test('Поручение API · конфликт версии до оплаты 
   assert.doesNotMatch(JSON.stringify(job),/confidential|private/);
   assert.equal((await send()).status,409);
   assert.equal(calls,1);
+});
+
+test('Поля плана и командный журнал · выбор, проверка источника и приватность',async t=>{
+  const provider='OpenAI',model='sample';
+  const {call,write,workspace,access}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>Response.json({usage:{total_tokens:16},choices:[{message:{content:
+      'Название: Новое название\nОписание: Личное предложение\nПредложение: мусор\nПриоритет: Высокий\nИсполнитель: Чужой'}}]})});
+  const base='/api/workspace?studio=main&view=';
+  await write({...empty(),tasks:[task]},0,['tasks']);
+  const input={plan:{id:randomUUID(),task:'task',version:1},provider,model,prompt:'private-prompt'};
+  assert.ok((await call(base+'assistant','member',input)).ok);
+  const job=await (await call(base+'connect&task=task','member')).json();
+  assert.deepEqual(Object.keys(job.review.fields),['title','description','priority']);
+  assert.deepEqual(job.review.fields.priority,{before:'normal',after:'high'});
+  const journal=who=>call(base+'plan-journal&task=task',who);
+  assert.equal((await journal('stranger')).status,403);
+  const accept=(fields,priority)=>call(base+'task','member',{action:'update',revision:1,task:{...task,priority},
+    review:{id:job.id,indices:[],fields,version:job.review.version}});
+  assert.equal((await accept(['owner'],'high')).status,409);
+  assert.equal((await accept(['priority'],'low')).status,409);
+  assert.deepEqual((await (await journal('viewer')).json()).entries,[]);
+  assert.ok((await accept(['priority'],'high')).ok);
+  const saved=(await (await workspace()).json()).data.tasks[0];
+  assert.equal(saved.priority,'high');
+  assert.equal(saved.title,task.title);
+  assert.equal(saved.owner,task.owner);
+  const log=(await (await journal('viewer')).json()).entries;
+  assert.equal(log.length,1);
+  assert.deepEqual(log[0].fields,['priority']);
+  assert.equal(log[0].tokens,16);
+  assert.equal(log[0].revision,2);
+  assert.equal(log[0].steps,0);
+  assert.equal((await (await journal('member')).json()).entries[0].author,'Ты');
+  assert.doesNotMatch(JSON.stringify(log),/private-prompt|Личное предложение|Новое название|example.test/);
+  assert.ok((await access({action:'modules',hiddenModules:['tasks']})).ok);
+  assert.equal((await journal('viewer')).status,403);
+});
+
+test('Предложение не может перезаписать поле с живой связью',async t=>{
+  const provider='OpenAI',model='sample';
+  const {call,write,workspace}=await setup(t,{env:{...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})},
+    network:async()=>Response.json({choices:[{message:{content:'Описание: Не перезаписывать'}}]})});
+  const base='/api/workspace?studio=main&view=';
+  const linkRules=[{id:'idea-task',name:'Связать',from:'ideas',to:'tasks',fields:[{from:'description',to:'description',mode:'live'}]}];
+  const recordLinks=[{rule:'idea-task',from:{module:'ideas',id:idea.id},to:{module:'tasks',id:task.id}}];
+  assert.ok((await write({...empty(),tasks:[task],ideas:[idea],linkRules,recordLinks},0,['tasks','ideas'])).ok);
+  const input={plan:{id:randomUUID(),task:'task',version:1},provider,model,prompt:'План'};
+  assert.ok((await call(base+'assistant','member',input)).ok);
+  const job=await (await call(base+'connect&task=task','member')).json();
+  const result=await call(base+'task','member',{action:'update',revision:1,task:{...task,description:'Не перезаписывать'},
+    review:{id:job.id,indices:[],fields:['description'],version:job.review.version}});
+  assert.equal(result.status,409);
+  assert.equal((await (await workspace()).json()).revision,1);
 });

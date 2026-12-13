@@ -12,6 +12,7 @@ import { personalProfile } from './studio-profile.mjs';
 import { history } from './history.mjs';
 import { agents } from './agents.mjs';
 import { assistant } from './assistant.mjs';
+import { planJournal } from './plans.mjs';
 import { taskComments } from './task-comments.mjs';
 import { validRelationData } from '../ui/core/relation-data.js';
 import { changedWorkspaceModules } from '../ui/core/workspace-scope.js';
@@ -88,6 +89,7 @@ export default {
       if (url.pathname==='/api/workspace') {
         const view=url.searchParams.get('view');
         if (view==='connect-client') return await connectClient(request,db,initialCreator);
+        if (view==='plan-journal' && request.method==='GET') return await planJournal(db,access,email,userId,url.searchParams.get('task'));
         if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
         if (view==='page' && request.method==='GET') return await readPage(db,studioId,url);
         if (view==='backup') return await downloadBackup(request,db,access,email,initialCreator);
