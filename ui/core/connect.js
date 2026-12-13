@@ -4,15 +4,18 @@ import { button, options } from './ui.js';
 export const connectPanel=`<div data-connect hidden>
   <div data-target>
     <label>Компьютер<select data-computer></select></label>
-    <label data-program>Исполнитель<select data-engine></select></label>
     <label data-persona>Инструкции агента<select data-runner></select></label>
+    <div data-program role="group" aria-label="Программа на компьютере">
+      <button type="button" data-engine="codex" aria-pressed="true">Codex<small>ChatGPT</small></button>
+      <button type="button" data-engine="opencode" aria-pressed="false" hidden>OpenCode<small>DeepSeek Flash Free</small></button>
+    </div>
     <p class="meta" data-preview></p>
     <p class="meta" data-help></p>
   </div>
   <div class="actions">
     ${button('Создать код','','data-create-code','primary')}
     ${button('Скопировать код','','data-copy-code hidden')}
-    ${button('Проверить статус','','data-refresh-code')}
+    ${button('Обновить статус','','data-refresh-code')}
     ${button('Отменить','','data-cancel-code hidden')}
   </div>
   <div data-state class="day-answer" aria-live="polite"></div>
@@ -30,7 +33,8 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const cancel=box.querySelector('[data-cancel-code]');
   const status=box.querySelector('[data-state]');
   const computer=box.querySelector('[data-computer]');
-  const engine=box.querySelector('[data-engine]');
+  const programs=box.querySelectorAll('[data-engine]');
+  let engine='codex';
   let devices=[];
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
@@ -42,10 +46,13 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     journal.querySelector('summary').textContent='История заданий · '+items.length;
     journal.querySelector('[data-jobs]').replaceChildren(...items.map(item=>{
       const row=document.createElement('div'),label=document.createElement('span'),time=document.createElement('small');
-      label.textContent=(item.label || 'Вручную')+' · '+names[item.state];
+      const badge=document.createElement('span');
+      badge.dataset.outcome=item.state;
+      badge.textContent=names[item.state];
+      label.textContent=item.label || 'Вручную';
       time.className='meta';
-      time.textContent=date(item.ended)+(item.started?' · запуск '+date(item.started):'');
-      row.append(label,time);
+      time.textContent=date(item.ended)+(item.started && date(item.started)!==date(item.ended)?' · запуск '+date(item.started):'');
+      row.append(label,badge,time);
       return row;
     }));
   }
@@ -53,16 +60,23 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     const linked=Boolean(computer.value);
     box.querySelector('[data-persona]').hidden=box.querySelector('[data-program]').hidden=!linked;
     const available=linked && devices.find(d=>d.id===computer.value)?.opencode;
-    if (!available) engine.value='codex';
-    engine.innerHTML=options(available?{codex:'Codex · ChatGPT',opencode:'OpenCode · DeepSeek Flash Free'}:{codex:'Codex · ChatGPT'},engine.value || 'codex');
-    const open=engine.value==='opencode';
-    box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || 'Только текст задачи':'';
-    create.textContent=linked?'Поручить задачу':'Создать код';
+    if (!available) engine='codex';
+    for (const program of programs) {
+      program.hidden=program.dataset.engine==='opencode' && !available;
+      program.setAttribute('aria-pressed',String(program.dataset.engine===engine));
+    }
+    const open=engine==='opencode';
+    box.querySelector('[data-preview]').textContent=linked?agents.find(a=>a.id===runner.value)?.persona || '':'';
+    create.textContent=linked?'Передать на компьютер':'Создать код';
     box.querySelector('[data-help]').textContent=linked?
-      (open?'После подтверждения текст и инструкции получит OpenCode Zen для DeepSeek. Бесплатная модель может использовать данные для обучения. Не отправляй секреты.':'Подтверди отправку в Codex и возврат ответа на компьютере.'):
+      (open?'После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Запуск Codex и отправку ответа нужно подтвердить на компьютере.'):
       'Для работы без кодов подключи компьютер в профиле → Подключения. Для ручной передачи запусти npm run connect и введи код.';
   }
-  computer.onchange=runner.onchange=engine.onchange=describe;
+  computer.onchange=runner.onchange=describe;
+  for (const program of programs) program.onclick=()=>{
+    engine=program.dataset.engine;
+    describe();
+  };
   function watch() {
     clearTimeout(timer);
     if (!local || !['claimed','pending'].includes(current.state)) return;
@@ -124,7 +138,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     if (current.history?.[0]?.state==='unknown' && !confirm('Предыдущий запрос мог использовать лимит. Создать новое задание с отдельным расходом?')) return;
     const agent=computer.value && agents.find(a=>a.id===runner.value);
     update({action:'create',task,prompt:prompt.value,device:computer.value || undefined,
-      engine:computer.value?engine.value:'codex',agent:agent?.id,revision:agent?.revision});
+      engine,agent:agent?.id,revision:agent?.revision});
   };
   cancel.onclick=async()=>{
     if (current.state==='claimed' && !confirm('Отмена заблокирует доставку, но не остановит уже запущенную программу. Продолжить?')) return;

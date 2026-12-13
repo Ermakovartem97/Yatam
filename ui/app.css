@@ -946,7 +946,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .agent-fields { display:grid; gap:10px; min-width:0 }
 .agent-fields select, [data-agent] { max-width:100%; min-width:0; width:100% }
 .agent-fields textarea { resize:vertical; line-height:1.55 }
-.agent-persona { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; padding:9px 12px; background:var(--raised); border-left:2px solid var(--purple) }
+.agent-persona { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; padding-left:10px; border-left:2px solid var(--purple); padding:9px 12px; background:var(--raised); border-left:2px solid var(--purple) }
 [data-agent-list] .studio-member-list { margin-bottom:10px }
 [data-agent-list] .meta { margin-bottom:8px }
 
@@ -977,17 +977,36 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 @media (max-width:560px) { .connection { padding:12px } .connection-row > div { flex-basis:calc(100% - 55px) } }
 
 [data-assistant] [hidden] { display:none !important }
-[data-connect] { display:grid; gap:12px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--raised) }
-[data-target] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px }
+[data-connect] { display:grid; min-width:0; gap:12px }
+[data-program] { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr)); gap:8px }
+[data-program] button { display:flex; flex-direction:column; position:relative; padding:9px 10px 9px 12px; text-align:left; font-size:.9rem; font-weight:600; background:var(--field); border:1px solid var(--line-strong); border-radius:8px; cursor:pointer }
+[data-program] button:focus-visible { outline-offset:2px }
+[data-program] button:hover { background:var(--hover) }
+[data-program] button[aria-pressed=true] { border-color:var(--purple); background:var(--lav); color:var(--purple) }
+[data-program] button::after { content:""; position:absolute; right:10px; top:12px; width:12px; height:12px; border-radius:50%; border:1px solid var(--line-strong) }
+[data-program] button[aria-pressed=true]::after { border-color:currentColor; background:radial-gradient(circle,currentColor 40%,transparent 45%) }
+[data-program] small { display:block; margin-top:3px; font-size:.78rem; font-weight:400; color:var(--subtle) }
+[data-program]:has([aria-pressed=true][data-engine=opencode]) ~ [data-help] { color:var(--amber) }
+[data-target] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:12px }
 [data-target] label { min-width:0 }
 [data-target] select { width:100% }
 [data-target] p { grid-column:1/-1; margin:0; overflow-wrap:anywhere; white-space:pre-wrap }
 [data-target] [data-preview] { max-height:9em; overflow:auto }
+[data-preview]:empty { display:none }
 [data-connect] .actions { flex-wrap:wrap }
+[data-connect] [data-refresh-code] { color:var(--subtle); background:transparent; border-color:transparent }
+[data-connect] [data-refresh-code]:hover { background:var(--hover) }
 [data-job-log] { border-top:1px solid var(--line); padding-top:10px; font-size:.84rem }
-[data-job-log] summary { cursor:pointer; font-weight:500 }
+[data-job-log] summary { display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; font-weight:500; color:var(--subtle) }
+[data-job-log] summary:hover { color:var(--ink) }
+[data-job-log] summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 6px 3px auto }
+[data-job-log][open] summary::after { transform:rotate(225deg); margin-bottom:-3px }
 [data-jobs] { max-height:190px; overflow:auto; margin:6px 0 }
-[data-jobs]>div { display:grid; gap:3px; padding:7px 0; overflow-wrap:anywhere }
+[data-jobs]>div { display:grid; grid-template-columns:1fr fit-content(48%); gap:3px 8px; padding:8px 0; overflow-wrap:anywhere; border-top:1px solid var(--line) }
+[data-jobs] small { grid-column:1/-1; font-variant-numeric:tabular-nums }
+[data-outcome] { font-size:.78rem; color:var(--subtle); background:var(--raised); padding:2px 7px; border-radius:6px; align-self:start }
+[data-outcome=done] { color:var(--green); background:var(--mint) }
+[data-outcome=unknown],[data-outcome=declined] { color:var(--amber) }
 
 .task-comparison { width:100%; table-layout:fixed; color:var(--text); font-weight:400; margin:10px 0; font-size:.84rem }
 .task-comparison td { white-space:pre-wrap; overflow-wrap:anywhere; vertical-align:top; padding:7px; border-bottom:1px solid var(--line) }

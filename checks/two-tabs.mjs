@@ -106,8 +106,15 @@ try {
   const log=await a.$eval('dialog [data-jobs]',node=>node.innerText);
   assert.match(log,/Доставлено/);
   assert.doesNotMatch(log,/private/);
-  await a.waitForSelector('dialog [data-engine] option[value=opencode]');
-  await a.select('dialog [data-engine]','opencode');
+  const program='dialog [data-engine=opencode]';
+  await a.waitForSelector(program,{visible:true});
+  await a.setViewport({width:390,height:844});
+  await a.focus(program);
+  await a.keyboard.press('Space');
+  await a.waitForSelector(program+'[aria-pressed=true]');
+  assert.match(await a.$eval('dialog [data-help]',el=>el.innerText),/обучения/);
+  assert.ok(await a.$eval('dialog [data-connect]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<390));
+  await a.setViewport({width:1280,height:900});
   await a.click('dialog [data-create-code]');
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
   const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});
