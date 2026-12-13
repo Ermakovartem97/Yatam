@@ -1,6 +1,6 @@
 @echo off
-setlocal
 cd /d "%~dp0"
+setlocal
 set "compiler=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if /i "%~1"=="setup" goto setup
 "%compiler%" /nologo /target:winexe /codepage:65001 /optimize+ /out:YatamConnect.exe /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll Windows.cs Startup.cs
