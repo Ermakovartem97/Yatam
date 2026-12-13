@@ -1,15 +1,14 @@
+import { taskExists, taskParams } from './tasks.mjs';
 import { json } from './http.mjs';
 import { studioTaskAssignees, studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 
-const taskExists=`EXISTS (SELECT 1 FROM studio_workspaces w, json_each(w.payload,'$.tasks') task
-  WHERE w.studio_id=? AND json_extract(w.payload,task.fullkey || '.id')=?)`;
 const commentsPageSize=40;
 
 export async function taskComments(request,url,db,access,email,userId,initialCreator) {
   if (access.hiddenModules.includes('tasks')) return json({message:'Модуль задач выключен.'},403);
   const task=url.searchParams.get('task');
   if (!task || task.length>180) return json({message:'Укажи задачу.'},400);
-  const exists=await db.prepare(`SELECT 1 WHERE ${taskExists}`).bind(access.id,task).first();
+  const exists=await db.prepare(`SELECT 1 WHERE ${taskExists}`).bind(...taskParams(access.id,task)).first();
   if (!exists) return json({message:'Сначала сохрани задачу, чтобы открыть обсуждение.'},404);
 
   if (request.method==='GET') {
@@ -45,7 +44,7 @@ export async function taskComments(request,url,db,access,email,userId,initialCre
     (studio_id,task_id,author_id,author_name,client_id,body,created_at)
     SELECT ?,?,?,?,?,?,? WHERE ${studioWriteAllowed} AND ${workspaceModulesAllowed} AND ${taskExists}`)
     .bind(access.id,task,author.id,author.name,clientId,body,Date.now(),
-      ...studioWriteParams(access,email,initialCreator),access.id,0,'["tasks"]',access.id,task).run();
+      ...studioWriteParams(access,email,initialCreator),access.id,0,'["tasks"]',...taskParams(access.id,task)).run();
   const comment=await db.prepare(`SELECT sequence AS id,author_id AS authorId,author_name AS authorName,
     body,created_at AS createdAt FROM studio_task_comments WHERE studio_id=? AND task_id=? AND author_id=? AND client_id=?`)
     .bind(access.id,task,author.id,clientId).first();

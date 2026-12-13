@@ -1,3 +1,4 @@
+import { writeTask, invalidSubtasks } from './tasks.mjs';
 import { connect, connectClient, devices } from './connect.mjs';
 import { personalConnections } from './personal-connections.mjs';
 import { headers, json } from './http.mjs';
@@ -110,6 +111,9 @@ export default {
       if (new TextEncoder().encode(body).length > workspaceLimit) return json({ message: 'Сохранение превышает 3,5 МБ. Сократи объём данных и повтори.' }, 413);
       let input;
       try { input = JSON.parse(body); } catch { return json({ message: 'Неверный формат данных.' }, 400); }
+      if (url.pathname==='/api/workspace' && url.searchParams.get('view')==='task') {
+        return await writeTask(db,access,email,userId,initialCreator,input);
+      }
       const { revision, data, scope } = input ?? {};
       if (!Number.isSafeInteger(revision) || revision < 0 ||
           !['projects', 'tasks', 'ideas', 'transactions', 'services'].every(key => Array.isArray(data?.[key])) ||
@@ -120,13 +124,7 @@ export default {
         !scope.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]{0,47}$/.test(id)))) {
         return json({message:'Неверный список модулей.'},400);
       }
-      if (data.tasks.some(task=>{
-        const steps=task?.subtasks;
-        return steps!==undefined && (!Array.isArray(steps) || steps.length>50 || steps.some(step=>
-          typeof step?.id!=='string' || !step.id || step.id.length>60 || typeof step.title!=='string' ||
-          !step.title.trim() || step.title.length>180 || typeof step.done!=='boolean') ||
-          new Set(steps.map(step=>step.id)).size!==steps.length);
-      })) return json({message:'Проверь подзадачи. Можно добавить до 50 шагов.'},400);
+      if (data.tasks.some(invalidSubtasks)) return json({message:'Проверь подзадачи. Можно добавить до 50 шагов.'},400);
       const prior=await db.prepare('SELECT revision, payload FROM studio_workspaces WHERE studio_id = ?').bind(studioId).first();
       const previous=prior ? JSON.parse(prior.payload) : {
         projects:[],services:[],tasks:[],ideas:[],transactions:[],models:{},

@@ -1,12 +1,11 @@
+import { taskExists, taskParams } from './tasks.mjs';
 import { visibleAgents } from './agents.mjs';
 import { json } from './http.mjs';
 import { studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 
-const allowed=`${studioWriteAllowed} AND ${workspaceModulesAllowed} AND EXISTS (
-  SELECT 1 FROM studio_workspaces w, json_each(w.payload,'$.tasks') task
-  WHERE w.studio_id=? AND json_extract(w.payload,task.fullkey || '.id')=?)`;
+const allowed=`${studioWriteAllowed} AND ${workspaceModulesAllowed} AND ${taskExists}`;
 const params=(access,email,creator,task)=>[
-  ...studioWriteParams(access,email,creator),access.id,0,'["tasks"]',access.id,task
+  ...studioWriteParams(access,email,creator),access.id,0,'["tasks"]',...taskParams(access.id,task)
 ];
 const key='studio_id=? AND user_id=? AND task_id=?';
 const token=()=>crypto.randomUUID().replaceAll('-','');

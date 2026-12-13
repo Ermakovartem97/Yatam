@@ -289,7 +289,7 @@ const scenarios=[
   ['21. Безвозвратно удалить только выбранную студию из архива',async({db,call,write,access,workspace})=>{
     const id=randomUUID(), name='Тестовая студия';
     assert.equal((await call('/api/studios','owner',{id,name})).status,200);
-    assert.equal((await write({...empty(),projects:[project]},0,['projects'],'owner',id)).status,200);
+    assert.equal((await write({...empty(),projects:[project],tasks:[task]},0,['projects','tasks'],'owner',id)).status,200);
     assert.equal((await write({...empty(),projects:[{...project,name:'Другой сайт'}]})).status,200);
     assert.equal((await access({action:'grant',email:'admin@example.test',role:'admin'},'owner',id)).status,200);
     const invite=await call('/api/invitations','owner',{action:'create',studio:id,role:'viewer'},'POST');
@@ -311,7 +311,7 @@ const scenarios=[
     assert.equal((await workspace('owner',id)).status,403);
     const {studios}=await (await call('/api/studios')).json();
     assert.ok(!studios.some(studio=>studio.id===id));
-    for (const table of ['studio_members','studio_invitations','studio_workspaces','studio_guest_device_links']) {
+    for (const table of ['studio_members','studio_invitations','studio_workspaces','studio_tasks','studio_guest_device_links']) {
       const {count}=await db.prepare(`SELECT count(*) AS count FROM ${table} WHERE studio_id=?`).bind(id).first();
       assert.equal(count,0,table);
     }
@@ -709,4 +709,47 @@ test('Connect Windows · привязка, очередь персон, два �
   assert.equal((await client({action:'verify',code:pending.receipt})).status,409);
   assert.equal((await finish(pending.receipt)).status,409);
   assert.equal((await poll()).status,401);
+});
+
+const taskPath='/api/workspace?studio=main&view=task';
+test('Независимые карточки · параллельные сохранения, конфликт одной задачи, запреты и откат',async t=>{
+  const {db,call,write,workspace,access}=await setup(t);
+  const a={...task,title:'A',extra:{field:'значение'}}, b={...task,id:'b',title:'B',number:2};
+  const initial={...empty(),tasks:[a,b],nextTaskNumber:3,projects:[project],ideas:[idea]};
+  assert.ok((await write(initial,0,['tasks'])).ok);
+  const save=(task,revision=1,who='member')=>call(taskPath,who,{revision,action:'update',task});
+  const get=async()=> (await (await workspace()).json()).data;
+  for (const role of ['viewer','stranger']) assert.equal((await save(a,1,role)).status,403);
+  assert.equal((await save({...a,assigneeId:'bad'})).status,400);
+  assert.equal((await save({...b,subtasks:[{}]})).status,400);
+  const updates=[{...a,title:'Первая 🗒️'},{...b,title:'Вторая',stage:'done'}];
+  const responses=await Promise.all(updates.map((task,i)=>save(task,1,i?'admin':'member')));
+  assert.deepEqual(responses.map(r=>r.status),[200,200]);
+  const merged=(await Promise.all(responses.map(r=>r.json()))).find(r=>r.revision===3);
+  assert.deepEqual(merged.data,{...initial,tasks:updates});
+  assert.deepEqual(await get(),merged.data);
+  const concurrent=await Promise.all(['A1','A2'].map(title=>save({...a,title},3)));
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await write(initial,1,['tasks'])).status,409);
+  const restore=await call('/api/workspace?studio=main&view=history','owner',{revision:4,restore:1});
+  assert.ok(restore.ok);
+  assert.deepEqual(await get(),initial);
+  assert.equal((await save(b,3)).status,409);
+  assert.ok((await write({...initial,tasks:[b,a]},5,['tasks'])).ok);
+  assert.ok((await save(updates[0],6)).ok);
+  assert.deepEqual((await get()).tasks,[b,updates[0]]);
+  assert.ok((await access({action:'modules',hiddenModules:['tasks']})).ok);
+  assert.equal((await save(a,7)).status,409);
+  assert.deepEqual((await db.prepare("SELECT revision FROM studio_tasks WHERE studio_id='main' ORDER BY position").all()).results.map(r=>r.revision),[5,7]);
+});
+
+test('Одновременное создание выдаёт разные номера и сохраняет обе задачи',async t=>{
+  const {call,write,workspace}=await setup(t);
+  assert.ok((await write({...empty(),projects:[project],nextTaskNumber:1})).ok);
+  const results=await Promise.all(['a','b'].map(id=>call(taskPath,'member',{action:'create',revision:1,task:{...task,id}})));
+  assert.deepEqual(results.map(r=>r.status),[200,200]);
+  const {data}=await (await workspace()).json();
+  assert.deepEqual(data.tasks.map(t=>t.number),[1,2]);
+  assert.equal(data.nextTaskNumber,3);
+  assert.equal((await call(taskPath,'member',{action:'create',revision:1,task:{...task,id:'a'}})).status,409);
 });

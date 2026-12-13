@@ -1,3 +1,4 @@
+import { singleTaskChange } from './task-change.js';
 import { $, dialog, status } from './ui.js';
 import { canWork, studioAccess } from './studio-access.js';
 import { studioEndpoint } from './studio-directory.js';
@@ -31,8 +32,8 @@ function report(error) {
   } else showToast(message);
 }
 
-async function request(method, body) {
-  const endpoint=studioEndpoint('/api/workspace')+(method==='GET' && data?'&since='+revision:'');
+async function request(method, body,view='') {
+  const endpoint=studioEndpoint('/api/workspace')+view+(method==='GET' && data?'&since='+revision:'');
   const response = await fetch(endpoint,{
     method, cache:'no-store',
     ...(body ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {}),
@@ -66,11 +67,14 @@ async function persist(change, message='Изменения сохранены', 
   const submitters=[...document.querySelectorAll('button[type="submit"]:not(:disabled)')];
   submitters.forEach(button=>button.disabled=true);
   try {
-    const result = await request('PUT',{revision,data:payload,scope});
+    const task=singleTaskChange(storedData,payload,scope);
+    const result=task ? await request('PUT',{revision,...task},'&view=task')
+      : await request('PUT',{revision,data:payload,scope});
     if (!studioAccess.role || studioAccess.archived) return false;
     revision = result.revision;
-    data = updated;
-    storedData=structuredClone(payload);
+    storedData=result.data ?? structuredClone(payload);
+    data=result.data?structuredClone(storedData):updated;
+    if (result.data) prepareData(data);
     status.textContent = 'Сохранено';
     showToast(message);
     document.dispatchEvent(new Event('studio-committed'));
