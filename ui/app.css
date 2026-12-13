@@ -204,7 +204,16 @@ textarea { min-height: 75px; resize: vertical }
 .overview-money dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .studio-heading,.first-record { padding: clamp(14px,2vw,24px); border: 1px solid var(--line-strong); border-radius: 14px; background: radial-gradient(ellipse at 92% 20%,color-mix(in srgb,var(--purple) 17%,transparent),transparent 65%),var(--surface) }
 .studio-heading { flex-wrap: wrap; align-items: center }
-.first-record { padding-block: clamp(28px,5vw,60px) }
+.first-record { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,360px); gap: 32px; align-items: center; padding: clamp(20px,4vw,48px) }
+body:has(.first-record) .top-actions [data-action=quick] { color: var(--subtle); background: var(--raised); border-color: var(--line) }
+body:has(.first-record) .top-actions [data-action=quick]:hover { color: var(--ink); background: var(--hover) }
+.record-sample { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px #0001 }
+.record-sample > span { justify-self: start; padding: 4px 8px; border-radius: 8px; background: var(--lav); color: var(--purple); font-size: .75rem }
+.record-sample dl,.record-sample dd { margin: 0 }
+.record-sample dl div { display: flex; justify-content: space-between; gap: 12px; padding-block: 8px; border-top: 1px solid var(--line); font-size: .81rem }
+.record-sample dt { color: var(--muted) }
+.record-sample dd { color: var(--subtle); text-align: right; font-variant-numeric: tabular-nums }
+@media(max-width:920px) { .first-record { grid-template-columns: minmax(0,1fr); gap: 20px } }
 .first-record h2 { font-size: 1.3rem }
 .first-record .sub { max-width: 48ch; margin-bottom: 16px }
 .overview-date { color: var(--muted); font-size: .86rem; padding-block: 4px }

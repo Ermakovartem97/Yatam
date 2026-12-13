@@ -1,3 +1,4 @@
+import { checkShell } from './shell.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -32,6 +33,7 @@ try {
     nextTaskNumber:3,ideas:[],projects:[{id:'project',name:'Проект',description:'Справка по проекту',notes:'НЕ ПЕРЕДАВАТЬ',stage:'development'}],services:[],models:{},transactions:[],demo:false};
   const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
   assert.equal(seed.status,200);
+  await checkShell(browser,origin);
   const a=await browser.newPage(),b=await browser.newPage(),errors=[];
   for (const page of [a,b]) {
     page.setDefaultTimeout(10000);

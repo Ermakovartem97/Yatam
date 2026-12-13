@@ -117,6 +117,7 @@ function openTaskImport() {
 }
 
 function tasksPage() {
+  if (viewState.taskFilter && !lookup('projects',viewState.taskFilter)) viewState.taskFilter='';
   return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('＋ Задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
 }
 

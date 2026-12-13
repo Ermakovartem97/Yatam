@@ -1,3 +1,4 @@
+import { canWork } from '../core/studio-access.js';
 import { viewState } from '../workspace/state.js';
 import { data, lookup, persist, saving } from '../core/store.js';
 import { button, dialog, empty, esc, heading, firstRecord } from '../core/ui.js';
@@ -29,8 +30,11 @@ document.addEventListener('toggle',event=>{
 },true);
 
 function ideasPage(context,{id}) {
-  if (!data.ideas.length) return heading('Банк идей','') + firstRecord('Здесь будут идеи команды',
-    'Начни с названия. Описание, свои поля и план проверки можно добавить позже.', 'Записать идею','idea-create');
+  if (!data.ideas.length) return heading('Банк идей','') + firstRecord({
+    title:'Здесь будут идеи команды',description:'Идею можно записать одним названием. Описание, свои поля и план проверки легко добавить позже.',
+    label:'Записать идею',action:canWork() && 'idea-create',example:'Запись на консультацию',
+    details:[['Статус','На проверке'],['Как проверить','Спросить у пяти клиентов']],
+  });
   const search=viewState.ideaSearch.trim().toLocaleLowerCase('ru-RU');
   const items=data.ideas.map(idea=>resolvedRecord('ideas',idea))
     .filter(i=>!search || (i.title+' '+ideaSearchText(i)).toLocaleLowerCase('ru-RU').includes(search)).reverse();

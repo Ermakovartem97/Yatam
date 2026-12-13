@@ -1,3 +1,4 @@
+import { changeBoard } from '../workspace/board-position.js';
 import { railIcon, railLinks } from './rail.js';
 import { loadConnections } from './connections.js';
 import { data, persist } from './store.js';
@@ -72,11 +73,13 @@ export function refreshRail() {
   if (linkShortcut.hidden) delete linkShortcut.dataset.route;
   else linkShortcut.dataset.route='module-settings/'+active.id;
   const nav=$('#nav');
+  const focused=nav.contains(document.activeElement) && document.activeElement.dataset.route;
   nav.innerHTML=(enabled.length || settings ? `<div class="nav-caption"><span class="nav-label">Пространство</span>
     ${settings?`<button type="button" class="nav-module-settings" data-route="profile/modules" aria-label="Настроить модули" title="Настроить модули">${railIcon('settings')}</button>`:''}</div>`:'') + enabled.map(item=>{
     const count=item.count?.();
     return `<button class="nav-btn" title="${esc(item.title)}" data-route="${esc(item.id)}" ${active===item?'aria-current="page"':''}><span class="ico" aria-hidden="true">${railIcon(item.id,item.icon)}</span><span class="nav-title">${esc(item.title)}</span>${count===undefined?'':`<small>${esc(count)}</small>`}</button>`;
   }).join('') + railLinks(enabled,current);
+  if (focused) nav.querySelector(`[data-route="${CSS.escape(focused)}"]`)?.focus({preventScroll:true});
   const selected=nav.querySelector('[aria-current="page"]');
   if (selected && nav.scrollWidth>nav.clientWidth) {
     nav.scrollLeft=selected.offsetLeft-nav.offsetLeft+(selected.offsetWidth-nav.clientWidth)/2;
@@ -93,9 +96,7 @@ export function render() {
   const linksModule=current.page==='module-settings' && findModule(current.id);
   const active=data && !profileActive ? module ? enabled.includes(module) ? module : undefined : enabled[0] : undefined;
   const mapScroll=$('.service-map')?.scrollLeft || 0;
-  const taskResults=$('#task-results');
-  const taskScroll=taskResults && {left:taskResults.scrollLeft,top:taskResults.scrollTop};
-  const taskPageScroll=taskResults ? window.scrollY : null;
+  const restoreBoard=changeBoard(current,data && enabled.some(item=>item.id==='tasks') && !studioAccess.archived);
 
   refreshRail();
   if (setup && !location.hash) history.replaceState(null,'','#setup');
@@ -140,11 +141,7 @@ export function render() {
   }
   const serviceMap=$('.service-map');
   if (serviceMap) serviceMap.scrollLeft=mapScroll;
-  const nextResults=$('#task-results');
-  if (nextResults && taskScroll) {
-    nextResults.scrollTo(taskScroll);
-    window.scrollTo({top:taskPageScroll});
-  }
+  restoreBoard();
 }
 
 export function go(path) {
@@ -163,8 +160,6 @@ export function navigate(destination) {
   if (route().id !== destination.split('/')[1]) {
     viewState.selectedService='';
     viewState.scenario='base';
-    viewState.taskOwner='';
-    viewState.taskTag='';
   }
   go(destination);
 }

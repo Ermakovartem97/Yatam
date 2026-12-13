@@ -40,7 +40,7 @@ export function openStudioDirectory(section='') {
 }
 
 function canLeaveStudio() {
-  const draft=$('#idea-save:not(:disabled),#personal-profile[data-studio-draft]');
+  const draft=$('#idea-save:not(:disabled),#personal-profile[data-studio-draft],#model-form[data-studio-draft]');
   return !draft || window.confirm('Есть несохранённые изменения. Продолжить?');
 }
 

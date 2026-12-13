@@ -1,5 +1,6 @@
+import { canWork } from '../core/studio-access.js';
 import { data, lookup } from '../core/store.js';
-import { $, button, card, dueText, empty, esc, heading, month, monthShort, monthText, options, rub, short } from '../core/ui.js';
+import { $, button, firstRecord, card, dueText, empty, esc, heading, month, monthShort, monthText, options, rub, short } from '../core/ui.js';
 import { viewState } from '../workspace/state.js';
 import { projectOptions, projectTitle } from './projects.js';
 import { route } from '../core/navigation.js';
@@ -184,6 +185,11 @@ function incomeStatement(current,previous) {
 }
 
 function financePage() {
+  if (!data.transactions.length) return heading('Финансы','') + firstRecord({
+    title:'Доходы и расходы студии',description:'Первая операция появится в журнале и в итогах месяца. Её можно отнести к проекту или ко всей студии.',
+    label:'Добавить операцию',action:canWork() && 'transaction',example:'Итог месяца',
+    details:[['Выручка','30 000 ₽'],['Расходы','4 500 ₽'],['Результат','25 500 ₽']],
+  });
   return heading('Финансы','Месячный результат, выплаты на счёт и журнал операций.',button('＋ Операция','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
     financeContent(viewState.financeProject,true) +
     (viewState.financeProject!==undefined || viewState.financeView!=='result' ? '' : `<div class="finance-projects">${card('По проектам',data.projects.length ? `<div class="table-scroll"><table><thead><tr><th>Проект</th><th>Выручка</th><th>Расходы</th><th>Результат</th></tr></thead><tbody>${[...data.projects,{id:'',name:'Общее по студии'}].map(p=>{

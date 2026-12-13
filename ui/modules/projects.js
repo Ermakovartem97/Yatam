@@ -33,8 +33,11 @@ function projectTitle(id) { return lookup('projects',id)?.name ?? (id ? 'Про�
 function projectOptions() { return Object.fromEntries(data.projects.map(p=>[p.id,p.name])); }
 
 function projectsPage() {
-  if (!data.projects.length) return heading('Проекты','') + firstRecord('Здесь будут проекты студии',
-    'Для начала хватит названия. Репозиторий и сервисы можно подключить из карточки проекта.', 'Создать проект','project');
+  if (!data.projects.length) return heading('Проекты','') + firstRecord({
+    title:'Здесь будут проекты студии',description:'В карточке проекта собраны задачи, сервисы и репозиторий. Для начала хватит названия.',
+    label:'Создать проект',action:canWork() && 'project',example:'Сайт студии',
+    details:[['Статус','В разработке'],['Следующий шаг','Согласовать макет']],
+  });
   const visible = data.projects.filter(p=>!viewState.projectFilter || p.stage===viewState.projectFilter)
     .map(project=>resolvedRecord('projects',project));
   const filters=Object.entries({'':'Все проекты',...stages}).map(([id,label])=>`<button type="button" class="view-tab" aria-pressed="${viewState.projectFilter===id}" data-action="project-filter" data-id="${id}">${label}<span>${id ? data.projects.filter(p=>p.stage===id).length : data.projects.length}</span></button>`).join('');

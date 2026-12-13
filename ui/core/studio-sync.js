@@ -195,8 +195,16 @@ export function confirmDraftNavigation(event) {
     history.replaceState(null,'',event.oldURL);
     return false;
   }
+  const modal=dialog.open && dialog.querySelector('form');
+  if (editor(modal)) {
+    if (dirty(modal) && !window.confirm('В редакторе есть несохранённый текст. Закрыть его и перейти без сохранения?')) {
+      history.replaceState(null,'',event.oldURL);
+      return false;
+    }
+    dialog.close();
+  }
   const form=$('#studio-sync-note[data-workspace-conflict]') ?
-    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused]');
+    [...main.querySelectorAll('form')].find(item=>editor(item) && dirty(item)) : main.querySelector('form[data-studio-paused],#model-form[data-studio-draft]');
   if (!dirty(form) || window.confirm('Черновик находится в открытом редакторе. Закрыть редактор?')) return true;
   history.replaceState(null,'',event.oldURL);
   return false;
