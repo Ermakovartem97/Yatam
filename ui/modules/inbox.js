@@ -32,7 +32,7 @@ function row(r,compact=false) {
     <div><button class="row-link" ${task?`data-action="task" data-id="${esc(task.id)}"`:`data-route="${esc(r.route)}"`} data-mail-open>${esc(label)}</button>
     <div class="meta">${esc(tags.join(' · '))}${r.time?' · '+new Date(r.time).toLocaleDateString('ru-RU'):''}</div>
     ${task && !compact?taskSignals(task):''}
-    ${b?`<button class="text-btn" data-action="task" data-id="${esc(b.id)}">Открыть препятствие →</button>`:''}</div>
+    ${b?`<button class="text-btn" data-action="task" data-id="${esc(b.id)}">Открыть препятствие</button>`:''}</div>
     ${compact?'':`<button class="button quiet" data-mark>${r.read?'Вернуть в новые':'Отметить прочитанным'}</button>`}</article>`;
 }
 
@@ -65,7 +65,7 @@ async function mount(panel) {
       const jump=document.querySelector('.attention-jump');
       if (jump) {
         jump.hidden=!queue.length;
-        jump.textContent='Требует внимания · '+queue.length+' ↓';
+        jump.textContent='Требует внимания · '+queue.length;
         jump.onclick=()=>{
           panel.scrollIntoView({block:'center'});
           panel.querySelector('[data-mail-open]')?.focus({preventScroll:true});
@@ -73,7 +73,7 @@ async function mount(panel) {
       }
       const messages=queue.slice(0,4).map(r=>row(r,true)).join('');
       panel.querySelector('[data-mails]').innerHTML=messages?
-        messages+(queue.length>4?`<button class="text-btn" data-route="inbox">Ещё ${queue.length-4} во входящих →</button>`:''):
+        messages+(queue.length>4?`<button class="text-btn" data-route="inbox">Ещё ${queue.length-4} во входящих</button>`:''):
         '<div class="attention-clear"><strong>Всё разобрано</strong><p class="meta">Здесь появятся упоминания, ответы команды, ошибки и результаты на проверку.</p></div>';
       return;
     }

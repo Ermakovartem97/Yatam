@@ -11,8 +11,7 @@
 </head>
 <body class="intro-site">
   <header><a class="wordmark" href="/about.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Yatam</a>
-    <nav aria-label="О продукте"><a href="#example">Как это работает</a><a href="https://github.com/Ermakovartem97/Yatam">GitHub ↗</a></nav>
-    <a class="enter" href="/?login=1">Войти →</a>
+    <button class="example-trigger" type="button" aria-controls="example">Как это работает</button>
   </header>
   <main>
     <section class="intro-hero">
@@ -20,7 +19,7 @@
         <p class="intro-label">Рабочее пространство для небольших команд</p>
         <h1>Твоя команда<br>и ИИ-агенты<br><em>в одной студии</em></h1>
         <p>Планируй день, веди проекты и поручай задачи агентам. Проверяй результат там же, где обсуждаешь работу с командой.</p>
-        <a class="enter start" href="/?login=1">Открыть Yatam <span>→</span></a>
+        <a class="enter start" href="/?login=1">Открыть Yatam</a>
         <small>Вход по почте, через GitHub или по приглашению</small>
       </div>
       <div class="sample" id="example">
@@ -35,7 +34,7 @@
             <div class="sample-row"><i></i>Согласовать иллюстрации<small>Команда</small></div>
             <div class="sample-row selected"><i></i>Проверить форму заявки<small>Важно</small></div>
             <div class="sample-row"><i></i>Опубликовать сайт<small>После проверки</small></div>
-            <p>Выбери задачу и реши, кому её поручить.</p>
+            <p>В этом примере поручим агенту проверку формы заявки.</p>
           </section>
           <section hidden><h2>Проверить форму заявки</h2>
             <div class="sample-agent">✦　Агент по UX</div>
@@ -45,10 +44,10 @@
           <section hidden><h2>Предложенный план <span>2 шага</span></h2>
             <div class="sample-row selected"><i>✓</i>Проверить, видна ли кнопка при открытой клавиатуре</div>
             <div class="sample-row selected"><i>✓</i>Убедиться, что после сбоя введённые данные остались в форме</div>
-            <p>Отметь подходящие шаги. После подтверждения они станут подзадачами.</p>
+            <p>В задачу попадут только те шаги, которые ты подтвердишь.</p>
           </section>
         </div>
-        <div class="sample-bottom"><span>01 / 03</span><button type="button" data-next>Поручить агенту →</button></div>
+        <div class="sample-bottom"><span>01 / 03</span><button type="button" data-next>Поручить агенту</button></div>
       </div>
     </section>
     <section class="intro-flow"><h2>От идеи до запуска</h2>
@@ -56,7 +55,21 @@
       <article><span>02</span><h3>Распредели работу</h3><p>Пригласи коллег, назначь исполнителей и задай агентам инструкции и доступные материалы.</p></article>
       <article><span>03</span><h3>Проверь результат</h3><p>Разбери ответы во входящих, прими нужные изменения и проверь состояние сборки Vercel.</p></article></div>
     </section>
+    <section class="intro-faq" aria-labelledby="questions">
+      <h2 id="questions">Перед началом</h2>
+      <div>
+        <details><summary>Можно работать без ИИ?</summary>
+          <p>Да. Создай студию, выбери нужные модули и веди задачи, проекты и документы самостоятельно или с командой. Ключи ИИ для этого не нужны.</p>
+        </details>
+        <details><summary>Как пригласить коллегу без GitHub?</summary>
+          <p>В разделе «Команда» выбери роль и создай ссылку. Отправь её коллеге в любом мессенджере. Для гостевого входа достаточно открыть ссылку и ввести имя.</p>
+        </details>
+        <details><summary>Кто оплачивает работу агентов?</summary>
+          <p>Расходы зависят от подключения. Запросы по API оплачивает владелец ключа. Через Yatam Connect для Windows можно использовать Codex с лимитами своего аккаунта ChatGPT.</p>
+        </details>
+      </div>
+    </section>
   </main>
-  <footer>Yatam <a href="https://github.com/Ermakovartem97/Yatam">Код и документация ↗</a><a href="/?login=1">Перейти в студию →</a></footer>
+  <footer>Yatam <a href="https://github.com/Ermakovartem97/Yatam">Код и документация на GitHub</a></footer>
 </body>
 </html>

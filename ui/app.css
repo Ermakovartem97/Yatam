@@ -140,6 +140,7 @@ strong, b { font-weight: 630 }
 .widget-controls { display: flex; gap: 3px }
 .widget-control,.widget-add { border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted) }
 .widget-control { width: 26px; height: 26px; padding: 0 }
+.widget-control:is([data-widget-action=left],[data-widget-action=right]) { width:auto; padding-inline:4px; font-size:.75rem }
 .widget-control:disabled { cursor: default; opacity: .35 }
 .widget-control:hover:enabled,.widget-add:hover { border-color: var(--line); background: var(--hover); color: var(--ink) }
 .widget-add { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; text-align: left }

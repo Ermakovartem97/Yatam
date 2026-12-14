@@ -155,9 +155,19 @@ export async function checkWelcome(browser,origin) {
   try {
     await page.goto(origin+'/');
     await page.waitForSelector('.sample');
-    for (const width of [1366,360]) {
-      await page.setViewport({width,height:800});
+    for (const width of [1151,360]) {
+      await page.setViewport({width,height:width===1151?1261:800});
+      assert.equal((await page.$$('a[href="/?login=1"]')).length,1);
+      assert.equal((await page.$$('a[href*="github.com"]')).length,1);
+      await page.focus('.example-trigger');
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('.sample-tabs button:nth-child(2)[aria-pressed=true]:focus');
+      await page.click('.sample-tabs button:first-child');
+      await page.click('.intro-faq summary');
+      await page.waitForSelector('.intro-faq details[open] p',{visible:true});
+      await page.click('.intro-faq summary');
       for (const title of ['Сегодня','Проверить форму заявки','Предложенный план']) {
+        assert.ok(await page.$$eval('button,a',nodes=>nodes.every(n=>!/[→↗↺←]/u.test(n.textContent))));
         assert.ok(await page.$eval('.sample section:not([hidden]) h2',(e,title)=>e.textContent.startsWith(title),title));
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.focus('[data-next]');

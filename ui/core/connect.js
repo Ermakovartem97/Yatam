@@ -13,7 +13,7 @@ export const connectPanel=`<div data-connect hidden>
     </div>
     <p class="meta" data-preview></p>
     <p class="meta" data-help></p>
-    <a data-setup href="#profile/connections" target="_blank" rel="noopener">Подключить компьютер ↗</a>
+    <a data-setup href="#profile/connections" target="_blank" rel="noopener">Подключить компьютер</a>
   </div>
   <div class="actions">
     ${button('Создать код','','data-create-code','primary')}

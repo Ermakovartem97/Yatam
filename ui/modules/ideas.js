@@ -75,7 +75,7 @@ function ideaWorkflow(idea,stage) {
       ${paused || linked ? '' : button('Отложить','idea-stage','data-stage="later"','idea-pause')}</div>
     <ol class="idea-flow-steps" aria-label="Этапы идеи">${Object.entries(workflow).filter(([id])=>id!=='converted' || projects && (projectRule || linked)).map(([id,label],index)=>{
       const state=id===active ? paused?'paused':'current' : index<position?'past':'next';
-      const contents=`<span class="idea-step-dot" aria-hidden="true">${state==='past'?'✓':id==='converted'?'↗':''}</span><span>${label}</span>`;
+      const contents=`<span class="idea-step-dot" aria-hidden="true">${state==='past'?'✓':''}</span><span>${label}</span>`;
       return `<li data-state="${state}">${!paused && !linked && id!==active && id!=='converted'
         ? `<button type="button" class="idea-step" data-action="idea-stage" data-stage="${id}" aria-label="Перевести на этап «${label}»">${contents}</button>`
         : `<span class="idea-step" ${state==='current'?'aria-current="step" tabindex="-1" data-idea-stage-focus':''}>${contents}</span>`}</li>`;

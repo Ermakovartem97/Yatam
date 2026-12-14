@@ -90,8 +90,8 @@ export function profilePage(modules,requestedPanel,fromSetup) {
   const signOut=document.documentElement.dataset.hosting==='vercel' ?
     `<form action="/api/auth/logout" method="post" data-sign-out><button class="button quiet" type="submit">Выйти</button></form>` : '';
   const header=`<header class="profile-header"><div class="actions"><h1>Личный кабинет</h1>${studioAccess.role?`<span class="pill">${roleNames[studioAccess.role]}</span>`:''}</div>${signOut}</header>`;
-  const back=fromSetup?'<button type="button" class="text-btn profile-setup-back" data-route="setup">← К настройке студии</button>':
-    !selectedStudioId?'<button type="button" class="text-btn profile-setup-back" data-studio-directory>← Все студии</button>':'';
+  const back=fromSetup?'<button type="button" class="text-btn profile-setup-back" data-route="setup">К настройке студии</button>':
+    !selectedStudioId?'<button type="button" class="text-btn profile-setup-back" data-studio-directory>Все студии</button>':'';
   if (!ready) return `<section class="profile-screen">${back}${header}<section class="card profile-unavailable"><p>Не удалось загрузить личный кабинет.</p><button class="button" type="button" id="profile-retry">Повторить</button><p class="profile-error" role="alert" hidden></p></section></section>`;
   const appearance=appearanceFor(profile);
   if (canManageStudio() && (['modules','team'].includes(requestedPanel) ||

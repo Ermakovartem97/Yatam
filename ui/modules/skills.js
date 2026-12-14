@@ -13,7 +13,7 @@ const presets=[
 ].map(([id,name,instruction,question,expected])=>({id,name,instruction,question,expected}));
 
 const cards=items=>`<div class="skill-cards">${items.map(s=>`<button type="button" data-route="skills/${esc(s.id)}">
-  <small>${s.version?'Личный · v'+s.version:'Создать копию'} ↗</small><strong>${esc(s.name)}</strong><span>${esc(s.instruction)}</span></button>`).join('')}</div>`;
+  <small>${s.version?'Личный · v'+s.version:'Создать копию'}</small><strong>${esc(s.name)}</strong><span>${esc(s.instruction)}</span></button>`).join('')}</div>`;
 
 function library({versions,templates}) {
   const mine=[...new Map([...versions].reverse().map(v=>[v.id,v])).values()].reverse();
@@ -41,7 +41,7 @@ function history(results) {
 function editor(s,data,agents,saved) {
   const examples=Object.fromEntries(presets.map(p=>[p.id,p.name]));
   const versions=data.versions.filter(v=>v.id===s.id);
-  return `${routeLink('← Все навыки','skills')}
+  return `${routeLink('Все навыки','skills')}
     <div class="skill-layout"><form id="skill-editor" class="skill-pane skill-stack">
       <h2>${s.version?'Мой навык · v'+s.version:'Новый навык'}</h2>
       <label>Название<input name="name" required maxlength="60" value="${esc(s.name)}"></label>

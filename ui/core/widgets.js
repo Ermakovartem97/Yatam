@@ -68,7 +68,7 @@ export function renderWidgets() {
   $('#widget-options').innerHTML=(selected.length?`<h2>На полосе</h2><ul class="widget-picker-list">${selected.map((id,index)=>{
     const label=definitions[id];
     return `<li data-widget-row="${id}" tabindex="-1"><span>${label}</span><div class="widget-controls">
-      ${control(id,'left',`Переместить влево · ${label}`,'←',index===0)}${control(id,'right',`Переместить вправо · ${label}`,'→',index===selected.length-1)}
+      ${control(id,'left',`Переместить влево · ${label}`,'Влево',index===0)}${control(id,'right',`Переместить вправо · ${label}`,'Вправо',index===selected.length-1)}
       ${control(id,'remove',`Убрать · ${label}`,'×')}</div></li>`;
   }).join('')}</ul>`:'')+(available.length?`<h2>Добавить</h2><ul class="widget-picker-list">${available.map(id=>`<li>
     <button class="widget-add" type="button" data-widget-action="add" data-id="${id}"><span aria-hidden="true">＋</span>${definitions[id]}</button></li>`).join('')}</ul>`:'');

@@ -1,7 +1,7 @@
 import { esc } from '../core/ui.js';
 
 const labels={success:'Готово',failure:'Ошибка',error:'Ошибка',pending:'Сборка',queued:'В очереди',in_progress:'Сборка',inactive:'Неактивно',unknown:'Нет данных'};
-const external=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+const external=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
 export function releaseLine(item,repo,compact=false) {
   if (!item || compact && item.state==='unknown') return '';

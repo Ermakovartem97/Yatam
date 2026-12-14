@@ -71,7 +71,7 @@ function recentTasks(rows,pins=[],size=5) {
       ${finish?`<button type="button" class="task-toggle" data-action="finish" data-id="${esc(t.id)}"
         aria-label="Завершить задачу ${esc(t.title)}" title="Завершить задачу"></button>`:''}
       <div><button class="row-link" data-action="task" data-id="${esc(t.id)}">${esc(t.title)}</button>
-        <div class="meta">${esc(projectTitle(t.project))}${t.owner?' · '+esc(t.owner):''}</div>${taskSignals(t)}${blocking?`<button class="text-btn" data-action="task" data-id="${esc(blocking.id)}">Открыть препятствие →</button>`:''}</div>
+        <div class="meta">${esc(projectTitle(t.project))}${t.owner?' · '+esc(t.owner):''}</div>${taskSignals(t)}${blocking?`<button class="text-btn" data-action="task" data-id="${esc(blocking.id)}">Открыть препятствие</button>`:''}</div>
       <button class="day-pin" type="button" aria-label="В приоритеты дня" aria-pressed="${pins.includes(t.id)}" data-pin="${esc(t.id)}">${pins.includes(t.id)?'★':'☆'}</button>
       ${badge(today?'Сегодня':prefix+dueText(t.due),overdue || today || important?'amber':'')}
     </li>`;

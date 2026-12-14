@@ -101,7 +101,7 @@ async function loadDevices(box,remove) {
         <li><a href="https://github.com/Ermakovartem97/Yatam/archive/refs/heads/main.zip">Скачай ZIP с GitHub</a>, распакуй и запусти <code>connect\\install.cmd</code>. Тестовая сборка без подписи. Нужен .NET Framework 4.8.</li>
         <li>В Connect выбери «Подключить». Сверь код в двух окнах и подтверди аккаунт. Затем обнови список здесь.</li>
       </ol>
-      <a href="https://github.com/Ermakovartem97/Yatam/tree/main/connect" target="_blank" rel="noopener">Инструкция и OpenCode ↗</a>
+      <a href="https://github.com/Ermakovartem97/Yatam/tree/main/connect" target="_blank" rel="noopener">Инструкция и OpenCode</a>
     `,{attributes:'data-device-guide'})}`;
   const sync=box.querySelector('[data-sync-devices]');
   const guide=box.querySelector('details');

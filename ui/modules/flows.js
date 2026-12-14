@@ -21,7 +21,7 @@ const sequence=c=>c.team.map((a,i)=>esc(a?.name || (i?'Редактор':'Ана
 const charges=c=>c.calls?`Бюджет студии · до ${c.calls} запросов · порог $${c.usd}`:'Без расходов · обработка внутри Yatam';
 const ready=()=>studioAccess.role==='creator' && isModuleEnabled('tasks');
 const picks=keys=>`<div class="skill-cards">${keys.map(k=>`<button data-route="flows/${k}">
-  <strong>${templates[k][0]} ↗</strong><span>${templates[k][1]}</span></button>`).join('')}</div>`;
+  <strong>${templates[k][0]}</strong><span>${templates[k][1]}</span></button>`).join('')}</div>`;
 
 function draft(r) {
   const task=r.config.output==='task';
@@ -68,7 +68,7 @@ function editor(trigger,result) {
   const select=(name,label,values,value,placeholder)=>`<label>${label}<select name="${name}" required>${options(values,value,placeholder)}</select></label>`;
   const agents=Object.fromEntries(result.agents.map(a=>[a.id,a.name+' · '+a.provider+' / '+a.model]));
   const projects=isModuleEnabled('projects')?data.projects:[];
-  return `${routeLink('← Автоматизация','flows')}
+  return `${routeLink('Автоматизация','flows')}
     <div class="skill-layout"><form id="flow-editor" class="skill-pane skill-stack">
       <h2>${templates[trigger][0]}</h2><p class="meta">${templates[trigger][1]} Первые 40 задач, без описаний и текста переписки.</p>
       ${once?select('task','Открытая задача',Object.fromEntries(available.map(t=>[t.id,t.title])),null,'Выбери задачу'):

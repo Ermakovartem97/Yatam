@@ -139,7 +139,7 @@ function usageRows(rows,agents) {
     return `<div><span>${esc(name)} · ${esc(r.provider)} / ${esc(r.model)}</span>
       <span data-outcome="${esc(r.outcome)}">${labels[r.outcome] || 'Нет подтверждения'}</span>
       <small class="meta">${date}${r.scheduled?' · по расписанию':''} · ${r.duration==null?'—':r.duration+' мс'} · ${r.tokens??'—'} ток. · ${r.cost==null?'Нет данных':r.cost+' USD'} · ${esc(project?.name)}</small>
-      ${task?`<button class="text-btn" data-action="task" data-id="${esc(task.id)}">${esc(task.title)} →</button>`:''}</div>`;
+      ${task?`<button class="text-btn" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>`:''}</div>`;
   }).join('');
 
 }
