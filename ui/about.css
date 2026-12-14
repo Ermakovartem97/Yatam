@@ -1,13 +1,11 @@
 .intro-site { background:radial-gradient(ellipse at 82% 28%,#27253c 0,transparent 46%),#111216; color:var(--ink); line-height:1.55 }
 .intro-site>header,.intro-site>main,.intro-site>footer { width:min(1160px,91vw); margin:auto; padding:0; max-width:none }
-.intro-site>header,.intro-site>footer,.wordmark,.sample-top,.sample-tabs,.sample-row,.sample-bottom { display:flex; align-items:center; gap:16px }
-.intro-site>header,.intro-site>footer { justify-content:space-between; padding:24px 0; font-size:.9rem }
-.intro-site>header { border-bottom:1px solid var(--line) }
+.intro-site>header,.intro-site>footer,.sample-top,.sample-tabs,.sample-row,.sample-bottom { display:flex; align-items:center; gap:16px }
+.intro-site>footer { justify-content:space-between; padding:24px 0; font-size:.9rem }
+.intro-site>header { padding:24px 0; border-bottom:1px solid var(--line) }
 .intro-site a { color:var(--subtle); text-decoration:none }
 .intro-site a:hover { color:var(--purple) }
 .intro-site .wordmark { font-weight:700; font-size:1.32rem; letter-spacing:-.05em; gap:8px; color:var(--ink) }
-.example-trigger { padding:8px 12px; color:var(--subtle); background:transparent; border:1px solid var(--line-strong); border-radius:8px; font-size:.88rem }
-.example-trigger:hover { color:var(--purple); border-color:currentColor }
 .intro-site .enter { display:inline-flex; align-items:center; justify-content:center; padding:8px 16px; border:1px solid var(--line-strong); border-radius:10px; font-weight:600 }
 .intro-site .start { background:#c7c5f8; color:#24213b; padding:12px 20px; margin:24px 0 12px }
 .intro-site .start:hover { background:#dfdefe; color:#24213b }

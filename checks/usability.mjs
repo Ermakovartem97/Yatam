@@ -159,7 +159,8 @@ export async function checkWelcome(browser,origin) {
       await page.setViewport({width,height:width===1151?1261:800});
       assert.equal((await page.$$('a[href="/?login=1"]')).length,1);
       assert.equal((await page.$$('a[href*="github.com"]')).length,1);
-      await page.focus('.example-trigger');
+      assert.equal(await page.$('header button, header a'),null);
+      await page.focus('.sample-tabs button:nth-child(2)');
       await page.keyboard.press('Enter');
       await page.waitForSelector('.sample-tabs button:nth-child(2)[aria-pressed=true]:focus');
       await page.click('.sample-tabs button:first-child');

@@ -14,9 +14,3 @@ function show(index) {
 }
 tabs.forEach((tab,i)=>tab.onclick=()=>show(i));
 next.onclick=()=>show((step+1)%tabs.length);
-
-document.querySelector('.example-trigger').onclick=()=>{
-  show(step===1?2:1);
-  document.getElementById('example').scrollIntoView({block:'center'});
-  tabs[step].focus({preventScroll:true});
-};
