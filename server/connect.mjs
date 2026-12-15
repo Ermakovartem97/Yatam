@@ -144,12 +144,12 @@ export async function connectClient(request,db,creator='') {
   const receipt=claim?token():null;
   const state=claim?'claimed':body.action==='finish'?'done':body.action==='unknown'?'unknown':'declined';
   const result=await db.prepare(`UPDATE studio_connect SET state=?,token_hash=?,prompt=NULL,answer=?,expires_at=?,finished_at=?
-    WHERE token_hash=? AND state=? AND expires_at>? AND ${allowed}`)
+    WHERE token_hash=? AND state=? AND expires_at>? AND (?<>'done' OR started_at IS NOT NULL) AND ${allowed}`)
     .bind(state,claim?await digest(receipt):hash,state==='done'?answer:null,Date.now()+(claim?1800000:86400000),
-      claim?null:Date.now(),hash,claim?'pending':'claimed',Date.now(),...guard).run();
+      claim?null:Date.now(),hash,claim?'pending':'claimed',Date.now(),state,...guard).run();
   if (!result.meta.changes) {
     // A retry can acknowledge the exact same result, never replace it or extend its lifetime.
-    if (!claim && await db.prepare(`SELECT 1 FROM studio_connect WHERE token_hash=? AND started_at IS NOT NULL AND state=? AND answer IS ?
+    if (!claim && await db.prepare(`SELECT 1 FROM studio_connect WHERE token_hash=? AND state=? AND answer IS ?
         AND expires_at>? AND ${allowed}`).bind(hash,state,state==='done'?answer:null,Date.now(),...guard).first()) return json({state});
     return expired();
   }

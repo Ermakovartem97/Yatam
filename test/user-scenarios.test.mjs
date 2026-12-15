@@ -622,10 +622,19 @@ test('Connect · один код, личный ответ, отказ и пов�
   const claims=await Promise.all([1,2].map(()=>client({action:'claim',code:race.code})));
   assert.deepEqual(claims.map(r=>r.status).sort(),[200,409]);
   const winner=await claims.find(r=>r.ok).json();
-  assert.equal((await done(winner)).status,200);
   assert.equal((await done(winner)).status,409);
+  assert.ok((await client({action:'start',code:winner.receipt})).ok);
+  assert.equal((await done(winner)).status,200);
+  assert.equal((await done(winner)).status,200);
   await cancel(race.id);
+  const refusal=await claim(await start());
+  const decline=()=>client({action:'decline',code:refusal.receipt});
+  assert.ok((await decline()).ok);
+  assert.ok((await decline()).ok);
+  assert.equal((await client({action:'start',code:refusal.receipt})).status,409);
+  await cancel((await status()).id);
   const revoked=await claim(await start());
+  assert.ok((await client({action:'start',code:revoked.receipt})).ok);
   await db.prepare("UPDATE studio_members SET role='viewer' WHERE role='member'").run();
   assert.equal((await done(revoked)).status,409);
   assert.equal((await call(path,'member')).status,403);
@@ -689,6 +698,8 @@ test('Connect Windows · привязка, очередь персон, два �
   assert.equal(job.prompt,'Инструкция\n\nЗадача');
   assert.equal((await client({action:'verify',code:job.receipt})).status,200);
   const finish=receipt=>client({action:'finish',code:receipt,answer:'Готово'});
+  assert.equal((await finish(job.receipt)).status,409);
+  assert.ok((await client({action:'start',code:job.receipt})).ok);
   assert.equal((await finish(job.receipt)).status,200);
   assert.equal((await (await call(jobs,'member')).json()).answer,'Готово');
   await call(jobs,'member',{action:'cancel',id:queued.id});
@@ -1761,6 +1772,27 @@ test('1.7 · PR, сборка по SHA слияния, безопасные сс
   await access({action:'modules',hiddenModules:['projects']});
   assert.equal((await call(path+'pull/7')).status,403);
   assert.equal(calls.length,before);
+});
+
+test('GitHub · смена репозитория и отключение задач во время загрузки',async t=>{
+  const sha='a'.repeat(40);
+  const {call,write,access}=await setup(t,{network:async url=>{
+    if (url.endsWith('owner/repo')) {
+      assert.ok((await link('owner/next',1)).ok);
+      return Response.json({full_name:'owner/repo',private:false});
+    }
+    if (url.endsWith('owner/next')) return Response.json({full_name:'owner/next',private:false});
+    if (url.endsWith('/commits/'+sha)) {
+      assert.ok((await access({action:'modules',hiddenModules:['tasks']})).ok);
+      return Response.json({sha});
+    }
+    return Response.json([]);
+  }});
+  const link=(githubRepository,revision)=>write({...empty(),projects:[{...project,githubRepository}]},revision,['projects']);
+  assert.ok((await link('owner/repo',0)).ok);
+  const path='/api/project-github?studio=main&project=project';
+  assert.equal((await call(path)).status,409);
+  assert.equal((await call(path+'&ref=commit/'+sha)).status,403);
 });
 
 test('1.7 · источник GitHub через MCP, только чтение, отзыв и повторная привязка',async t=>{

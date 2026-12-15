@@ -164,21 +164,28 @@ export async function projectGitHubRoute(request,url,db,email,network=fetch,init
   const studio=url.searchParams.get('studio'), projectId=url.searchParams.get('project');
   const access=studio && projectId && await getStudioAccess(db,studio,email,initialCreator);
   if (!access?.role || access.archived || access.hiddenModules.includes('projects')) return failure('Проекты этой студии недоступны.',403);
-  const row=await db.prepare(`SELECT project.key AS project_index,
+  const readProject=()=>db.prepare(`SELECT project.key AS project_index,
     json_extract(project.value,'$.githubRepository') AS repository FROM workspace_modules workspace
     LEFT JOIN json_each(workspace.payload,'$.projects') project
       ON CASE WHEN project.type='object' THEN json_extract(project.value,'$.id') END=?
     WHERE workspace.studio_id=? LIMIT 1`).bind(projectId,studio).first();
   // The initial demo workspace is generated in the browser until its first save.
+  const row=await readProject();
   if (row && row.project_index===null) return failure('Проект не найден.',404);
   if (request.method==='GET') {
     const repository=githubRepository(row?.repository);
-    if (repository && url.searchParams.has('ref')) {
-      if (access.hiddenModules.includes('tasks')) return failure('Задачи отключены.',403);
-      return reference(db,repository,url.searchParams.get('ref'),network,env);
-    }
-    return repository ? activity(db,repository,url.searchParams.get('refresh')==='1',network,env) :
-      failure('К проекту пока не привязан репозиторий.',404);
+    if (!repository) return failure('К проекту пока не привязан репозиторий.',404);
+    const ref=url.searchParams.get('ref');
+    if (ref!==null && access.hiddenModules.includes('tasks')) return failure('Задачи отключены.',403);
+    const result=await (ref!==null ? reference(db,repository,ref,network,env) :
+      activity(db,repository,url.searchParams.get('refresh')==='1',network,env));
+    if (!result.ok) return result;
+    // The network read may be shared, but every caller needs a current grant.
+    const [current,project]=await Promise.all([getStudioAccess(db,studio,email,initialCreator),readProject()]);
+    if (!current?.role || current.archived || current.hiddenModules.includes('projects') ||
+        (ref!==null && current.hiddenModules.includes('tasks'))) return failure('Доступ к разделу изменился.',403);
+    if (githubRepository(project?.repository)!==repository) return failure('Репозиторий проекта изменился.',409);
+    return result;
   }
   if (access.role==='viewer' || request.headers.get('origin')!==url.origin) return failure('У тебя нет доступа к настройке репозитория.',403);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return failure('Ожидался JSON.',415);
