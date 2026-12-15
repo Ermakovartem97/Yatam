@@ -42,12 +42,11 @@
         <button class="button quiet studio-onboarding-profile" type="button" data-route="profile">Личный кабинет</button>
         <button class="button command-trigger" type="button" data-action="command" aria-label="Быстрый поиск" title="Быстрый поиск" aria-keyshortcuts="Control+k Meta+k"><span class="search-glyph" aria-hidden="true"></span></button>
         <span id="save-status" role="status"></span>
-        <button id="module-links-shortcut" class="button quiet" type="button" aria-label="Настроить связи модуля" hidden>Связи</button>
         <button class="button primary" type="button" data-action="quick"><span aria-hidden="true">＋</span> Создать</button>
       </div>
     </header>
     <div id="studio-sync-note" class="studio-sync-note" role="status" hidden></div>
-    <main id="main" tabindex="-1"><p>Загружаю пространство…</p></main>
+    <main id="main" tabindex="-1"><div class="loading-stack" role="status"><span class="sr-only">Загружаю пространство…</span><i></i><i></i><i></i></div></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" role="status" hidden></div>

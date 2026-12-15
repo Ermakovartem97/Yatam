@@ -3,7 +3,7 @@ import { studioAccess } from '../core/studio-access.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data } from '../core/store.js';
 import { navigate,render } from '../core/navigation.js';
-import { esc,heading,options,routeLink } from '../core/ui.js';
+import { esc,heading,options,routeLink, skeleton } from '../core/ui.js';
 
 const templates={
   week:['Итоги недели','Задачи, которые создали, изменили или обсудили за семь дней.'],
@@ -189,7 +189,7 @@ async function mount(panel,trigger) {
 export default {
   id:'flows',title:'Автоматизация',icon:'↻',
   render() {
-    return heading('Автоматизация','')+`<section class="skill-space flow-space">${ready()?'Загружаю сценарии…':
+    return heading('Автоматизация','')+`<section class="skill-space flow-space">${ready()?skeleton('Загружаю сценарии…'):
       studioAccess.role==='creator'?'Для сценариев включи модуль задач.':'Сценариями и расходами управляет создатель студии.'}</section>`;
   },
   afterRender(root,current) {

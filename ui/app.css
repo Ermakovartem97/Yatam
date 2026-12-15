@@ -152,7 +152,26 @@ strong, b { font-weight: 630 }
 #save-status:empty { display:none }
 #save-status { color: var(--muted); font-size: .77rem }
 main { max-width: 1450px; padding: 25px 25px 40px; margin: auto }
-.page-head { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 19px }
+.page-head,.profile-header {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;
+  min-height:53px; padding-bottom:12px; margin-bottom:20px; border-bottom:1px solid var(--line);
+}
+.page-head > div,.profile-header > div { min-width:0; overflow-wrap:anywhere }
+.page-head h1,.profile-header h1 { font-size:clamp(1.45rem,2.3vw,1.75rem); line-height:1.25; letter-spacing:-.035em }
+.loading-stack { display:grid; gap:12px; padding-block:8px; min-width:0 }
+.loading-stack i {
+  display:block; height:36px; border-radius:8px; background:var(--raised);
+  background:linear-gradient(100deg,var(--raised) 25%,color-mix(in srgb,var(--purple) 13%,var(--raised)) 50%,var(--raised) 75%);
+  background-size:240% 100%;
+}
+.loading-stack i:first-of-type { width:42%; height:24px }
+.loading-stack i:last-of-type { width:76% }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-reduce-motion]) .loading-stack { animation:load-in 120ms ease-out 100ms backwards }
+  :root:not([data-reduce-motion]) .loading-stack i { animation:load-sweep 1.5s ease-in-out 120ms infinite }
+}
+@keyframes load-in { from { opacity:0 } }
+@keyframes load-sweep { from { background-position:100% 0 } to { background-position:-80% 0 } }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--raised); color: var(--ink); font-size: .85rem; font-weight: 570; white-space: nowrap; text-decoration: none }
 .button:hover { background: var(--hover); border-color: #515c73 }
 .primary { background: #c7c5f8; border-color: #c7c5f8; color: #24213b }
@@ -198,8 +217,7 @@ textarea { min-height: 75px; resize: vertical }
 .overview-money { display: flex; flex-wrap: wrap; gap: 10px 32px; border-top: 1px solid var(--line-strong); margin: 14px 0 0; padding-top: 10px }
 .overview-money dt { color: var(--muted); font-size: .79rem }
 .overview-money dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums }
-.studio-heading,.first-record { padding: clamp(14px,2vw,24px); border: 1px solid var(--line-strong); border-radius: 14px; background: radial-gradient(ellipse at 92% 20%,color-mix(in srgb,var(--purple) 17%,transparent),transparent 65%),var(--surface) }
-.studio-heading { flex-wrap: wrap; align-items: center }
+.first-record { padding: clamp(14px,2vw,24px); border: 1px solid var(--line-strong); border-radius: 14px; background: radial-gradient(ellipse at 92% 20%,color-mix(in srgb,var(--purple) 17%,transparent),transparent 65%),var(--surface) }
 .first-record { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,360px); gap: 32px; align-items: center; padding: clamp(20px,4vw,48px) }
 body:has(.first-record) .top-actions [data-action=quick] { color: var(--subtle); background: var(--raised); border-color: var(--line) }
 body:has(.first-record) .top-actions [data-action=quick]:hover { color: var(--ink); background: var(--hover) }
@@ -483,9 +501,6 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .journal-amount:hover { text-decoration-style: solid; text-decoration-color: currentColor }
 .finance-toolbar + .kpis { margin-bottom: 12px }
 .profile-screen { max-width: 918px; margin: 11px auto 0 }
-.profile-header { margin-bottom: 22px; padding-bottom: 17px; border-bottom: 1px solid var(--line) }
-.profile-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
-.profile-header h1 { font-size: clamp(1.65rem,3vw,2.25rem) }
 .profile-layout { display: grid; grid-template-columns: 152px minmax(0,1fr); gap: 24px; align-items: start }
 .profile-nav { display: grid; gap: 3px }
 .profile-nav-button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: .86rem; font-weight: 520; text-align: left }
@@ -646,7 +661,7 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .module-drag-handle[aria-pressed=true] { cursor: grabbing }
 .module-settings-list > li[data-dragging] { background: var(--raised); box-shadow: inset 2px 0 var(--purple) }
 .module-row-links { min-height: 28px; padding: 3px 6px; font-size: .75rem }
-.top-actions :is(#module-links-shortcut,[data-action=quick])[hidden] { display: none }
+.top-actions [data-action=quick][hidden] { display: none }
 .module-links-settings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
 .module-links-settings h2 { margin: 0; font-size: .9rem }
 @media (max-width: 740px) { .module-links-settings { grid-template-columns: 1fr } }
@@ -806,7 +821,6 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
   .widget-tile { padding-inline: 7px; gap: 4px }
   .topbar { position: static; min-height: 45px; padding: 5px 10px; border-radius: 0 }
   main { padding: 16px 10px 28px }
-  .page-head { align-items: start; flex-direction: column }
   .form-grid,.idea-split,.profile-layout { grid-template-columns: 1fr }
   .idea-step { justify-content: center; flex-direction: column; min-height: 40px; gap: 3px; padding-inline: 3px; font-size: .72rem; text-align: center }
   .idea-property-row { grid-template-columns: minmax(88px,.46fr) minmax(0,1fr) }
@@ -818,7 +832,6 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
   .profile-nav-button { gap: 5px; padding-inline: 5px; font-size: .78rem }
   .appearance-group { padding-inline: 10px }
   .theme-options { grid-template-columns: 1fr }
-  .profile-header { margin-bottom: 10px; padding-bottom: 12px }
   .profile-setting { padding-inline: 11px; font-size: .82rem }
   .full { grid-column: auto }
   .card { padding: 12px }
@@ -915,7 +928,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .studio-onboarding .workspace { min-height:100dvh; margin:0; border:0; border-radius:0; background:radial-gradient(ellipse at 30% 20%,#252238 0%,#181920 55%,#16171c 100%) }
 .studio-onboarding .topbar { position:relative; top:auto; max-width:1008px; margin:auto; padding:13px 24px; border:0; background:transparent }
 .studio-onboarding .studio-onboarding-profile { display:inline-flex }
-.studio-onboarding .top-actions :is([data-action=quick],#module-links-shortcut,#save-status,.command-trigger) { display:none }
+.studio-onboarding .top-actions :is([data-action=quick],#save-status,.command-trigger) { display:none }
 .studio-onboarding-brand { display:flex; align-items:center; gap:9px; padding:0; border:0; background:none; color:#f7f4ff; font-size:1rem; font-weight:690 }
 .studio-onboarding #main { max-width:1008px; padding:14px 24px 44px }
 .studio-welcome { width:min(100%,960px); margin:0 auto }

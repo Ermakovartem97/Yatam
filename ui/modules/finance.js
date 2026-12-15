@@ -190,7 +190,7 @@ function financePage() {
     label:'Добавить операцию',action:canWork() && 'transaction',example:'Итог месяца',
     details:[['Выручка','30 000 ₽'],['Расходы','4 500 ₽'],['Результат','25 500 ₽']],
   });
-  return heading('Финансы','Месячный результат, выплаты на счёт и журнал операций.',button('＋ Операция','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
+  return heading('Финансы','',button('＋ Операция','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
     financeContent(viewState.financeProject,true) +
     (viewState.financeProject!==undefined || viewState.financeView!=='result' ? '' : `<div class="finance-projects">${card('По проектам',data.projects.length ? `<div class="table-scroll"><table><thead><tr><th>Проект</th><th>Выручка</th><th>Расходы</th><th>Результат</th></tr></thead><tbody>${[...data.projects,{id:'',name:'Общее по студии'}].map(p=>{
       const v=actual(viewState.chosenMonth,p.id);

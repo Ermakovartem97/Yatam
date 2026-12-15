@@ -3,7 +3,7 @@ import { githubRepository } from '../core/github-repository.js';
 import { lookup, persist } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
-import { badge, button, card, empty, esc } from '../core/ui.js';
+import { badge, button, card, empty, esc, skeleton } from '../core/ui.js';
 
 const dates=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric'});
 const updated=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -39,7 +39,7 @@ export function projectGitHub(project) {
     ${canWork()?`<details class="github-settings"><summary>Настроить привязку</summary>${repositoryForm(project,repository)}</details>`:''}
   </section>
   <div data-github-activity="${esc(project.id)}" role="region" aria-label="Активность GitHub" aria-busy="true">
-    <p class="empty" role="status">Загружаю активность GitHub…</p>
+    ${skeleton('Загружаю активность GitHub…')}
   </div>`;
 }
 

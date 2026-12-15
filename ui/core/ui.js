@@ -56,6 +56,10 @@ export function firstRecord({title,description,label,action,example,details}) {
   </section>`;
 }
 
+export function skeleton(label,rows=3) {
+  return `<div class="loading-stack" role="status"><span class="sr-only">${esc(label)}</span>${'<i></i>'.repeat(rows)}</div>`;
+}
+
 function heading(title, description, actions = '', className = '', label = '') {
   return `<section class="page-head ${className}"><div>${label ? `<p class="eyebrow">${esc(label)}</p>` : ''}<h1>${esc(title)}</h1>${description ? `<p class="sub">${esc(description)}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</section>`;
 }

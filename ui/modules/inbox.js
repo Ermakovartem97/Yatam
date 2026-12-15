@@ -1,7 +1,7 @@
 import { aiRequest } from '../core/agents.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data,report } from '../core/store.js';
-import { esc,heading } from '../core/ui.js';
+import { esc,heading, skeleton } from '../core/ui.js';
 import { checkRefs,taskSignals,blocker } from './task-links.js';
 
 const types={assigned:'Назначения',mention:'Упоминания',reply:'Ответы',due:'Сроки',review:'На проверку',error:'Ошибки'};
@@ -149,8 +149,8 @@ export async function refreshInbox() {
 export default {
   id:'inbox',title:'Входящие',icon:'▱',
   render() {
-    return heading('Входящие','Назначения, обсуждения и результаты на проверку')+
-      '<section class="skill-pane skill-stack" data-mailbox>Открываю события…</section>';
+    return heading('Входящие','')+
+      `<section class="skill-pane skill-stack" data-mailbox>${skeleton('Открываю события…')}</section>`;
   },
   afterRender(root) {
     const panel=root.querySelector('[data-mailbox]');

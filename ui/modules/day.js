@@ -2,7 +2,7 @@ import { priorities,setFocus } from './inbox.js';
 import { blocker,checkRefs } from './task-links.js';
 import { report } from '../core/store.js';
 import { assistantPanel, bindAssistant } from '../core/assistant.js';
-import { empty, esc, localToday, options } from '../core/ui.js';
+import { empty, esc, localToday, options, skeleton } from '../core/ui.js';
 import { canWork } from '../core/studio-access.js';
 
 import { taskPeople } from './task-people.js';
@@ -24,7 +24,7 @@ export function dayPanel() {
     <button type="button" aria-pressed="${team}">Вся команда</button>
     <span class="meta"></span></div>
     <div class="day-totals" role="group" aria-label="Отбор задач" hidden></div>
-    <div data-focus>Загружаем задачи…</div>
+    <div data-focus>${skeleton('Загружаем задачи…',2)}</div>
     ${canWork()?assistantPanel(`      <div class="day-options">
         <label>Сценарий<select data-scenario>${options(Object.fromEntries(Object.entries(scenarios).map(([k,v])=>[k,v[0]])),team?'team':'plan')}</select></label>
         <label>Задачи<select data-context></select></label>

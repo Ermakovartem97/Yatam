@@ -1,6 +1,6 @@
 import { bindDiscussion } from './skill-review.js';
 import { isModuleEnabled } from '../core/modules.js';
-import { button,dialog,esc,heading } from '../core/ui.js';
+import { button,dialog,esc,heading, skeleton } from '../core/ui.js';
 import { data,persist,report } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
@@ -259,7 +259,7 @@ export default {
     return heading('Документы','')+`<div class="documents">
       <aside class="doc-nav"><input type="search" data-doc-search placeholder="Поиск по тексту" aria-label="Поиск по документам">
         <div class="doc-list"></div></aside>
-      <section class="doc-paper"><p class="meta" role="status">Открываю документы…</p></section></div>`;
+      <section class="doc-paper">${skeleton('Открываю документы…',4)}</section></div>`;
   },
   afterRender(root,current) {
     const target=root.querySelector('.documents');

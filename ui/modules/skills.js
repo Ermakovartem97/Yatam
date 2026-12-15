@@ -1,6 +1,6 @@
 import { aiRequest } from '../core/agents.js';
 import { personalCatalog } from '../core/connections.js';
-import { esc,heading,options,routeLink } from '../core/ui.js';
+import { esc,heading,options,routeLink, skeleton } from '../core/ui.js';
 import { navigate,render } from '../core/navigation.js';
 import { canWork } from '../core/studio-access.js';
 import { previewRun } from './skill-review.js';
@@ -186,7 +186,7 @@ async function mount(panel,id) {
 export default {
   id:'skills',title:'Навыки',icon:'✧',
   render() {
-    return heading('Навыки','')+'<section class="skill-space">'+(canWork()?'Открываю навыки…':'Навыки доступны участникам с правом работы.')+'</section>';
+    return heading('Навыки','')+'<section class="skill-space">'+(canWork()?skeleton('Открываю навыки…'):'Навыки доступны участникам с правом работы.')+'</section>';
   },
   afterRender(root,current) {
     const panel=root.querySelector('.skill-space:not(.flow-space)');

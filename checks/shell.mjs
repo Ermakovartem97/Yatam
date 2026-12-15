@@ -102,9 +102,11 @@ export async function checkShell(browser,origin) {
       await page.click('#studio-switcher summary');
       await Promise.all([page.waitForNavigation(),page.click('[data-studio-switch="'+studio.id+'"]')]);
       await page.waitForSelector('.nav-btn');
+      assert.equal(await page.$('#module-links-shortcut'),null);
       for (const id of ['projects','ideas','finance']) {
         await clickRoute(id);
         await page.waitForSelector('.record-sample');
+        assert.equal(await page.$('.page-head .sub'),null);
         assert.equal(await page.$('.rail-link'),null);
         assert.equal(await page.$eval('main',n=>n.textContent.includes('Alpha')),false);
         assert.equal(Boolean(await page.$('.first-record button')),role!=='viewer');

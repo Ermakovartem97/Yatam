@@ -67,11 +67,6 @@ export function refreshRail() {
   if (crumb) crumb.textContent=studioAccess.name || currentStudio()?.name || 'Студия';
   $('.widget-strip').hidden=!studioAccess.role || studioAccess.archived;
   $('[data-action="quick"]').hidden=current.page==='module-settings' || !canWork() || !data || !enabled.some(item=>item.create);
-  const settings=canManageStudio() && !studioAccess.archived;
-  const linkShortcut=$('#module-links-shortcut');
-  linkShortcut.hidden=!(settings && current.page!=='module-settings' && active?.records && enabled.includes(active));
-  if (linkShortcut.hidden) delete linkShortcut.dataset.route;
-  else linkShortcut.dataset.route='module-settings/'+active.id;
   const nav=$('#nav');
   const focused=nav.contains(document.activeElement) && document.activeElement.dataset.route;
   nav.innerHTML=enabled.map(item=>{
@@ -125,6 +120,14 @@ export function render() {
       canManageStudio()?'<button type="button" class="button" data-route="profile/modules">Настроить модули</button>':'')
     : heading('Рабочее пространство','В этой студии пока нет включённых модулей.',
       canManageStudio()?'<button type="button" class="button" data-route="profile/modules">Настроить модули</button>':'');
+
+  if (main.dataset.page!==current.page) {
+    main.dataset.page=current.page;
+    if (main.querySelector('.page-head,.profile-header') && !document.documentElement.hasAttribute('data-reduce-motion') &&
+        matchMedia('(prefers-reduced-motion:no-preference)').matches) {
+      main.animate([{opacity:.72},{opacity:1}],{duration:150,easing:'ease-out'});
+    }
+  }
 
   const connections=main.querySelector('#profile-connections:not([hidden])');
   if (connections) void loadConnections(connections);

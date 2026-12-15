@@ -139,7 +139,26 @@ export async function checkDesk(a,origin) {
   await go('[data-day-group=due]');
   await a.waitForSelector('[data-focus] .row-link[data-id=desk]');
   assert.equal(await a.$('[data-focus] .row-link[data-id=block]'),null);
-  await a.goto(url+'#inbox');
+  const headingBox=()=>a.$eval('.page-head h1',el=>[el.offsetLeft,el.offsetTop,getComputedStyle(el).fontSize]);
+  const overviewHeading=await headingBox();
+  const gate=Promise.withResolvers();
+  await a.setRequestInterception(true);
+  const pauseInbox=async request=>{
+    if (request.url().includes('view=desk')) await gate.promise;
+    await request.continue();
+  };
+  a.on('request',pauseInbox);
+  try {
+    await a.goto(url+'#inbox');
+    await a.waitForSelector('[data-mailbox] .loading-stack[role=status]');
+    assert.deepEqual(await headingBox(),overviewHeading);
+  } finally {
+    gate.resolve();
+  }
+  await a.waitForSelector('[data-mail-open][data-id=desk]');
+  await a.setRequestInterception(false);
+  a.off('request',pauseInbox);
+  assert.equal(await a.$('[data-mailbox] .loading-stack'),null);
   await go('[data-mail-open][data-id=desk]');
   await go('[data-focus-day]:enabled');
   await a.waitForSelector('[data-focus-day][aria-pressed=true]');
