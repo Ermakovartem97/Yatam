@@ -343,7 +343,7 @@ document.addEventListener('submit',async event=>{
     values.title=values.title.replace(/\s+/g,' ');
     values.tags=[...new Set(values.tags.split(',').map(tag=>tag.trim()).filter(Boolean))];
     const issue=validateLinks(values,id);
-    if (issue) { form.querySelector('[data-task-links]').open=true; return report(Error(issue)); }
+    if (issue) { form.querySelector('[data-task-tab=fields]').click(); return report(Error(issue)); }
     values.subtasks=readTaskSubtasks(form);
     if (form.plan) {
       const {id,indices,choices,fields,review}=form.plan;

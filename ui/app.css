@@ -676,28 +676,36 @@ dialog::backdrop { background: #06070aa8 }
 .dialog-error { margin-top: 8px; color: var(--red); font-size: .84rem }
 dialog:has(.task-modal) { width: min(94vw,630px); max-width: none; overflow: hidden; border-radius: 12px }
 .task-modal { display: grid; grid-template-rows: auto minmax(0,1fr) auto auto; max-height: 90dvh }
-.task-modal-header,.task-modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px }
-.task-modal-header { border-bottom: 1px solid var(--line); background: var(--surface) }
-.task-modal-context { display: grid; gap: 3px; min-width: 0 }
-.task-modal-context h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1rem; font-weight: 620 }
-.task-modal-project { overflow: hidden; color: var(--muted); font-size: .76rem; white-space: nowrap; text-overflow: ellipsis }
+.task-modal:not([data-id=""]) { height:min(90dvh,668px) }
+.task-modal [data-task-pane] .text-btn[aria-controls] { justify-self:start; min-height:32px; text-align:left }
+.task-modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px }
+.task-modal-header { min-width:0; display:grid; gap:8px; padding:12px 20px 0; border-bottom:1px solid var(--line); background:var(--surface) }
+.task-modal-context { display:flex; gap:8px; min-width:0; align-items:center }
+.task-modal-project { margin-right:auto; overflow:hidden; color:var(--muted); font-size:.8rem; white-space:nowrap; text-overflow:ellipsis }
+.task-modal-context :is([data-discuss],[data-focus-day]),.task-tabs button { flex:none; border:0; background:none; color:var(--muted); padding:4px; font-size:.8rem; min-height:32px }
+.task-modal-context button:hover,.task-tabs button:hover { color:var(--ink) }
+.task-tabs { display:flex; gap:12px; min-width:0; overflow-x:auto; scrollbar-width:thin }
+.task-tabs button { border-bottom:2px solid transparent; padding:8px 4px; font-weight:550 }
+.task-tabs [aria-pressed=true] { border-color:var(--purple); color:var(--purple) }
+[data-task-pane]:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-content:start; min-width:0; margin:0 }
+[data-task-pane][hidden] { display:none }
 .task-modal-close { flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1.16rem; line-height: 1 }
 .task-modal-close:hover { background: var(--hover); border-color: var(--line-strong); color: var(--ink) }
 .task-modal-body { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 14px; padding: 16px 18px; overflow: auto; min-height: 0; scrollbar-width: thin }
 .task-modal-body label { min-width: 0; color: var(--subtle); font-size: .8rem }
 .task-modal-body :is(input,select,textarea) { width: 100%; min-width: 0 }
-.task-modal-title textarea { min-height: 41px; padding: 8px 9px; resize: none; field-sizing: content; font-size: 1.05rem; font-weight: 610; line-height: 1.35 }
+.task-modal .task-modal-title { width:100%; min-width:0; min-height:36px; max-height:16dvh; padding:4px 0; resize:none; field-sizing:content; font-size:1.35rem; font-weight:620; line-height:1.32; letter-spacing:-.025em; color:var(--ink); border-color:transparent; background:transparent }
+.task-modal .task-modal-title:hover { background:var(--field) }
+.task-modal-primary :is(select,input),.task-modal-body textarea { font-weight:400 }
 .task-modal-primary { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr) minmax(0,.95fr); gap: 9px; align-items: start }
 .task-assignee { display: grid; gap: 4px; min-width: 0 }
 .task-assignee-control { display: flex; align-items: center; gap: 5px }
 .task-assignee-control select { flex: 1 }
 .task-assignee .text-btn { justify-self: start; font-size: .76rem }
 .task-assignee [hidden] { display: none }
-.task-modal-description textarea { min-height: 88px; padding: 8px 9px; line-height: 1.5 }
-.task-modal-extra { padding-top: 10px; border-top: 1px solid var(--line) }
-.task-modal-extra summary { color: var(--subtle); font-size: .8rem; cursor: pointer }
-.task-modal-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding-top: 10px }
-.task-modal-fields .full { grid-column: 1/-1 }
+.task-modal-description textarea { min-height:64px; max-height:32dvh; field-sizing:content; padding:8px 10px; font-size:.94rem; line-height:1.6; resize:vertical; border-color:transparent; background:var(--field) }
+.task-modal-description textarea:focus,.task-modal .task-modal-title:focus { border-color:var(--purple) }
+.task-modal-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
 .task-detail-section { display: grid; gap: 7px; padding-top: 11px; border-top: 1px solid var(--line) }
 .task-detail-section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px }
 .task-detail-section h3 { font-size: .87rem; font-weight: 620 }
@@ -729,6 +737,11 @@ dialog:has(.task-modal) { width: min(94vw,630px); max-width: none; overflow: hid
   .task-modal-body,.task-modal-header,.task-modal-footer { padding-inline: 12px }
   .task-modal-primary { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .task-assignee { grid-column: 1/-1 }
+  .task-tabs { gap:4px; justify-content:space-between }
+  .task-tabs button { font-size:.76rem; padding-inline:2px }
+  .task-modal-context { gap:4px }
+  .task-modal .task-modal-title { font-size:1.12rem }
+  .task-modal-fields { grid-template-columns:minmax(0,1fr) }
 }
 #toast { pointer-events: none; position: fixed; bottom: 15px; right: 15px; z-index: 4; max-width: min(430px,calc(100vw - 30px)); padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--raised); font-size: .86rem; box-shadow: 0 8px 25px #07080c66 }
 
@@ -1029,7 +1042,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .day-switch button:hover { background:var(--hover) }
 .day-switch button[aria-pressed=true] { color:var(--purple); background:var(--lav); border-color:var(--line-strong) }
 .day-switch span { margin-left:auto }
-[data-assistant], [data-versions] { margin-top:12px }
+dialog[data-assistant], [data-versions] { margin-top:12px }
 [data-assistant] .disclosure-body, .day-options { display:grid; gap:10px }
 .day-options { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)) }
 .day-options label, .day-options select { min-width:0; width:100% }
@@ -1092,11 +1105,6 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-connect] .actions { flex-wrap:wrap }
 [data-connect] [data-refresh-code] { color:var(--subtle); background:transparent; border-color:transparent }
 [data-connect] [data-refresh-code]:hover { background:var(--hover) }
-:is([data-job-log],[data-plan-answer]) { border-top:1px solid var(--line); padding-top:10px; font-size:.84rem }
-:is([data-job-log],[data-plan-answer]) summary { display:flex; align-items:center; gap:8px; padding:4px 0; cursor:pointer; font-weight:500; color:var(--subtle) }
-:is([data-job-log],[data-plan-answer]) summary:hover { color:var(--ink) }
-:is([data-job-log],[data-plan-answer]) summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:0 6px 3px auto }
-:is([data-job-log],[data-plan-answer])[open] summary::after { transform:rotate(225deg); margin-bottom:-3px }
 [data-jobs] { max-height:190px; overflow:auto; margin:6px 0 }
 [data-jobs]>div { display:grid; grid-template-columns:1fr fit-content(48%); gap:3px 8px; padding:8px 0; overflow-wrap:anywhere; border-top:1px solid var(--line) }
 [data-jobs] small { grid-column:1/-1; font-variant-numeric:tabular-nums }
@@ -1133,7 +1141,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 [data-job-active] :is([data-own-key],[data-instructions],[data-report]) { display:none }
 [data-outcome=error] { color:var(--red) }
 
-[data-materials] .disclosure-body,[data-plan-journal] .disclosure-body { font-size:.86rem; overflow-wrap:anywhere; color:var(--subtle) }
+[data-materials] #task-materials,[data-plan-journal] [data-decisions] { font-size:.86rem; overflow-wrap:anywhere; color:var(--subtle) }
 .plan-sources { display:grid; gap:4px; max-height:220px; overflow:auto }
 .plan-sources label { display:flex; gap:8px; padding:8px; cursor:pointer; border-radius:6px; white-space:pre-wrap; font-weight:400 }
 .plan-sources label:hover { background:var(--hover) }

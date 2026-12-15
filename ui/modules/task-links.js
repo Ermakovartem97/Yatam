@@ -15,13 +15,13 @@ export function blocker(task) {
 export function linkFields(task,project) {
   const blocked=Object.fromEntries(data.tasks.filter(t=>t.id!==task.id).map(t=>[t.id,t.title]));
   const repo=repository(project);
-  return `<details class="task-modal-extra" data-task-links><summary>Зависимости${isModuleEnabled('projects')?' и GitHub':''}</summary>
+  return `<section class="task-detail-section" data-task-links><h3>Зависимости${isModuleEnabled('projects')?' и GitHub':''}</h3>
     <label>Для начала нужно завершить<select name="blockedBy">${options(blocked,task.blockedBy,'Нет зависимости')}</select></label>
     ${isModuleEnabled('projects')?`<div class="git-fields"><p class="meta" data-repository>${esc(repo || 'Привяжи публичный репозиторий в проекте.')}</p>
       <label>Пулл-реквест<input name="pullRef" placeholder="#42 или URL" maxlength="260" value="${esc(task.pullRef)}"></label>
       <label>Коммит<input name="commitRef" placeholder="SHA или URL" maxlength="300" value="${esc(task.commitRef)}"></label>
       <button type="button" class="button quiet" data-pick-git>Выбрать из GitHub</button>
-      <div data-git-options aria-live="polite"></div></div>`:''}</details>`;
+      <div data-git-options aria-live="polite"></div></div>`:''}</section>`;
 }
 
 export function validateLinks(values,id) {

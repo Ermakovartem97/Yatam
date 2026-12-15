@@ -1,7 +1,7 @@
 import { materialPicker } from './plan-tools.js';
 import { bindConnect, connectPanel } from './connect.js';
 import { aiRequest } from './agents.js';
-import { button, disclosure, options } from './ui.js';
+import { button, options } from './ui.js';
 
 // Deliberately never persist API keys in browser storage, user profiles or exports.
 const tabKeys=new Map();
@@ -28,7 +28,7 @@ export function assistantPanel(extra='',task=false) {
       ${task?connectPanel:''}
       <div role="status" tabindex="-1" class="day-answer"></div>
       ${task?button('В черновик комментария','','data-to-comment hidden'):''}`;
-  if (task) return disclosure('ИИ-помощник',body,{attributes:'data-assistant',description:'Поручить план подзадач или получить ответ'});
+  if (task) return `<section data-task-pane="ai" data-assistant hidden>${body}</section>`;
   return `<button type="button" class="button day-assist" disabled aria-haspopup="dialog">✦ ИИ-помощник</button>
     <dialog data-assistant aria-labelledby="day-assistant-title">
       <div class="day-assistant-head"><h2 id="day-assistant-title">ИИ-помощник</h2><button type="button" class="text-btn" data-dismiss>Закрыть</button></div>
@@ -40,6 +40,7 @@ export function assistantPanel(extra='',task=false) {
 
 export function bindAssistant(assistant,otherControls=[],form=null) {
   const panel=assistant;
+  const visible=()=>form?!panel.hidden:panel.open;
   const setup=panel.querySelector('.assistant-setup');
   if (setup) {
     panel.querySelector('[data-dismiss]').onclick=()=>panel.close();
@@ -57,7 +58,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       if (draft.value.trim() && !confirm('Заменить текущий черновик комментария?')) return;
       draft.value=text.slice(0,draft.maxLength);
       draft.dispatchEvent(new Event('input',{bubbles:true}));
-      draft.focus();
+      form.querySelector('[data-discuss]').click();
     };
   }
   const send=panel.querySelector('[data-send]');
@@ -86,7 +87,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
   const retry=panel.querySelector('[data-retry-agents]');
   retry.onclick=loadAgents;
   async function loadAgents() {
-    if (!assistant.open) { key.value=''; return; }
+    if (!visible()) { key.value=''; return; }
     if (busy) return;
     const returnFocus=document.activeElement===retry;
     if (setup) {
@@ -139,15 +140,15 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       model.textContent=error instanceof TypeError?'Нет связи со студией.':error.message;
       retry.hidden=false;
     }
-    if (returnFocus && assistant.open && document.activeElement===document.body) (retry.hidden?agentSelect:retry).focus();
+    if (returnFocus && visible() && document.activeElement===document.body) (retry.hidden?agentSelect:retry).focus();
   }
   if (setup) {
     const trigger=panel.previousElementSibling;
     trigger.disabled=false;
     trigger.onclick=()=>{ panel.showModal(); loadAgents(); };
     panel.onclose=()=>{ key.value=''; };
-  } else assistant.ontoggle=loadAgents;
-  if (assistant.open) loadAgents();
+  } else assistant.addEventListener('task-visibility',loadAgents);
+  if (visible()) loadAgents();
   send.onclick=async()=>{
     if (!connection || busy) return;
     if (!prompt.value.trim()) return prompt.focus();
@@ -162,7 +163,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     const controls=[...otherControls,...panel.querySelectorAll('[data-intent] button'),prompt,agentSelect,send,forget,key,remember];
     controls.forEach(control=>control.disabled=true);
     answer.textContent=plan?'Выполняется · план сохранится в задаче. Можно закрыть окно.':'Готовлю ответ…';
-    const pending=plan && setTimeout(()=>{ if (panel.isConnected && panel.open) jobs.refresh(); },900);
+    const pending=plan && setTimeout(()=>{ if (panel.isConnected && visible()) jobs.refresh(); },900);
     const name=selected?.name || 'Помощник студии';
     try {
       const result=await aiRequest('assistant',{plan,requestId:plan?undefined:crypto.randomUUID(),source:panel.closest('.task-modal')?.dataset.id,model:connection.model,provider:connection.provider,
@@ -179,7 +180,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       clearTimeout(pending);
       busy=false;
       controls.forEach(control=>control.disabled=false);
-      if (restore && panel.open && [document.body,panel.closest('dialog')].includes(document.activeElement)) {
+      if (restore && visible() && [document.body,panel.closest('dialog')].includes(document.activeElement)) {
         const result=panel.querySelector('[data-review]:not([hidden]),[data-job-active] [data-refresh-code]:not([hidden])');
         (result || answer).focus();
       }

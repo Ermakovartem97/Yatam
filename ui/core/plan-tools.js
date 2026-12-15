@@ -1,6 +1,6 @@
 import { aiRequest } from './agents.js';
 import { linkModules, relatedRecords, resolvedRecord, storedRecord } from './relations.js';
-import { button, disclosure, esc } from './ui.js';
+import { button, esc } from './ui.js';
 
 const labels={title:'Название',description:'Описание',priority:'Приоритет'};
 const priorities={high:'Высокий',normal:'Обычный',low:'Низкий'};
@@ -46,9 +46,12 @@ function materials(form) {
 
 export function bindMaterials(panel,prompt) {
   const picker=panel.querySelector('[data-materials]');
-  const body=picker.querySelector('.disclosure-body');
-  picker.ontoggle=()=>{
-    if (!picker.open) return;
+  const body=picker.querySelector('#task-materials');
+  const trigger=picker.querySelector('button');
+  trigger.onclick=()=>{
+    body.hidden=!body.hidden;
+    trigger.setAttribute('aria-expanded',String(!body.hidden));
+    if (body.hidden) return;
     const items=materials(panel.closest('form'));
     if (!items.length) {
       body.textContent='У задачи пока нет связанных записей, подзадач или загруженных комментариев.';
@@ -68,26 +71,29 @@ export function bindMaterials(panel,prompt) {
         return;
       }
       prompt.value=value;
-      picker.open=false;
+      body.hidden=true;
+      trigger.setAttribute('aria-expanded','false');
       prompt.focus();
       prompt.setSelectionRange(value.length,value.length);
     };
   };
 }
 
-export const materialPicker=disclosure('Добавить материалы','',{attributes:'data-materials'});
-export const journalPanel=disclosure('Журнал решений команды','',{
-  attributes:'data-plan-journal',description:'Принятые изменения и закрытые поручения за 30 дней'
-});
+export const materialPicker=`<div data-materials>
+  <button type="button" class="text-btn" aria-expanded="false" aria-controls="task-materials">＋ Добавить материалы</button>
+  <div id="task-materials" hidden></div></div>`;
+export const journalPanel=`<section data-task-pane="journal" data-plan-journal hidden>
+  <h3>Решения команды за 30 дней</h3><div data-decisions></div>
+</section>`;
 
 export function bindPlanJournal(form) {
   const panel=form.querySelector('[data-plan-journal]');
   if (!panel) return;
-  const body=panel.querySelector('.disclosure-body');
+  const body=panel.querySelector('[data-decisions]');
   const decisions={accepted:'Принято',rejected:'Отклонено',cancelled:'Отменено',error:'Ошибка'};
   let request=0;
   async function load() {
-    if (!panel.open) return;
+    if (panel.hidden) return;
     const seq=++request;
     body.textContent='Загружаем решения…';
     try {
@@ -106,6 +112,6 @@ export function bindPlanJournal(form) {
       }).join('')+'</div>';
     } catch { if (seq===request) body.textContent='Не удалось загрузить журнал. Открой его ещё раз.'; }
   }
-  panel.ontoggle=load;
+  panel.addEventListener('task-visibility',load);
   form.addEventListener('plan-closed',load);
 }

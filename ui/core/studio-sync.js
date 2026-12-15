@@ -121,7 +121,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       if ((visibilityChanged || privilegesChanged) && $('.overview-settings')) render();
       if (visibilityChanged || privilegesChanged) {
         $('dialog[data-assistant][open]')?.close();
-        $('details[data-assistant]')?.removeAttribute('open');
+        $('.task-modal:has([data-assistant]:not([hidden])) [data-task-tab=main]')?.click();
       }
       if (visibilityChanged && dialog.open && !openForm()) dialog.close();
       // Refresh windows onto the new configuration without touching a different form or personal settings.

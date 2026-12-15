@@ -23,11 +23,13 @@ export const connectPanel=`<div data-connect hidden>
   </div>
   <div data-state class="day-answer" aria-live="polite"></div>
   <section data-review tabindex="-1" aria-label="Проверка плана" hidden></section>
-  <details data-job-log hidden>
-    <summary>История заданий</summary>
+  <div data-job-log hidden>
+    <button class="text-btn" type="button" aria-controls="task-jobs" aria-expanded="false">История заданий</button>
+    <div id="task-jobs" hidden>
     <div data-jobs></div>
     <small class="meta">Только твои задания за 30 дней. Тексты запросов и ответов в историю не входят.</small>
-  </details>
+    </div>
+  </div>
 </div>`;
 
 export function bindConnect(panel,task,prompt,answer,copy,select) {
@@ -43,6 +45,13 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const runner=box.querySelector('[data-runner]');
   let current={},local=false,agents=[],timer,version=0;
   const journal=box.querySelector('[data-job-log]');
+  box.addEventListener('click',event=>{
+    const button=event.target.closest('button[aria-controls]');
+    if (!button) return;
+    const target=box.querySelector('#'+button.getAttribute('aria-controls'));
+    target.hidden=!target.hidden;
+    button.setAttribute('aria-expanded',String(!target.hidden));
+  });
   const names={error:'Ошибка',accepted:'Принято · ты',rejected:'Отклонено',done:'Доставлено',declined:'Ответ не отправлен',expired:'Срок истёк',cancelled:'Отменено',unknown:'Результат неизвестен'};
   const intent=panel.querySelector('[data-intent]');
   const review=box.querySelector('[data-review]');
@@ -89,7 +98,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       <span class="meta" aria-live="polite" data-count></span>
       <div class="actions">${button('Принять и сохранить задачу','','data-accept hidden','primary')}
       ${button('На доработку','','data-revise','quiet')}</div>
-      <details data-plan-answer><summary>Полный ответ</summary><div class="day-answer">${esc(row.answer)}</div></details>`;
+      <button type="button" class="text-btn" aria-controls="task-answer" aria-expanded="false">Полный ответ</button><div id="task-answer" class="day-answer" hidden>${esc(row.answer)}</div>`;
     const accept=review.querySelector('[data-accept]');
     review.onchange=()=>{
       const count=review.querySelectorAll('input:checked').length;
@@ -124,7 +133,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const date=ms=>new Date(ms).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   function showHistory(items=[]) {
     journal.hidden=!items.length;
-    journal.querySelector('summary').textContent='История заданий · '+items.length;
+    journal.querySelector('button').textContent='История заданий · '+items.length;
     journal.querySelector('[data-jobs]').replaceChildren(...items.map(item=>{
       const row=document.createElement('div'),label=document.createElement('span'),time=document.createElement('small');
       const badge=document.createElement('span');
@@ -168,7 +177,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     clearTimeout(timer);
     if (!['claimed','pending'].includes(current.state) || (current.api && Date.now()-current.started>60000)) return;
     timer=setTimeout(()=>{
-      if (!panel.isConnected || !panel.open) return;
+      if (!panel.isConnected || panel.hidden) return;
       if (document.hidden || select.disabled) watch();
       else update(undefined,true);
     },10000);
@@ -233,7 +242,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       if (!quiet && request===version) {
         select.disabled=false;
         box.querySelectorAll('button').forEach(b=>b.disabled=false);
-        if (restore && panel.open && [origin,document.body,form.closest('dialog')].includes(document.activeElement)) next.focus();
+        if (restore && !panel.hidden && [origin,document.body,form.closest('dialog')].includes(document.activeElement)) next.focus();
       }
     }
   }
@@ -286,7 +295,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       retry.onclick=()=>choose(true,available);
     } finally {
       select.disabled=false;
-      if (restore && panel.open && [document.body,form.closest('dialog')].includes(document.activeElement))
+      if (restore && !panel.hidden && [document.body,form.closest('dialog')].includes(document.activeElement))
         (select.closest('label').hidden?box.querySelector('[data-refresh-code]'):select).focus();
     }
   }

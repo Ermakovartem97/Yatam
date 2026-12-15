@@ -143,7 +143,9 @@ export async function checkDesk(a,origin) {
   await go('[data-mail-open][data-id=desk]');
   await go('[data-focus-day]:enabled');
   await a.waitForSelector('[data-focus-day][aria-pressed=true]');
-  await go('[data-task-links] summary');
+  assert.equal(await a.$('.task-modal details'),null);
+  assert.ok(await a.$eval('[data-assign-self]',el=>el.hidden));
+  await go('[data-task-tab=fields]');
   await a.select('select[name=blockedBy]','block');
   await go('[data-pick-git]');
   await a.waitForSelector('[data-fill=pullRef]');
@@ -172,10 +174,14 @@ export async function checkDesk(a,origin) {
   await go('[data-reset-mail]');
   assert.ok(await a.$('[data-filter-mail=all]:focus'));
   await go('[data-mail-open]');
-  for (const [i,selector] of ['[data-task-assignee]','[name=stage]','[data-comment-draft]'].entries()) {
-    await go('.desk-jump button:nth-child('+(i+2)+')');
-    assert.ok(await a.evaluate(s=>document.activeElement.matches(s),selector));
-  }
+  await a.type('[data-comment-draft]','Мой черновик');
+  await go('[data-task-tab=fields]');
+  await go('[data-discuss]');
+  assert.equal(await a.$eval('[data-comment-draft]',el=>el.value),'Мой черновик');
+  await a.$eval('[data-comment-draft]',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+  assert.ok(await a.$('[data-comment-draft]:focus'));
+  assert.ok(await a.$eval('[data-task-assignee]',el=>el.offsetWidth>0));
+  assert.ok(await a.$eval('[name=stage]',el=>el.offsetWidth>0));
   assert.ok(await a.$eval('.task-modal-body',el=>el.scrollWidth<=el.clientWidth+1));
   await a.waitForSelector('dialog '+deployed);
   await go('.task-modal-close');

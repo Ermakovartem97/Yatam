@@ -322,7 +322,9 @@ async function bindAssigneeField(form) {
     status.hidden=true;
     const me=members.find(member=>member.self);
     if (me) {
-      self.hidden=false;
+      const syncSelf=()=>{self.hidden=select.value===me.id;};
+      syncSelf();
+      select.addEventListener('change',syncSelf);
       self.addEventListener('click',()=>{
         select.value=me.id;
         select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -333,45 +335,75 @@ async function bindAssigneeField(form) {
   }
 }
 
+function bindTaskSections(form) {
+  const tabs=form.querySelectorAll('[data-task-tab]');
+  const body=form.querySelector('.task-modal-body');
+  function show(id) {
+    for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.taskTab===id));
+    for (const panel of body.querySelectorAll('[data-task-pane]')) {
+      const visible=panel.dataset.taskPane===id;
+      if (panel.hidden!==visible) continue;
+      panel.hidden=!visible;
+      panel.dispatchEvent(new Event('task-visibility'));
+    }
+    body.scrollTop=0;
+  }
+  for (const tab of tabs) tab.onclick=()=>show(tab.dataset.taskTab);
+  form.addEventListener('invalid',event=>{
+    const panel=event.target.closest('[data-task-pane]');
+    if (panel?.hidden) show(panel.dataset.taskPane);
+  },true);
+  const jump=form.querySelector('[data-discuss]');
+  if (jump) jump.onclick=()=>{
+    show('main');
+    const discussion=form.querySelector('[data-task-discussion]');
+    discussion.querySelector('textarea')?.focus({preventScroll:true});
+    discussion.scrollIntoView({block:'center'});
+  };
+}
+
 function openTaskDialog(task,project,stage) {
   task=resolvedRecord('tasks',task);
   const isEdit=Boolean(task.id);
   const type=taskTypeOf(task);
+  const showAssistant=isEdit && canWork();
+  const tabs={main:'Задача',fields:'Поля и связи',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
   dialog.innerHTML=`<form id="edit-form" class="task-modal" data-kind="task" data-id="${esc(task.id || '')}">
     <header class="task-modal-header">
       <div class="task-modal-context">
-        <h2 id="dialog-title">${isEdit?esc(task.title):'Новая задача'}</h2>
-        <p class="task-modal-project">${esc(projectTitle(project))}</p>
+        <h2 class="sr-only" id="dialog-title">${isEdit?esc(task.title):'Новая задача'}</h2>
+        <span class="task-modal-project">${esc(projectTitle(project))}</span>
+        ${isEdit?'<button type="button" data-focus-day disabled>☆ На сегодня</button><button type="button" data-discuss>Обсуждение</button>':''}
+        <button type="button" class="task-modal-close" data-action="close" aria-label="Закрыть задачу">×</button>
       </div>
-      <button type="button" class="task-modal-close" data-action="close" aria-label="Закрыть задачу">×</button>
+      <textarea class="task-modal-title" aria-label="Название" rows="1" name="title" maxlength="180" required placeholder="Название задачи">${esc(task.title)}</textarea>
+      <div class="task-tabs" role="group" aria-label="Разделы задачи">${Object.entries(tabs).map(([id,name])=>
+        `<button type="button" data-task-tab="${id}" aria-pressed="${id==='main'}">${name}</button>`).join('')}</div>
     </header>
     <div class="task-modal-body">
-      ${isEdit?`<nav class="desk-jump"><button type="button" data-focus-day disabled>☆ На сегодня</button>
-        <button type="button" data-jump="[data-task-assignee]">Исполнитель</button>
-        <button type="button" data-jump="[name=stage]">Статус</button>
-        <button type="button" data-jump="[data-task-discussion]">Обсуждение</button></nav>${taskSignals(task)}`:''}
-      <label class="task-modal-title">Название<textarea rows="1" name="title" maxlength="180" required placeholder="Например, проверить форму заявки">${esc(task.title)}</textarea></label>
-      <div class="task-modal-primary">
-        ${assigneeField(task)}
-        ${field('Статус','stage',task.stage || stage || openColumn().id,{choices:columnChoices()})}
-        ${field('Срок','due',task.due || '',{type:'date'})}
-      </div>
-      <label class="task-modal-description">Описание<textarea name="description" rows="4" maxlength="1000" placeholder="Опиши, что нужно сделать">${esc(task.description)}</textarea></label>
-      ${linkFields(task,project)}
-      ${taskSubtasks(task)}
-      <details class="task-modal-extra">
-        <summary>Дополнительные поля</summary>
+      <section data-task-pane="main">
+        ${isEdit?taskSignals(task):''}
+        <div class="task-modal-primary">
+          ${assigneeField(task)}
+          ${field('Статус','stage',task.stage || stage || openColumn().id,{choices:columnChoices()})}
+          ${field('Срок','due',task.due || '',{type:'date'})}
+        </div>
+        <label class="task-modal-description">Описание<textarea name="description" rows="2" maxlength="1000" placeholder="Добавь описание задачи…">${esc(task.description)}</textarea></label>
+        ${taskSubtasks(task)}
+        ${isEdit?taskDiscussion():''}
+      </section>
+      <section data-task-pane="fields" hidden>
         <div class="task-modal-fields">
           ${field('Проект','project',project,{choices:projectOptions(),placeholder:'Общее по студии'})}
           ${field('Приоритет','priority',taskPriorityOf(task),{choices:taskPriorities})}
           ${field('Тип','type',type,{choices:taskTypes})}
-          ${field('Метки через запятую','tags',tagsFor(task).join(', '),{wide:true})}
+          ${field('Метки через запятую','tags',tagsFor(task).join(', '))}
         </div>
-      </details>
-      ${task.id ? recordLinksPanel('tasks',task.id) : ''}
-      ${task.id && canWork() ? assistantPanel('',true) : ''}
-      ${task.id ? journalPanel : ''}
-      ${task.id ? taskDiscussion() : ''}
+        ${linkFields(task,project)}
+        ${isEdit?recordLinksPanel('tasks',task.id):''}
+      </section>
+      ${showAssistant?assistantPanel('',true):''}
+      ${isEdit?journalPanel:''}
     </div>
     <p class="dialog-error task-modal-error" role="alert" hidden></p>
     <footer class="task-modal-footer">
@@ -399,12 +431,8 @@ function openTaskDialog(task,project,stage) {
       try { await setFocus(task.id,on); set(on); main.querySelector('[data-day]')?.dispatchEvent(new Event('day-changed')); }
       catch (e) { pin.disabled=false; report(e); }
     };
-    for (const jump of form.querySelectorAll('[data-jump]')) jump.onclick=()=>{
-      const el=form.querySelector(jump.dataset.jump);
-      (el.querySelector('textarea') || el).focus({preventScroll:true});
-      el.scrollIntoView({block:'center'});
-    };
   }
+  bindTaskSections(form);
   bindPlanJournal(form);
   const assistant=form.querySelector('[data-assistant]');
   if (assistant) bindAssistant(assistant,[],form);

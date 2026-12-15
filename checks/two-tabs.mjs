@@ -214,7 +214,7 @@ try {
   await a.reload();
   await reach(a,'.day-switch button:nth-child(2):enabled','Enter');
   await reach(a,'[data-focus] .row-link[data-id="one"]','Enter');
-  await reach(a,'dialog [data-assistant] summary','Enter');
+  await reach(a,'dialog [data-task-tab=ai]','Enter');
   await a.setRequestInterception(true);
   const offline=req=>req.url().includes('view=devices')?req.abort():req.continue();
   a.on('request',offline);
@@ -223,8 +223,8 @@ try {
   await a.setRequestInterception(false);
   a.off('request',offline);
   await reach(a,'dialog [data-refresh-code]','Enter');
-  await a.waitForSelector('dialog [data-job-log] summary',{visible:true});
-  await reach(a,'dialog [data-job-log] summary','Enter');
+  await a.waitForSelector('dialog [data-job-log] button[aria-controls]',{visible:true});
+  await reach(a,'dialog [data-job-log] button[aria-controls]','Enter');
   const log=await a.$eval('dialog [data-jobs]',node=>node.innerText);
   assert.match(log,/Доставлено/);
   assert.doesNotMatch(log,/private/);
@@ -267,11 +267,11 @@ try {
   const afterPlan=await (await fetch(endpoint)).json();
   assert.deepEqual(afterPlan.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль']);
   await edit(a,'one','saved title');
-  await a.click('dialog [data-assistant] summary');
+  await a.click('dialog [data-task-tab=ai]');
   await a.waitForSelector('#dialog [data-send]:enabled',{visible:true});
   await a.click('dialog [data-intent] button:last-child');
   assert.match(await a.$eval('#dialog [data-model]',el=>el.innerText),/Платит студия/);
-  await a.click('dialog [data-materials] > summary');
+  await a.click('dialog [data-materials] > button');
   await a.waitForSelector('dialog .plan-sources input',{visible:true});
   assert.equal(await a.$eval('dialog .plan-sources',el=>el.querySelectorAll(':checked').length),0);
   await a.click('dialog .plan-sources input');
@@ -283,7 +283,7 @@ try {
   await a.waitForSelector(check,{visible:true});
   await a.keyboard.press('Escape');
   await edit(a,'one','saved title');
-  await a.click('dialog [data-assistant] summary');
+  await a.click('dialog [data-task-tab=ai]');
   await a.waitForSelector(check,{visible:true});
   await a.setViewport({width:390,height:844});
   assert.equal(await a.$('dialog .plan-field b'),null);
@@ -300,7 +300,7 @@ try {
   assert.equal(saved.title,'saved title');
   assert.ok(!saved.description);
   await edit(a,'one','saved title');
-  await a.click('dialog [data-plan-journal] > summary');
+  await a.click('dialog [data-task-tab=journal]');
   await a.waitForSelector('dialog [data-plan-journal] [data-outcome=accepted]',{visible:true});
   const journalText=await a.$eval('dialog [data-plan-journal]',el=>el.innerText);
   assert.match(journalText,/Приоритет/);
