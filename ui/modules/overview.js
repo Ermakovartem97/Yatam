@@ -1,4 +1,5 @@
 import { overviewBlocks, customize, gridStyle, watchOverview } from './overview-layout.js';
+import { railIcon } from '../core/rail.js';
 import { hiddenOverview } from '../core/profile.js';
 import { data } from '../core/store.js';
 import { badge, card, dueText, empty, esc, heading, localToday, month, monthText, routeLink, rub } from '../core/ui.js';
@@ -31,8 +32,9 @@ function overview(editing=false) {
     .filter(p=>p.next || p.due).sort((a,b)=>(a.due || '9999').localeCompare(b.due || '9999')).slice(0,4) : [];
   const tests = visible('ideas') ? data.ideas.filter(i=>ideaStage(i)==='testing').slice(0,3)
     .map(i=>resolvedRecord('ideas',i)) : [];
-  const day = new Intl.DateTimeFormat('ru-RU',{ weekday:'long', day:'numeric', month:'long', timeZone:'UTC' }).format(new Date(localToday+'T00:00:00Z'));
-  const header=heading('Обзор студии','',`<span class="overview-date">${esc(day)}</span>${available?'<button type="button" class="button" data-customize-overview>Настроить обзор</button>':''}${visible('inbox')?'<button class="attention-jump" type="button" hidden></button>':''}`,'studio-heading')
+  const customizeButton=available?`<button type="button" data-customize-overview aria-label="Настроить обзор" title="Настроить обзор">${railIcon('settings')}</button>`:'';
+  const attention=visible('inbox')?'<button class="attention-jump" type="button" hidden></button>':'';
+  const header=heading('Обзор студии','',customizeButton+attention,'studio-heading')
     + (data.demo ? `<div class="demo-strip"><span>Демо-данные</span><button class="text-btn" data-action="clear-demo">Начать с пустого пространства</button></div>` : '');
   const cards={
     tasks: ()=>card('Мой день',dayPanel(),routeLink('Доска задач','tasks'),'today-card'),
@@ -41,7 +43,7 @@ function overview(editing=false) {
     finance: financeSummary,
     ideas: ()=>card('Идеи на проверке',tests.length ? `<ul class="list home-list">${tests.map(idea=>`<li class="list-row"><div><button class="row-link" data-action="idea-open" data-id="${esc(idea.id)}">${esc(idea.title)}</button><div class="meta">${esc(idea.test || 'Нужен способ проверки')}</div></div></li>`).join('')}</ul>` : empty('Идеи, которые вы проверяете сейчас, появятся здесь.'),routeLink('Банк идей','ideas')),
   };
-  if (available && !shown.length) return header+'<div class="home-workspace daily-grid"></div><p class="meta" data-overview-empty>Блоки скрыты. Нажми «Настроить обзор», чтобы выбрать их.</p>';
+  if (available && !shown.length) return header+'<div class="home-workspace daily-grid"></div><p class="meta" data-overview-empty>Блоки скрыты. Нажми на значок ползунков рядом с заголовком, чтобы выбрать их.</p>';
   if (!shown.length) return header + empty('В студии пока нет активных разделов для сводки.') +
     (canManageStudio() ? routeLink('Настроить модули','profile/modules') : '');
   return header + '<div class="home-workspace daily-grid">'+shown.map(item=>

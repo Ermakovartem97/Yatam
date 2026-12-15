@@ -123,7 +123,12 @@ button.widget-tile { color:var(--subtle) }
 .attention-jump { padding:8px 12px; color:var(--purple); background:var(--field); border:1px solid var(--line-strong); border-radius:8px; font-size:.8rem }
 .attention-jump:hover { border-color:currentColor }
 @media (min-width:901px) { .attention-jump { display:none } }
-@media (max-width:900px) { .studio-heading .actions { justify-content:space-between; width:100%; flex-wrap:wrap } }
+.page-head.studio-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px }
+.studio-heading .actions { display:contents }
+.studio-heading .attention-jump { grid-column:1/-1; justify-self:start }
+[data-customize-overview] { display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:8px; background:transparent; color:var(--subtle) }
+[data-customize-overview]:is(:hover,:focus-visible) { color:var(--purple); background:var(--lav) }
+[data-customize-overview] svg { width:20px; height:20px }
 
 .daily-grid .today-card { border-color:color-mix(in srgb,var(--purple) 35%,var(--line)); background:linear-gradient(125deg,color-mix(in srgb,var(--purple) 9%,transparent),transparent 65%),var(--surface) }
 .today-card .card-head h2 { font-size:1.15rem }

@@ -1,10 +1,11 @@
 import { refreshInbox } from '../modules/inbox.js';
+import { railIcon } from './rail.js';
 import { isModuleEnabled } from './modules.js';
 import { personalWidgets, saveProfile } from './profile.js';
 import { studioEndpoint } from './studio-directory.js';
 import { $, esc } from './ui.js';
 
-const definitions={date:'Дата',clock:'Местное время',health:'Статус студии',inbox:'Входящие'};
+const definitions={date:'Дата',clock:'Местное время',health:'Связь со студией',inbox:'Входящие'};
 const dateFormat=new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'});
 const clockFormat=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
 const formatters={date:dateFormat,clock:clockFormat};
@@ -14,7 +15,8 @@ let health='checking';
 let checking=false;
 let saving=false;
 
-const visibleWidgets = () => personalWidgets().filter(id=>Object.hasOwn(definitions,id));
+const supported=id=>Object.hasOwn(definitions,id) && (id!=='inbox' || isModuleEnabled('inbox'));
+const visibleWidgets = () => personalWidgets().filter(supported);
 
 function displayHealth() {
   const widget=$('[data-widget="health"]');
@@ -61,10 +63,10 @@ const control = (id,action,label,content,disabled=false) =>
 
 export function renderWidgets() {
   const selected=visibleWidgets();
-  const available=Object.keys(definitions).filter(id=>!selected.includes(id));
-  $('#widget-items').innerHTML=selected.map(id=>id==='inbox'?(isModuleEnabled('inbox')?'<button type="button" class="widget-tile" data-route="inbox">Входящие <strong data-inbox-count>…</strong></button>':''):id==='health'
-    ? `<div class="widget-tile" data-widget="health" title="Доступность сервера и хранилища студии"><span class="widget-signal" aria-hidden="true"></span><span>${definitions.health}</span><strong></strong></div>`
-    : `<div class="widget-tile" data-widget="${id}" title="${definitions[id]} устройства"><span>${definitions[id]}</span><time></time></div>`).join('');
+  const available=Object.keys(definitions).filter(id=>supported(id) && !selected.includes(id));
+  $('#widget-items').innerHTML=selected.map(id=>id==='inbox'?'<button type="button" class="widget-tile" data-route="inbox">Входящие <strong data-inbox-count>…</strong></button>':id==='health'
+    ? `<div class="widget-tile" data-widget="health" title="Доступность сервера и хранилища студии"><span class="widget-signal" aria-hidden="true"></span><span class="sr-only">${definitions.health}</span><strong></strong></div>`
+    : `<div class="widget-tile" data-widget="${id}" title="${definitions[id]} устройства">${railIcon(id)}<span class="sr-only">${definitions[id]}</span><time></time></div>`).join('');
   $('#widget-options').innerHTML=(selected.length?`<h2>На полосе</h2><ul class="widget-picker-list">${selected.map((id,index)=>{
     const label=definitions[id];
     return `<li data-widget-row="${id}" tabindex="-1"><span>${label}</span><div class="widget-controls">

@@ -173,7 +173,7 @@ export async function syncWorkspace(canApply=()=>true) {
   storedData=workspace.data;
   data=storedData ? structuredClone(storedData) : makeSeed();
   prepareData(data);
-  status.textContent=data.demo ? 'Демоданные' : 'Общее пространство';
+  status.textContent=data.demo ? 'Демоданные' : '';
   return true;
 }
 

@@ -74,8 +74,7 @@ export function refreshRail() {
   else linkShortcut.dataset.route='module-settings/'+active.id;
   const nav=$('#nav');
   const focused=nav.contains(document.activeElement) && document.activeElement.dataset.route;
-  nav.innerHTML=(enabled.length || settings ? `<div class="nav-caption"><span class="nav-label">Пространство</span>
-    ${settings?`<button type="button" class="nav-module-settings" data-route="profile/modules" aria-label="Настроить модули" title="Настроить модули">${railIcon('settings')}</button>`:''}</div>`:'') + enabled.map(item=>{
+  nav.innerHTML=enabled.map(item=>{
     const count=item.count?.();
     return `<button class="nav-btn" title="${esc(item.title)}" data-route="${esc(item.id)}" ${active===item?'aria-current="page"':''}><span class="ico" aria-hidden="true">${railIcon(item.id,item.icon)}</span><span class="nav-title">${esc(item.title)}</span>${count===undefined?'':`<small>${esc(count)}</small>`}</button>`;
   }).join('') + railLinks(enabled,current);

@@ -90,7 +90,7 @@ export async function checkShell(browser,origin) {
         await page.click('.command-panel [data-action=close]');
         await page.emulateMediaFeatures([]);
       }
-      assert.equal(Boolean(await page.$('.nav-module-settings')),['creator','admin'].includes(role));
+      assert.equal(await page.$('#nav [data-route="profile/modules"],#nav .nav-caption'),null);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+' '+role+' tasks');
       hiddenModules=['tasks','projects'];
       await page.evaluate(()=>window.dispatchEvent(new Event('online')));
@@ -137,7 +137,7 @@ export async function checkShell(browser,origin) {
         await page.waitForSelector('[data-publish]');
       }
       await page.setViewport({width:1440,height:840});
-      const icons=()=>page.$$eval('.nav-btn .ico svg,.nav-module-settings svg,.brand-mark,.studio-symbol,.profile-shortcut .profile-avatar',nodes=>nodes.map(el=>{
+      const icons=()=>page.$$eval('.nav-btn .ico svg,.brand-mark,.studio-symbol,.profile-shortcut .profile-avatar',nodes=>nodes.map(el=>{
         const {x,y,width,height}=el.getBoundingClientRect();
         return [x,y,width,height];
       }));

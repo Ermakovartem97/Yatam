@@ -43,6 +43,10 @@ export async function checkDesk(a,origin) {
   const url=origin+'/?studio='+studio;
   await a.setViewport({width:1366,height:900});
   await a.goto(url+'#overview');
+  await a.waitForSelector('[data-customize-overview][aria-label="Настроить обзор"] svg');
+  assert.equal(await a.$('.overview-date'),null);
+  assert.equal(await a.$eval('#save-status',el=>el.textContent),'');
+  assert.ok(await a.$('[data-widget=date] time'));
   await go('[data-customize-overview]');
   assert.equal(await a.$('dialog[open]'),null);
   assert.ok(await a.$('.layout-editing .today-card'));
