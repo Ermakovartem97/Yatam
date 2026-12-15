@@ -1,7 +1,7 @@
 import { canWork } from '../core/studio-access.js';
 import { viewState } from '../workspace/state.js';
 import { data, lookup, persist, saving } from '../core/store.js';
-import { button, dialog, empty, esc, heading, firstRecord } from '../core/ui.js';
+import { entryTabs, bindEntryTabs, button, dialog, empty, esc, heading, firstRecord } from '../core/ui.js';
 import { navigate, render } from '../core/navigation.js';
 import { formRecordValues, lockLinkedFields, resolvedRecord, storedRecord } from '../core/relations.js';
 import { isModuleEnabled } from '../core/modules.js';
@@ -128,10 +128,12 @@ function openIdeaCreate() {
   if (dialog.open) dialog.close();
   dialog.innerHTML=`<form id="idea-create" class="dialog-inner idea-create-form">
     <h2 id="dialog-title">Новая идея</h2>
-    <p class="meta">Заполни то, что уже знаешь. Для сохранения достаточно названия.</p>
-    <div class="idea-create-main">
-      <label>Название<input name="title" maxlength="180" required placeholder="Как назвать идею?"></label>
-      <label>Описание<textarea name="description" rows="4" maxlength="1000" placeholder="Что ты хочешь сделать и зачем?"></textarea></label>
+    <div class="entry-title"><label>Название<input name="title" maxlength="180" required placeholder="Например, онлайн-запись"></label></div>
+    ${entryTabs('Идея','Как проверить')}
+    <div class="idea-create-main" data-entry-pane="main">
+      <label>Описание<textarea name="description" rows="3" maxlength="1000" placeholder="Какую проблему решаем?"></textarea></label>
+    </div>
+    <div class="idea-create-main" data-entry-pane="extra" hidden>
       ${ideaDetails({})}
       <section class="idea-check">
         <header>Проверка идеи</header>
@@ -144,6 +146,7 @@ function openIdeaCreate() {
     <p class="dialog-error" role="alert" hidden></p>
     <div class="dialog-actions idea-create-actions">${button('Отмена','close')}<button class="button primary" type="submit">Сохранить идею</button></div>
   </form>`;
+  bindEntryTabs(dialog.querySelector("form"));
   dialog.showModal();
   dialog.querySelector('[name="title"]').focus();
 }

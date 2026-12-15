@@ -117,8 +117,12 @@ export async function checkDesk(a,origin) {
   await a.keyboard.press('ArrowLeft');
   await a.keyboard.down('Shift');
   await a.keyboard.press('ArrowUp');
-  assert.equal(await a.$eval('[data-block=inbox]',el=>el.offsetHeight),360);
+  assert.equal(await a.$eval('[data-block=inbox]',el=>el.offsetHeight),420);
   await a.keyboard.press('ArrowDown');
+  for (const [i,width] of [8,10,12,10,8,6].entries()) {
+    await a.keyboard.press(i<3?'ArrowRight':'ArrowLeft');
+    assert.equal(await a.$eval('[data-block=inbox]',el=>getComputedStyle(el).gridColumnStart),'span '+width);
+  }
   await a.keyboard.up('Shift');
   await go('.overview-settings [aria-controls]');
   await go('.overview-settings input[value=finance]');

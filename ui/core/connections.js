@@ -112,7 +112,7 @@ export async function loadConnections(root,notice='') {
 
 async function loadDevices(box,remove) {
   const restore=box.contains(document.activeElement);
-  box.innerHTML=`<div class="connection-row"><h2>Yatam Connect</h2>
+  box.innerHTML=`<div class="connection-row"><h2>Yatam Connect <small class="meta">Beta</small></h2>
     ${button('Обновить','','data-sync-devices disabled','quiet')}</div>
     <p class="meta" role="status">Проверяем компьютеры…</p>
     <button type="button" class="text-btn" data-guide-toggle aria-controls="connect-guide" aria-expanded="false">Как подключить компьютер</button>

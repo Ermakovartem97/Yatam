@@ -75,9 +75,27 @@ function options(values, value, placeholder) {
     Object.entries(values).map(([v,label])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(label)}</option>`).join('');
 }
 
+export function entryTabs(primary,secondary) {
+  return `<div class="task-tabs entry-tabs" role="group" aria-label="Разделы формы">
+    <button type="button" aria-pressed="true" data-entry-tab="main">${esc(primary)}</button>
+    <button type="button" aria-pressed="false" data-entry-tab="extra">${esc(secondary)}</button></div>`;
+}
+
+export function bindEntryTabs(form) {
+  function show(id) {
+    for (const tab of form.querySelectorAll('[data-entry-tab]')) tab.setAttribute('aria-pressed',String(tab.dataset.entryTab===id));
+    for (const pane of form.querySelectorAll('[data-entry-pane]')) pane.hidden=pane.dataset.entryPane!==id;
+  }
+  for (const tab of form.querySelectorAll('[data-entry-tab]')) tab.onclick=()=>show(tab.dataset.entryTab);
+  form.addEventListener('invalid',event=>{
+    const pane=event.target.closest('[data-entry-pane]');
+    if (pane && form.querySelector(':invalid')===event.target) show(pane.dataset.entryPane);
+  },true);
+}
+
 function field(label,name,value='',config={}) {
   const {type='text',required=false,choices,placeholder,min,max,step,wide=false} = config;
-  const attributes = `name="${name}" ${required?'required':''} ${min!==undefined?`min="${min}"`:''} ${max!==undefined?`max="${max}"`:''} ${step!==undefined?`step="${step}"`:''}`;
+  const attributes = `${!choices && placeholder?`placeholder="${esc(placeholder)}"`:''} name="${name}" ${required?'required':''} ${min!==undefined?`min="${min}"`:''} ${max!==undefined?`max="${max}"`:''} ${step!==undefined?`step="${step}"`:''}`;
   const control = choices ? `<select ${attributes}>${options(choices,value,placeholder)}</select>`
     : type==='textarea' ? `<textarea ${attributes} maxlength="1000">${esc(value)}</textarea>`
     : `<input type="${type}" ${attributes} ${type==='text' || type==='url' ? 'maxlength="180"' : ''} value="${esc(value)}">`;

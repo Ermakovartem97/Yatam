@@ -38,7 +38,7 @@
 }
 
 .flow-line { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap }
-.flow-state { color:var(--purple); font-weight:550; font-size:.8rem }
+.flow-state { color:var(--purple); font-weight:500; font-size:var(--text-label) }
 .flow-space [role=alert] { color:var(--red) }
 .flow-space pre { max-height:320px; overflow:auto }
 .flow-space summary { cursor:pointer }

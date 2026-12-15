@@ -14,7 +14,7 @@ const overviewIds=['tasks','inbox','finance','projects','ideas'];
 function validLayout(items) {
   return Array.isArray(items) && items.length<=overviewIds.length &&
     items.every(item=>item && Object.keys(item).length===3 && overviewIds.includes(item.id) &&
-      [0,4,6,8,12].includes(item.width) && [0,240,360,480].includes(item.height)) &&
+      [0,4,6,8,10,12].includes(item.width) && [0,180,240,300,360,420,480].includes(item.height)) &&
     new Set(items.map(item=>item.id)).size===items.length;
 }
 

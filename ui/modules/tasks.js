@@ -35,6 +35,7 @@ const isDone = task => columns().some(column=>column.id===task.stage && column.d
 const columnChoices = (list=columns()) => Object.fromEntries(list.map(column=>[column.id,column.title]));
 
 const taskKey = task => 'Д-'+task.number;
+const ticket = task => Number.isSafeInteger(task.number) ? `<span class="task-ticket">${taskKey(task)}</span>` : '';
 
 const tagsFor = task => Array.isArray(task.tags) ? task.tags : [];
 
@@ -157,7 +158,7 @@ function taskBoard(project) {
     ['project',project===undefined && viewState.taskFilter ? projectTitle(viewState.taskFilter) : ''],
     ['type',taskTypes[viewState.taskType]],['priority',viewState.taskPriority ? 'Приоритет: '+taskPriorities[viewState.taskPriority] : ''],['tag',viewState.taskTag],
   ].filter(([,label])=>label);
-  const chips=active.length ? `<div class="board-active-filters" aria-label="Активные фильтры">${active.map(([id,label])=>`<button type="button" class="filter-chip" data-action="task-filter-remove" data-id="${id}" aria-label="Убрать фильтр ${esc(label)}">${esc(label)} <span aria-hidden="true">×</span></button>`).join('')}${button('Сбросить','task-filter-clear')}</div>` : '';
+  const chips=active.length ? `<div class="board-active-filters" aria-label="Активные фильтры">${active.map(([id,label])=>`<button type="button" class="filter-chip" data-action="task-filter-remove" data-id="${id}" aria-label="Убрать фильтр ${esc(label)}">${esc(label)} <span aria-hidden="true">×</span></button>`).join('')}</div>` : '';
   return `<section class="task-workspace ${viewState.compactCards?'compact-cards':''}" aria-label="Задачи">
     <div class="board-toolbar">
       <div class="board-toolbar-main">
@@ -168,6 +169,7 @@ function taskBoard(project) {
             .map(([key,task])=>ownerFilterButton(key,task.owner || 'Без исполнителя',taskAvatar(task.owner || '',task.assigneeId))).join('')}
         </div>
         ${boardPopover('filters',`<span class="filter-glyph" aria-hidden="true"></span>Фильтры${active.length ? `<span class="lane-count">${active.length}</span>` : ''}`,
+          '<div class="filter-heading"><strong>Фильтры</strong>'+(active.length?button('Сбросить','task-filter-clear','','quiet'):'')+'</div>'+
           (project===undefined ? field('Проект','taskProject',viewState.taskFilter,{choices:projectOptions(),placeholder:'Все проекты'}) : '')+
           field('Тип','taskType',viewState.taskType,{choices:taskTypes,placeholder:'Все типы'})+
           field('Приоритет','taskPriority',viewState.taskPriority,{choices:taskPriorities,placeholder:'Все приоритеты'})+
@@ -233,7 +235,7 @@ function taskTable(visible,project) {
   if (!visible.length) return `<section class="card">${empty('По этим условиям задач нет.')}</section>`;
   const labels=columnChoices();
   return `<div class="table-scroll task-table-wrap"><table class="task-table"><thead><tr><th>Задача</th>${project===undefined?'<th>Проект</th>':''}<th>Статус</th><th>Исполнитель</th><th>Приоритет</th><th>Срок</th></tr></thead>
-    <tbody>${visible.map(task=>`<tr><td><button class="row-link" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>${taskSignals(task)}</td>
+    <tbody>${visible.map(task=>`<tr><td>${ticket(task)} <button class="row-link" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>${taskSignals(task)}</td>
     ${project===undefined?`<td>${esc(projectTitle(task.project))}</td>`:''}
     <td>${badge(labels[task.stage],isDone(task)?'green':'')}</td><td><span class="board-owner">${taskAvatar(task.owner || '',task.assigneeId)}<span>${esc(task.owner || 'Без исполнителя')}</span></span></td>
     <td>${taskPriorities[taskPriorityOf(task)]}</td><td>${task.due ? dueText(task.due) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
@@ -259,7 +261,7 @@ function taskCard(task,project) {
   const priorityLabel=taskPriorities[priority]+' приоритет';
   return `<article class="board-task" data-task-card="${esc(task.id)}">
     <div class="board-task-head">
-      <span class="board-task-priority" data-priority="${priority}" role="img" aria-label="${priorityLabel}" title="${priorityLabel}"><i></i><i></i><i></i></span>
+      ${ticket(task)}<span class="board-task-priority" data-priority="${priority}" role="img" aria-label="${priorityLabel}" title="${priorityLabel}"><i></i><i></i><i></i></span>
       ${project===undefined && task.project ? `<span class="task-project-name" title="${esc(projectTitle(task.project))}">${esc(projectTitle(task.project))}</span>` : ''}
       ${type!=='task'?`<span class="board-task-kind" data-type="${type}">${taskTypes[type]}</span>`:''}
       <span class="drag-handle" aria-hidden="true" title="Перетащить карточку">⠿</span>
@@ -378,29 +380,29 @@ function openTaskDialog(task,project,stage) {
   const isEdit=Boolean(task.id);
   const type=taskTypeOf(task);
   const showAssistant=isEdit && canWork();
-  const tabs={main:'Задача',fields:'Параметры',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
+  const tabs={main:'Задача',fields:isEdit?'Параметры':'Параметры и подзадачи',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
   dialog.innerHTML=`<form id="edit-form" class="task-modal" data-kind="task" data-id="${esc(task.id || '')}">
     <header class="task-modal-header">
       <div class="task-modal-context">
         <h2 class="sr-only" id="dialog-title">${isEdit?esc(task.title):'Новая задача'}</h2>
-        <span class="task-modal-project">${esc(projectTitle(project))}</span>
+        ${ticket(task)}<span class="task-modal-project">${esc(projectTitle(project))}</span>
         ${isEdit?'<button type="button" data-focus-day disabled>На сегодня</button><button type="button" data-discuss>Обсуждение</button>':''}
         <button type="button" class="task-modal-close" data-action="close" aria-label="Закрыть задачу">×</button>
       </div>
-      <textarea class="task-modal-title" aria-label="Название" rows="1" name="title" maxlength="180" required placeholder="Название задачи">${esc(task.title)}</textarea>
+      <textarea class="task-modal-title" aria-label="Название" rows="1" name="title" maxlength="180" required placeholder="Что нужно сделать?" ${isEdit?'':'autofocus'}>${esc(task.title)}</textarea>
       <div class="task-tabs" role="group" aria-label="Разделы задачи">${Object.entries(tabs).map(([id,name])=>
         `<button type="button" data-task-tab="${id}" aria-pressed="${id==='main'}">${name}</button>`).join('')}</div>
     </header>
     <div class="task-modal-body">
       <section data-task-pane="main">
         ${isEdit?taskSignals(task):''}
+        <label class="task-modal-description"><span class="sr-only">Описание</span><textarea name="description" rows="3" maxlength="1000" placeholder="Какой результат нужен? Добавь детали или ссылки.">${esc(task.description)}</textarea></label>
         <div class="task-modal-primary">
           ${assigneeField(task)}
           ${field('Статус','stage',task.stage || stage || openColumn().id,{choices:columnChoices()})}
           ${field('Срок','due',task.due || '',{type:'date'})}
         </div>
-        <label class="task-modal-description">Описание<textarea name="description" rows="2" maxlength="1000" placeholder="Добавь описание задачи…">${esc(task.description)}</textarea></label>
-        ${taskSubtasks(task)}
+        ${isEdit?taskSubtasks(task):''}
         ${isEdit?taskDiscussion():''}
       </section>
       <section data-task-pane="fields" hidden>
@@ -411,6 +413,7 @@ function openTaskDialog(task,project,stage) {
           ${field('Метки через запятую','tags',tagsFor(task).join(', '))}
         </div>
         ${linkFields(task,project)}
+        ${isEdit?'':taskSubtasks(task)}
       </section>
       ${showAssistant?assistantPanel('',true):''}
       ${isEdit?journalPanel:''}
@@ -638,7 +641,7 @@ export default {
   create:{label:'Задачу',action:'task',projectScoped:true},
   projectSections:{tasks:{title:'Задачи',render:project=>taskBoard(project.id),create:{label:'Новая задача',action:'task'}}},
   search:()=>data.tasks.map(task=>resolvedRecord('tasks',task)).map(task=>({
-    kind:'task',id:task.id,label:task.title,detail:'Задача',
+    kind:'task',id:task.id,label:task.title,detail:taskKey(task),
     context:[taskKey(task),task.description,task.owner,task.pullRef?'PR #'+task.pullRef:'',task.commitRef,blocker(task)?.title,projectTitle(task.project),...tagsFor(task)].join(' '),
   })),
 };

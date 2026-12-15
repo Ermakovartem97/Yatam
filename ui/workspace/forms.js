@@ -1,5 +1,5 @@
 import { data, lookup, saving } from '../core/store.js';
-import { button, dialog, esc, field, localToday, month } from '../core/ui.js';
+import { entryTabs, bindEntryTabs, button, dialog, esc, field, localToday, month } from '../core/ui.js';
 import { openTaskDialog } from '../modules/tasks.js';
 import { parentOptions, projectFields, projectOptions, projectTitle, roles, serviceOptions } from '../modules/projects.js';
 import { viewState } from './state.js';
@@ -27,9 +27,21 @@ function openDialog(kind,id,project='',stage='') {
   }
   const titleField = (name,val) => field('Название',name,val,{required:true,wide:true});
   const textArea = (label,name,value) => field(label,name,value,{type:'textarea',wide:true});
+  const projectField=(key,placeholder)=>{
+    const config=projectFields[key];
+    return field(config.label,key,item[key] || config.default,{...config,placeholder,wide:config.wide ?? config.type==='textarea'});
+  };
   const fields = {
-    project:()=>Object.entries(projectFields).map(([key,config])=>field(config.label,key,item[key] || config.default,
-      {...config,wide:config.wide ?? config.type==='textarea'})).join(''),
+    project:()=>`<div class="entry-title">${projectField('name','Например, запуск сайта')}</div>
+      ${entryTabs('Проект','План и ссылки')}
+      <section data-entry-pane="main" class="form-grid">
+        ${projectField('description','Что должно получиться и для кого?')}
+        ${projectField('owner','Имя или команда')}${projectField('stage')}
+      </section>
+      <section data-entry-pane="extra" class="form-grid" hidden>
+        ${projectField('next','Например, согласовать макет')}
+        ${projectField('due')}${projectField('trackerUrl','https://')}
+      </section>`,
     transaction:()=>field('Проект','project',project,{choices:projectOptions(),placeholder:'Общее по студии'})
       + field('Тип','type',item.type || (viewState.financeView==='payout' ? 'payout' : 'expense'),{choices:types})
       + field('Дата','date',item.date || (viewState.chosenMonth===month() ? localToday : viewState.chosenMonth+'-01'),{type:'date',required:true})
@@ -43,11 +55,12 @@ function openDialog(kind,id,project='',stage='') {
       + textArea('Описание','note',item.note),
   }[kind]();
   dialog.innerHTML = `<form id="edit-form" class="dialog-inner" data-kind="${kind}" data-id="${esc(id)}" data-project="${esc(project)}">
-    <h2 id="dialog-title">${titles[kind][id ? 1 : 0]}</h2><div class="form-grid">${fields}</div><p class="dialog-error" role="alert" hidden></p>
+    <h2 id="dialog-title">${titles[kind][id ? 1 : 0]}</h2><div class="${kind==='project'?'project-entry':'form-grid'}">${fields}</div><p class="dialog-error" role="alert" hidden></p>
     <div class="dialog-actions"><div>${id ? button('Удалить','delete-prompt',`data-kind="${kind}" data-id="${id}"`,'danger') : ''}</div>
-    <div class="actions">${button('Отмена','close')}<button class="button primary" type="submit">Сохранить</button></div></div></form>`;
+    <div class="actions">${button('Отмена','close')}<button class="button primary" type="submit">${kind==='project' && !id?'Создать проект':'Сохранить'}</button></div></div></form>`;
   dialog.showModal();
   const form=dialog.querySelector('form');
+  if (kind==='project') bindEntryTabs(form);
   if (kind==='project' && id) lockLinkedFields(form,'projects',id);
   lockStudioForm(form);
 }

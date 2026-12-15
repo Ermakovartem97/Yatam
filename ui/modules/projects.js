@@ -15,7 +15,7 @@ const projectFields = {
   name:{label:'Название',required:true,wide:true,map:true},
   stage:{label:'Статус',default:'development',choices:stages},
   owner:{label:'Ответственный',map:true},
-  due:{label:'Контрольная точка',type:'date'},
+  due:{label:'Дата следующего шага',type:'date',wide:true},
   description:{label:'Описание',type:'textarea',map:true},
   next:{label:'Следующий шаг',type:'textarea',map:true},
   trackerUrl:{label:'Ссылка на внешнюю доску',type:'url',wide:true},

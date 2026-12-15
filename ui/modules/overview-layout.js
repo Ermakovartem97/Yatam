@@ -3,7 +3,7 @@ import { render } from '../core/navigation.js';
 import { isModuleEnabled } from '../core/modules.js';
 
 const names={tasks:'Мой день',inbox:'Внимание',projects:'Проекты',finance:'Финансы',ideas:'Идеи'};
-const widths=[4,6,8,12],heights=[240,360,480];
+const widths=[4,6,8,10,12],heights=[180,240,300,360,420,480];
 
 export function overviewBlocks(reset=false) {
   const saved=reset?[]:overviewLayout();
@@ -19,7 +19,7 @@ function span(item,shown) {
   if (peers.length===1) return 12;
   if (peers.length===2) {
     const other=peers.find(peer=>peer!==item);
-    if (other.width) return other.width===12?12:12-other.width;
+    if (other.width) return other.width>8?12:12-other.width;
     return primary(item.id)?(item.id==='tasks'?8:4):6;
   }
   return 4;
@@ -30,7 +30,7 @@ function displaySpan(tile,item,list) {
 }
 
 export function gridStyle(item,shown) {
-  return `--span:${span(item,shown)};--block-height:${item.height?item.height+'px':'auto'};--fixed:${item.width}`;
+  return `--span:${span(item,shown)};--block-height:${(item.height || 240)+'px'};--fixed:${item.width}`;
 }
 
 // Four-pixel grid tracks include the 12px gutter below each card.
@@ -90,8 +90,8 @@ export function customize(root,grid) {
   form.className='overview-settings card';
   form.innerHTML=`<div class="layout-bar"><h1>Мой обзор</h1>
       <button type="button" class="button" aria-expanded="false" aria-controls="layout-choices">Виджеты</button>
-      <button type="button" class="text-btn" data-cancel>Отмена</button>
-      <button class="button primary" type="submit">Сохранить</button></div>
+      <button type="button" class="button" data-cancel>Отмена</button>
+      <button class="button" type="submit">Сохранить</button></div>
     <div id="layout-choices" hidden>
       <div class="layout-choices">${enabled().map(({id,hidden})=>
         `<label><input type="checkbox" value="${id}" ${hidden?'':'checked'}>${names[id]}</label>`).join('')}
@@ -177,7 +177,7 @@ export function customize(root,grid) {
     reflow(target.parentElement);
     target.focus();
     target.scrollIntoView({block:'nearest'});
-    form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${displaySpan(target.parentElement,selected,list)} из 12, высота ${selected.height || 'авто'}`;
+    form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${displaySpan(target.parentElement,selected,list)} из 12, высота ${selected.height || 240}`;
   };
   const shifts=new Map();
   function stopShifts() {
@@ -237,7 +237,7 @@ export function customize(root,grid) {
       }
       const dx=e.clientX-event.clientX,dy=e.clientY-event.clientY+window.scrollY-startScroll;
       if (resize) {
-        const w=nearest(widths,start+(matchMedia('(max-width:900px)').matches?0:dx*12/grid.clientWidth));
+        const w=nearest(widths,start+(matchMedia('(max-width:900px)').matches?0:dx*12/(grid.clientWidth+12)));
         const h=nearest(heights,startHeight+dy);
         const nextWidth=w===start?original.width:w;
         const nextHeight=Math.abs(dy)<8?original.height:h;

@@ -128,6 +128,7 @@ try {
   const card='[data-task-card="one"]';
   const lane=id=>'[data-column="'+id+'"]';
   await a.waitForSelector(card);
+  assert.equal(await a.$eval(card+' .task-ticket',el=>el.textContent),'Д-1');
   assert.ok(await a.$eval(board,node=>node.clientWidth>1500 && node.scrollWidth===node.clientWidth));
   await a.focus(board);
   await a.keyboard.press('Tab');
@@ -185,6 +186,10 @@ try {
   await a.click('main [data-action="idea-create"]');
   await a.waitForSelector('#idea-create input[name=title]',{visible:true});
   await a.type('#idea-create input[name=title]','Standalone idea');
+  await a.click('#idea-create [data-entry-tab=extra]');
+  await a.waitForSelector('#idea-create [name=test]',{visible:true,timeout:2000});
+  await a.click('#idea-create [data-entry-tab=main]');
+  assert.equal(await a.$eval('#idea-create [name=title]',el=>el.value),'Standalone idea');
   const savedResponse=a.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/workspace'));
   await a.click('#idea-create button[type=submit]');
   const response=await savedResponse;

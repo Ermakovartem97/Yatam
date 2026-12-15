@@ -13,14 +13,14 @@
 .mail-item[data-tone=review] .meta { color:var(--purple) }
 .mail-item[data-tone=error][data-read=false]::before { background:var(--red) }
 .mail-item[data-read=true] .row-link { color:var(--muted) }
-.day-pin { padding:4px 8px; background:var(--field); border:1px solid var(--line); border-radius:8px; font-size:.8rem; color:var(--subtle) }
+.day-pin { padding:4px 8px; background:var(--field); border:1px solid var(--line); border-radius:8px; font-size:var(--text-label); color:var(--subtle) }
 .day-pin svg { display:block }
 .day-pin[aria-pressed=true] svg { fill:currentColor }
 [data-focus] .list-row:has(.day-pin[aria-pressed=true]) { background:linear-gradient(90deg,var(--lav),transparent); border-radius:8px; padding-inline:8px }
 .day-pin:hover { background:var(--hover) }
 .day-pin { flex:none; font-size:1.1rem; border:none; background:none }
 .day-pin[aria-pressed=true],[data-focus-day][aria-pressed=true],.task-signals>span { color:var(--amber) }
-.task-signals { gap:4px; margin:4px 0; font-size:.76rem; min-width:0 }
+.task-signals { gap:4px; margin:4px 0; font-size:var(--text-caption); min-width:0 }
 .task-signals>* { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 8px; border-radius:6px; background:var(--field) }
 .task-signals a { color:var(--purple); text-decoration:none }
 .task-signals small { font-size:inherit }
@@ -43,7 +43,7 @@ button.widget-tile { color:var(--subtle) }
   .mail-item [data-mark] { justify-self:start }
 }
 
-.release-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:.8rem; color:var(--muted); overflow-wrap:anywhere }
+.release-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:var(--text-label); color:var(--muted); overflow-wrap:anywhere }
 .release-line strong { color:var(--subtle) }
 .release-line strong::before { content:""; display:inline-block; margin-right:8px; border-left:6px solid transparent; border-right:6px solid transparent; border-bottom:10px solid currentColor }
 .release-line[data-release=success] strong { color:var(--green) }
@@ -52,7 +52,7 @@ button.widget-tile { color:var(--subtle) }
 .release-line a:hover { text-decoration:underline }
 [data-github-activity]>.release-line { margin-bottom:12px; padding:16px; background:var(--surface); border:1px solid var(--line); border-radius:12px }
 .task-signals>.release-wrap { flex:1 0 100%; padding:8px; white-space:normal; overflow:visible }
-.task-signals .release-line { gap:8px; font-size:.76rem }
+.task-signals .release-line { gap:8px; font-size:var(--text-caption) }
 .github-repository-form .github-grant { display:flex; gap:8px; align-items:center; margin-top:4px }
 .github-grant input { width:auto }
 .git-fields :is([data-pick-git],[data-git-options]) { grid-column:1/-1; min-width:0 }
@@ -61,7 +61,7 @@ button.widget-tile { color:var(--subtle) }
 
 .mail-head [data-filter-mail] { display:inline-flex; align-items:center; gap:8px; min-height:36px }
 .mail-head [data-filter-mail] span { margin:0 }
-.mail-head [data-filter-mail] span:not(:empty) { font-variant-numeric:tabular-nums; background:var(--field); padding:0 4px; border-radius:4px; font-size:.75rem }
+.mail-head [data-filter-mail] span:not(:empty) { font-variant-numeric:tabular-nums; background:var(--field); padding:0 4px; border-radius:4px; font-size:var(--text-caption) }
 .mail-head summary { display:flex; align-items:center; gap:8px; min-height:36px; list-style:none }
 .mail-empty { display:grid; justify-items:center; gap:8px; padding:32px 16px; border-top:1px solid var(--line); text-align:center }
 .mail-empty p { margin:0; max-width:48ch }
@@ -89,7 +89,7 @@ button.widget-tile { color:var(--subtle) }
 .daily-grid .card-head { margin-bottom:12px }
 .today-card .day-switch button { min-height:32px }
 .day-totals:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 }
-.day-totals button { display:grid; gap:4px; background:transparent; color:var(--subtle); text-align:left; font-size:.78rem; padding:12px; border:1px solid transparent; border-radius:8px; overflow-wrap:anywhere }
+.day-totals button { display:grid; gap:4px; background:transparent; color:var(--subtle); text-align:left; font-size:var(--text-caption); padding:12px; border:1px solid transparent; border-radius:8px; overflow-wrap:anywhere }
 .day-totals strong { font-size:1.35rem; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums }
 .day-totals button:hover { border-color:var(--purple) }
 .day-totals button[aria-pressed=true] { border-color:color-mix(in srgb,var(--purple) 55%,transparent); background:var(--lav) }
@@ -100,7 +100,7 @@ button.widget-tile { color:var(--subtle) }
 .day-totals button:not(.has-tasks):not([aria-pressed=true]) strong { color:var(--muted) }
 .daily-grid .attention-card:has([data-mail-open]) { border-color:var(--purple) }
 .daily-grid .day-pin { min-width:32px; min-height:32px }
-.attention-clear { padding:20px 16px; border-radius:8px; background:var(--field); font-size:.88rem }
+.attention-clear { padding:20px 16px; border-radius:8px; background:var(--field); font-size:var(--text-body) }
 .attention-clear strong { color:var(--green) }
 .attention-clear p { margin:8px 0 0; line-height:1.55 }
 .attention-card .mail-item { padding-block:12px }
@@ -117,7 +117,7 @@ button.widget-tile { color:var(--subtle) }
   .daily-grid .list-row .day-pin { grid-column:3 }
 }
 
-.attention-jump { padding:8px 12px; color:var(--purple); background:var(--field); border:1px solid var(--line-strong); border-radius:8px; font-size:.8rem }
+.attention-jump { padding:8px 12px; color:var(--purple); background:var(--field); border:1px solid var(--line-strong); border-radius:8px; font-size:var(--text-label) }
 .attention-jump:hover { border-color:currentColor }
 @media (min-width:901px) { .attention-jump { display:none } }
 .studio-heading .actions { display:contents }
@@ -134,7 +134,9 @@ button.widget-tile { color:var(--subtle) }
 .overview-settings { margin-bottom:16px; padding:12px 16px; border-radius:14px }
 .layout-bar,.layout-choices,.layout-choices label { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 .layout-bar h1 { font-size:1.15rem; margin-right:auto }
-.layout-bar [aria-expanded=true] { color:var(--purple); background:var(--lav) }
+.layout-bar .button { font-weight:500; padding-inline:12px; background:transparent; color:var(--subtle) }
+.layout-bar .button[type=submit] { color:var(--purple) }
+.layout-bar .button:enabled:hover,.layout-bar [aria-expanded=true] { color:var(--purple); background:var(--lav) }
 .layout-choices { border-top:1px solid var(--line); margin-top:12px; padding-top:12px }
 .layout-choices label { padding:8px; border-radius:8px; cursor:pointer }
 .layout-choices label:has(:checked) { color:var(--purple); background:var(--lav) }
@@ -144,7 +146,8 @@ button.widget-tile { color:var(--subtle) }
 .layout-editing .overview-block { position:relative; border-radius:10px; outline:1px dashed var(--line-strong); outline-offset:2px; user-select:none }
 .layout-editing .overview-block:not(.moving):has([aria-pressed=true][data-grip]) { z-index:1; outline:2px solid var(--purple) }
 .layout-editing [data-grip] { position:absolute; inset:0 0 auto; height:48px; background:transparent; border:0; cursor:grab; touch-action:none }
-.layout-editing [data-grip]::before { content:""; position:absolute; left:3px; top:18px; width:10px; height:15px; background:radial-gradient(circle,currentColor 1.4px,transparent 1.6px) 0 0/5px 5px; color:var(--purple) }
+.layout-editing [data-grip]::before { content:""; position:absolute; left:6px; top:18px; width:10px; height:15px; background:radial-gradient(circle,currentColor 1.4px,transparent 1.6px) 0 0/5px 5px; color:var(--purple) }
+.layout-editing .overview-block > .card { padding-inline-start:24px }
 .layout-editing { overflow-anchor:none }
 .layout-editing:has(.moving) { cursor:grabbing }
 .layout-editing .overview-block.moving { z-index:2; pointer-events:none; outline:2px dashed var(--purple); background:var(--lav) }
@@ -173,7 +176,7 @@ dialog[data-assistant] { margin:auto; padding:20px; max-width:min(94vw,480px) }
 #bell span:not(:empty) { position:absolute; top:-2px; right:-3px; border-radius:12px; min-width:16px; padding:0 4px; background:var(--purple); color:var(--bg); box-shadow:0 0 0 2px var(--bg); font-size:11px; line-height:16px; font-weight:700 }
 #notifications { position:fixed; margin:0; inset:var(--bell-top) auto auto; padding:0; width:min(392px,100vw - 16px); max-height:min(480px,100dvh - var(--bell-top) - 12px); overflow:auto; overscroll-behavior:contain; background:var(--raised); color:var(--ink); border:1px solid var(--line-strong); border-radius:14px; box-shadow:0 16px 52px #0005; text-align:left }
 #notifications header { position:sticky; top:0; z-index:1; background:var(--raised); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:1rem }
-#notifications .mail-item { padding:12px 16px 12px 34px; font-size:.9rem }
+#notifications .mail-item { padding:12px 16px 12px 34px; font-size:var(--text-body) }
 #notifications .mail-item::before { top:19px; left:16px; width:7px; height:7px }
 #notifications .mail-item:is(:hover,:focus-within) { background:var(--hover) }
 #notifications .row-link { width:100%; line-height:1.45 }
