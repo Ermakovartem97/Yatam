@@ -68,12 +68,14 @@ export async function loadStudioDirectory() {
 export function updateDirectoryStudio(access) {
   const entry=currentStudio();
   if (!entry || !access.name) return;
-  Object.assign(entry,{name:access.name,role:access.role,archived:access.archived});
+  Object.assign(entry,{name:access.name,icon:access.icon,role:access.role,archived:access.archived});
   renderStudioSwitcher();
 }
 
+const studioIcon=entry=>entry.icon || [...entry.name.trim()][0]?.toUpperCase();
+
 function studioOption(entry) {
-  return `<button class="studio-switch-item" type="button" data-initial="${esc([...entry.name.trim()][0]?.toUpperCase())}" data-studio-switch="${esc(entry.id)}"
+  return `<button class="studio-switch-item" type="button" data-initial="${esc(studioIcon(entry))}" data-studio-switch="${esc(entry.id)}"
     ${entry.id===selectedStudioId?'aria-current="true"':''}><span>${esc(entry.name)}</span><small>${entry.archived?'Удалена':roleNames[entry.role]}</small></button>`;
 }
 
@@ -201,6 +203,7 @@ function renderStudioSwitcher() {
   const picker=$('#studio-switcher');
   const active=currentStudio();
   const activeName=active?.archived?'':active?.name;
+  picker.querySelector('.studio-symbol').textContent=activeName?studioIcon(active):'Y';
   picker.querySelector('.studio-switcher-name').textContent=activeName || 'Выбрать студию';
   picker.querySelector('summary').setAttribute('aria-label',activeName ? 'Сменить студию · '+activeName : 'Сменить студию');
   const available=studios.filter(studio=>!studio.archived);

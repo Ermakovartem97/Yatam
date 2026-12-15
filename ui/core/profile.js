@@ -50,6 +50,7 @@ export function homePage(modules) {
 
 export const searchShortcutEnabled = () => profile.searchShortcut;
 
+export const hiddenOverview = () => profile.hiddenOverview ?? [];
 export const personalWidgets = () => [...profile.widgets];
 
 export function saveProfile(changes) {
@@ -75,7 +76,7 @@ export function renderProfileRail(active, searchable) {
   applyTheme(appearance.theme);
   const command=$('.command-trigger');
   command.hidden=!searchable;
-  command.querySelector('kbd').hidden=!profile.searchShortcut;
+  command.title=profile.searchShortcut?'Поиск (Ctrl / ⌘ + K)':'Поиск';
   if (profile.searchShortcut) command.setAttribute('aria-keyshortcuts','Control+k Meta+k');
   else command.removeAttribute('aria-keyshortcuts');
 }

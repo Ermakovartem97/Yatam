@@ -87,7 +87,11 @@ button.widget-tile { color:var(--subtle) }
 .day-totals button:hover { border-color:var(--purple) }
 .day-totals button[aria-pressed=true] { border-color:color-mix(in srgb,var(--purple) 55%,transparent); background:var(--lav) }
 .day-totals [aria-pressed=true] strong,[data-day-group=pinned] strong { color:var(--purple) }
-.day-totals [data-day-group=late] strong { color:var(--red) }
+.day-totals [data-day-group=late].has-tasks strong { color:var(--red) }
+.day-totals [data-day-group=late].has-tasks { border-color:color-mix(in srgb,var(--red) 55%,var(--line)) }
+.day-totals button:not(.has-tasks):not([aria-pressed=true]) { background:transparent }
+.day-totals button:not(.has-tasks):not([aria-pressed=true]) strong { color:var(--muted) }
+.daily-grid .attention-card:has([data-mail-open]) { border-color:var(--purple) }
 .daily-grid .day-pin { min-width:32px; min-height:32px }
 .attention-clear { padding:20px 16px; border-radius:8px; background:var(--field); font-size:.88rem }
 .attention-clear strong { color:var(--green) }
@@ -110,3 +114,20 @@ button.widget-tile { color:var(--subtle) }
 .attention-jump:hover { border-color:currentColor }
 @media (min-width:901px) { .attention-jump { display:none } }
 @media (max-width:900px) { .studio-heading .actions { justify-content:space-between; width:100%; flex-wrap:wrap } }
+
+.daily-grid .today-card { border-color:color-mix(in srgb,var(--purple) 35%,var(--line)); background:linear-gradient(125deg,color-mix(in srgb,var(--purple) 9%,transparent),transparent 65%),var(--surface) }
+.today-card .card-head h2 { font-size:1.15rem }
+.today-card .card-head h2::before { content:''; display:inline-block; width:8px; height:8px; margin:0 8px 2px 0; background:var(--purple); border-radius:50% }
+.studio-pulse .home-finance { background:var(--surface); border-color:var(--line) }
+.studio-pulse .home-result:not(.negative) { color:var(--ink); font-size:1.55rem }
+.overview-settings label { display:flex; align-items:center; gap:12px; min-height:44px; border-bottom:1px solid var(--line); cursor:pointer }
+.overview-settings input { width:16px; height:16px; accent-color:var(--purple) }
+.overview-settings p { margin-bottom:12px }
+.day-assist { margin-top:12px; color:var(--purple); border-color:transparent; background:var(--lav) }
+dialog[data-assistant] { margin:auto; padding:20px; max-width:min(94vw,480px) }
+.day-assistant-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px }
+.day-assistant-body,.assistant-setup { display:grid; gap:12px }
+.day-assistant-body label { min-width:0 }
+.day-assistant-body select { max-width:100% }
+.day-assistant-body textarea { min-height:112px; height:8rem }
+.day-assistant-body .day-answer:empty { display:none }

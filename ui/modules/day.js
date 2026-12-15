@@ -63,8 +63,10 @@ export async function bindDay(root) {
     const visible=Math.max(size,filtered.filter(groups.pinned[1]).length);
     panel.querySelector('.day-switch span').textContent=filtered.length>visible?visible+' из '+filtered.length:'';
     totals.hidden=!rows.length;
-    totals.innerHTML=Object.entries(groups).map(([id,[label,test]])=>
-      `<button type="button" data-day-group="${id}" aria-pressed="${active===id}"><strong>${rows.filter(test).length}</strong>${label}</button>`).join('');
+    totals.innerHTML=Object.entries(groups).map(([id,[label,test]])=>{
+      const count=rows.filter(test).length;
+      return `<button type="button" data-day-group="${id}" class="${count?'has-tasks':''}" aria-pressed="${active===id}"><strong>${count}</strong>${label}</button>`;
+    }).join('');
     focus.innerHTML=!team && !self?empty('Не удалось определить твой профиль. Открой задачи команды.'):
       !team && !rows.length?empty('Тебе пока не назначены задачи. Открой «Вся команда» и выбери задачу звёздочкой.'):
       filtered.length?recentTasks(filtered,pins,size):empty({all:'Открытых задач нет.',due:'На сегодня сроков нет.',late:'Нет просроченных задач.',pinned:'Нажми ☆ рядом с задачей, чтобы добавить её в фокус дня.'}[active]);

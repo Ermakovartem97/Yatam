@@ -118,7 +118,10 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       if (changed) refreshRail();
       if (privilegesChanged && (!canWork() || !canManageStudio()) &&
         (location.hash.startsWith('#profile') || location.hash.startsWith('#module-settings'))) render();
-      if (visibilityChanged || privilegesChanged) $('[data-assistant]')?.removeAttribute('open');
+      if (visibilityChanged || privilegesChanged) {
+        $('dialog[data-assistant][open]')?.close();
+        $('details[data-assistant]')?.removeAttribute('open');
+      }
       if (visibilityChanged && dialog.open && !openForm()) dialog.close();
       // Refresh windows onto the new configuration without touching a different form or personal settings.
       if (changed) {

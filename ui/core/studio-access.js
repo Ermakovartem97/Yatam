@@ -60,10 +60,11 @@ export function teamPanel() {
     <div class="actions">${button('Все студии','','data-studio-directory','quiet')}${button('Восстановить студию','','data-team-action="restore"','primary')}</div>
     ${studioAccess.role==='creator'?`<div class="studio-team-purge">${button('Удалить безвозвратно','','data-team-action="purge"','quiet danger')}</div>`:''}
     <p class="studio-team-message" role="status" hidden></p></section>`;
-  return `<section class="studio-team-section"><h2>Название студии</h2><div class="studio-team-name">
+  return `<section class="studio-team-section"><h2>Значок и название студии</h2><div class="studio-team-name">
+    <label><span class="sr-only">Значок студии</span><input data-team-icon maxlength="24" placeholder="${esc([...(studioAccess.name || '')][0]?.toUpperCase())}" value="${esc(studioAccess.icon)}" aria-describedby="studio-icon-help"></label>
     <label><span class="sr-only">Название студии</span><input type="text" data-team-name maxlength="80" value="${esc(studioAccess.name)}"></label>
-    ${button('Переименовать','','data-team-action="rename"')}
-  </div></section><section class="studio-team-section">
+    ${button('Сохранить','','data-team-action="rename"')}
+  </div><p class="meta" id="studio-icon-help">Введи эмодзи или букву. Очисти поле, чтобы вернуть первую букву названия.</p></section><section class="studio-team-section">
     <div class="studio-team-heading"><h2>Участники студии</h2>${button('Скопировать ссылку','','data-team-action="copy"')}</div>
     <p class="meta">${document.documentElement.dataset.hosting==='vercel'
       ? 'Выдай роль на email, с которым человек войдёт в Yatam. При входе через GitHub используется основной подтверждённый адрес.'
@@ -117,6 +118,7 @@ export function bindStudioTeam(main,render) {
     } catch (error) {
       const message=panel.querySelector('.studio-team-message');
       message.textContent=error.message;
+      if (change.action==='rename') message.scrollIntoView({block:'nearest'});
       message.hidden=false;
       if (control.dataset.teamMember) control.value=studioAccess.members.find(member=>member.email===change.email)?.role ?? 'viewer';
     } finally {
@@ -142,15 +144,15 @@ export function bindStudioTeam(main,render) {
       if (input.reportValidity()) save({action,email:input.value,role:panel.querySelector('[data-team-role]').value},control);
     } else if (action==='rename') {
       const input=control.closest('#profile-team').querySelector('[data-team-name]');
-      if (input.value.trim()) save({action,name:input.value},control);
+      if (input.value.trim()) save({action,name:input.value,icon:control.closest('#profile-team').querySelector('[data-team-icon]').value.trim()},control);
       else input.focus();
     } else if (action==='purge') confirmStudioPurge(studioAccess);
     else save({action,email:control.dataset.email},control);
   });
   main.addEventListener('keydown',event=>{
-    if (event.key!=='Enter' || !event.target.matches('[data-team-email],[data-team-name]')) return;
+    if (event.key!=='Enter' || !event.target.matches('[data-team-email],[data-team-name],[data-team-icon]')) return;
     event.preventDefault();
-    const action=event.target.matches('[data-team-name]')?'rename':'grant';
+    const action=event.target.matches('[data-team-name],[data-team-icon]')?'rename':'grant';
     event.target.closest('#profile-team').querySelector(`[data-team-action="${action}"]`).click();
   });
   main.addEventListener('change',event=>{

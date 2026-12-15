@@ -9,12 +9,12 @@ const normalizeStudioEmail = value => typeof value==='string' ? value.trim().toL
 const studioName = value => typeof value==='string' ? value.trim() : '';
 
 async function listStudios(db,email,initialCreator) {
-  const {results}=await db.prepare(`SELECT s.id, s.name, s.archived,
+  const {results}=await db.prepare(`SELECT s.id, s.name, s.icon, s.archived,
     CASE WHEN COALESCE(s.creator_email, ?) = ? THEN 'creator' ELSE m.role END AS role
     FROM studios s LEFT JOIN studio_members m ON m.studio_id = s.id AND m.email = ?
     WHERE COALESCE(s.creator_email, ?) = ? OR (s.archived = 0 AND m.role IS NOT NULL)
     ORDER BY s.archived, s.name COLLATE NOCASE, s.id`).bind(initialCreator,email,email,initialCreator,email).all();
-  return json({studios:results.map(studio=>({...studio,archived:Boolean(studio.archived)}))});
+  return json({studios:results.map(studio=>({id:studio.id,name:studio.name,role:studio.role,...(studio.icon?{icon:studio.icon}:{}),archived:Boolean(studio.archived)}))});
 }
 
 async function createStudio(db,email,value) {
@@ -28,7 +28,7 @@ async function createStudio(db,email,value) {
 }
 
 async function getStudioAccess(db,id,email,initialCreator) {
-  const row=await db.prepare(`SELECT s.id, s.name, s.archived, s.hidden_modules, s.module_order, COALESCE(s.creator_email, ?) AS creator, m.role,
+  const row=await db.prepare(`SELECT s.id, s.name, s.icon, s.archived, s.hidden_modules, s.module_order, COALESCE(s.creator_email, ?) AS creator, m.role,
     EXISTS(SELECT 1 FROM flows f WHERE f.studio=s.id AND f.state='on' AND (
       f.next<=unixepoch()*1000 OR f.next IS NULL AND (
         (json_extract(f.config,'$.trigger')='reply' AND EXISTS(
@@ -42,7 +42,7 @@ async function getStudioAccess(db,id,email,initialCreator) {
   if (!row) return {role:null};
   const role=row.creator===email ? 'creator' : row.role;
   if (!role) return {role:null};
-  return {id:row.id,name:row.name,role,creator:row.creator,...(role==='creator' && row.due?{flowDue:true}:{}),archived:Boolean(row.archived),
+  return {id:row.id,name:row.name,...(row.icon?{icon:row.icon}:{}),role,creator:row.creator,...(role==='creator' && row.due?{flowDue:true}:{}),archived:Boolean(row.archived),
     hiddenModules:JSON.parse(row.hidden_modules),moduleOrder:JSON.parse(row.module_order)};
 }
 
@@ -149,7 +149,10 @@ async function changeStudioAccess(db,access,email,change,initialCreator) {
   if (action==='rename') {
     const name=studioName(change.name);
     if (!name || name.length>80) return json({message:'Укажи название студии до 80 символов.'},400);
-    const result=await db.prepare(`UPDATE studios SET name = ? WHERE id = ? AND ${studioWriteAllowed}`).bind(name,access.id,...allowed).run();
+    const icon=change.icon;
+    if (icon!==undefined && (typeof icon!=='string' || icon.length>24 || icon && !/^[\p{Extended_Pictographic}\p{L}\p{N}]/u.test(icon) ||
+      icon && [...new Intl.Segmenter().segment(icon)].length!==1)) return json({message:'Выбери один эмодзи, букву или цифру.'},400);
+    const result=await db.prepare(`UPDATE studios SET name = ?, icon = COALESCE(?,icon) WHERE id = ? AND ${studioWriteAllowed}`).bind(name,icon??null,access.id,...allowed).run();
     return result.meta.changes ? null : blocked();
   }
 

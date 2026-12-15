@@ -30,7 +30,7 @@ test('0019 · переход с 0018, повторный запуск и отк�
   const before=await snapshot();
   await migrate(client);
   await migrate(client);
-  for (const studio of before.at(-1)) Object.assign(studio,{ai_hourly:30,ai_auto:1});
+  for (const studio of before.at(-1)) Object.assign(studio,{ai_hourly:30,ai_auto:1,icon:''});
   assert.deepEqual(await snapshot(),before);
   const indexed=await rows("SELECT * FROM studio_tasks WHERE studio_id='legacy' ORDER BY position");
   assert.deepEqual(indexed.map(row=>JSON.parse(row.payload)),data.tasks);
@@ -112,7 +112,7 @@ test('0022 · перенос из 1.1 не меняет документы, ар
   assert.deepEqual(await rows("SELECT name FROM sqlite_master WHERE name='studio_records'"),[]);
   await migrate(client);
   await migrate(client);
-  for (const studio of before.at(-1)) Object.assign(studio,{ai_hourly:30,ai_auto:1});
+  for (const studio of before.at(-1)) Object.assign(studio,{ai_hourly:30,ai_auto:1,icon:''});
   assert.deepEqual(await snapshot(),before);
   assert.deepEqual((await rows('SELECT studio_id,verified FROM studio_record_state ORDER BY studio_id')).map(r=>[r.studio_id,r.verified]),
     [['archive',1],['duplicate',0],['legacy',0],['old',1]]);

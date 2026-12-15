@@ -137,7 +137,13 @@ export async function checkShell(browser,origin) {
         await page.waitForSelector('[data-publish]');
       }
       await page.setViewport({width:1440,height:840});
+      const icons=()=>page.$$eval('.nav-btn .ico svg,.nav-module-settings svg,.brand-mark,.studio-symbol,.profile-shortcut .profile-avatar',nodes=>nodes.map(el=>{
+        const {x,y,width,height}=el.getBoundingClientRect();
+        return [x,y,width,height];
+      }));
+      const before=await icons();
       await page.click('#rail-toggle');
+      assert.deepEqual(await icons(),before);
       for (const selector of ['#profile-shortcut','.command-trigger','#studio-switcher summary']) {
         await page.waitForSelector(selector,{visible:true});
       }

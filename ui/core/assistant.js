@@ -9,7 +9,7 @@ document.addEventListener('connections-changed',()=>tabKeys.clear());
 window.addEventListener('pagehide',()=>tabKeys.clear());
 
 export function assistantPanel(extra='',task=false) {
-  return disclosure('ИИ-помощник',`
+  const body=`
       <label>Кому поручить<select data-agent disabled></select></label>
       <p class="meta agent-persona" data-instructions hidden></p>
       <div data-report class="day-answer" hidden></div>
@@ -17,7 +17,7 @@ export function assistantPanel(extra='',task=false) {
       ${task?'<div data-intent hidden role="group" aria-label="Результат поручения"><button type="button" aria-pressed="true">Ответ</button><button type="button" aria-pressed="false">План подзадач</button></div>':''}
       ${task?materialPicker:''}
       <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
-      <p class="meta" data-provider-note>Провайдер получит запрос и инструкции выбранного агента. Убери конфиденциальные данные. Ответ виден только тебе и не меняет студию.</p>
+      <p class="meta" data-provider-note>Провайдер получит текст и инструкции агента. Убери секреты. Ответ увидишь только ты.</p>
       <div data-own-key hidden>
         <label data-key-field>Твой API-ключ<input type="password" data-provider-key autocomplete="off" maxlength="2048" placeholder="Ключ провайдера"></label>
         <label class="agent-check"><input type="checkbox" data-remember>Использовать в этой вкладке до перезагрузки</label>
@@ -27,11 +27,24 @@ export function assistantPanel(extra='',task=false) {
       <div class="actions">${button('Отправить запрос','','data-send disabled','primary')}<span class="meta" aria-live="polite" data-model></span>${button('Повторить','','data-retry-agents hidden','quiet')}</div>
       ${task?connectPanel:''}
       <div role="status" tabindex="-1" class="day-answer"></div>
-      ${task?button('В черновик комментария','','data-to-comment hidden'):''}`,{attributes:'data-assistant',description:task?'Поручить план подзадач или получить ответ':'Спланировать день или подготовить сводку'});
+      ${task?button('В черновик комментария','','data-to-comment hidden'):''}`;
+  if (task) return disclosure('ИИ-помощник',body,{attributes:'data-assistant',description:'Поручить план подзадач или получить ответ'});
+  return `<button type="button" class="button day-assist" disabled aria-haspopup="dialog">✦ ИИ-помощник</button>
+    <dialog data-assistant aria-labelledby="day-assistant-title">
+      <div class="day-assistant-head"><h2 id="day-assistant-title">ИИ-помощник</h2><button type="button" class="text-btn" data-dismiss>Закрыть</button></div>
+      <div class="day-assistant-body">${body}</div>
+      <div class="assistant-setup" hidden><p>Для планирования дня подключи агента.</p>
+        <button type="button" class="button primary" data-route="profile/agents">Мои агенты</button></div>
+    </dialog>`;
 }
 
 export function bindAssistant(assistant,otherControls=[],form=null) {
   const panel=assistant;
+  const setup=panel.querySelector('.assistant-setup');
+  if (setup) {
+    panel.querySelector('[data-dismiss]').onclick=()=>panel.close();
+    setup.querySelector('button').onclick=()=>panel.close();
+  }
   const prompt=panel.querySelector('textarea');
   const copy=panel.querySelector('[data-to-comment]');
   if (form) {
@@ -76,6 +89,10 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     if (!assistant.open) { key.value=''; return; }
     if (busy) return;
     const returnFocus=document.activeElement===retry;
+    if (setup) {
+      setup.hidden=true;
+      panel.querySelector('.day-assistant-body').hidden=false;
+    }
     retry.hidden=true;
     connection=null;
     send.disabled=true;
@@ -86,6 +103,11 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
 
       const available=agents.filter(a=>a.enabled);
       const defaultAvailable=connections.some(c=>c.alias==='default');
+      if (setup && !available.length && !defaultAvailable) {
+        panel.querySelector('.day-assistant-body').hidden=true;
+        setup.hidden=false;
+        return;
+      }
       const entries=available.map(a=>[a.id,a.name+' · '+(a.personal?(a.editable?'Мой':'Поделились'):'Студия')]);
       if (defaultAvailable || (!form && !entries.length)) entries.unshift(['','Помощник студии']);
       if (form) entries.push(['connect','Yatam Connect']);
@@ -119,7 +141,12 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     }
     if (returnFocus && assistant.open && document.activeElement===document.body) (retry.hidden?agentSelect:retry).focus();
   }
-  assistant.ontoggle=loadAgents;
+  if (setup) {
+    const trigger=panel.previousElementSibling;
+    trigger.disabled=false;
+    trigger.onclick=()=>{ panel.showModal(); loadAgents(); };
+    panel.onclose=()=>{ key.value=''; };
+  } else assistant.ontoggle=loadAgents;
   if (assistant.open) loadAgents();
   send.onclick=async()=>{
     if (!connection || busy) return;

@@ -30,12 +30,14 @@ export async function personalProfile(request, db, userId, github) {
       !['avatar','cover','theme'].every(key=>profile[key]===undefined || typeof profile[key]==='string' && /^[a-z][a-z0-9-]{0,31}$/.test(profile[key])) ||
       !['avatarColor','coverColor'].every(key=>profile[key]===undefined || typeof profile[key]==='string' && /^#[0-9a-f]{6}$/i.test(profile[key])) ||
       !validAvatarPhoto(profile.avatarPhoto) || (profile.avatar==='photo' && !profile.avatarPhoto) ||
+      (profile.hiddenOverview!==undefined && (!Array.isArray(profile.hiddenOverview) || profile.hiddenOverview.length>5 ||
+        !profile.hiddenOverview.every(id=>['tasks','inbox','finance','projects','ideas'].includes(id)))) ||
       (profile.widgets!==undefined && (!Array.isArray(profile.widgets) || profile.widgets.length>8 ||
         new Set(profile.widgets).size!==profile.widgets.length || !profile.widgets.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]{0,31}$/.test(id))))) {
     return json({ message: 'Проверь поля и настройки профиля.' }, 400);
   }
-  const {name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
-  const saved = {name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
+  const {name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
+  const saved = {name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
   const payload = JSON.stringify(saved);
   const result = revision === 0
     ? await db.prepare('INSERT OR IGNORE INTO personal_profiles VALUES (?, 1, ?)').bind(userId,payload).run()
