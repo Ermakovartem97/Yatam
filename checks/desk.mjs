@@ -241,5 +241,35 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('[name=github]');
   assert.equal((await a.$$('[name=github] option')).length,1);
   console.log('Integrations: picker, deployment link, mobile view and MCP grant removal passed.');
+  await a.goto(url+'#profile/agents');
+  const models=Array.from({length:20},(_,i)=>'model-'+i);
+  const catalog=req=>req.url().includes('/api/profile?view=connections')?
+    req.respond({contentType:'application/json',body:JSON.stringify({ready:true,providers:['OpenAI'],saved:[{provider:'OpenAI',models}]})}):req.continue();
+  await a.setRequestInterception(true);
+  a.on('request',catalog);
+  try {
+    await go('[data-agents=personal] [data-edit=""]');
+    await a.waitForSelector('[data-model-search]',{visible:true});
+    await a.focus('[data-save-agent]');
+    await a.keyboard.press('Enter');
+    await a.waitForSelector('.agent-error',{visible:true});
+    await a.type('[data-model-search]','19');
+    await a.select('[data-model-choice]','model-19');
+    await go('[data-provider-choice=Claude]');
+    assert.equal(await a.$eval('[data-model-choice]',el=>el.offsetWidth),0);
+    await go('[data-provider-choice=OpenAI]');
+    await a.type('.agent-fields [data-name]','Редактор');
+    await a.type('textarea[data-persona]','Проверь текст.');
+    await go('[data-keys]');
+    await go('[data-profile-panel=agents]');
+    assert.equal(await a.$eval('[data-rights]',el=>el.value),'private');
+    assert.equal(await a.$eval('[data-model-choice]',el=>el.value),'model-19');
+    await go('[data-save-agent]');
+    await a.waitForFunction(()=>document.querySelector('[data-agents=personal] .studio-member-list')?.innerText.includes('Только я · OpenAI · model-19'));
+    assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  } finally {
+    await a.setRequestInterception(false);
+    a.off('request',catalog);
+  }
   console.log('Desk: personal focus, inbox settings, dependencies, GitHub links and mobile controls passed.');
 }

@@ -1,3 +1,4 @@
+import { accessLevel, mountAgentEditor } from './agent-editor.js';
 import { data as workspace } from './store.js';
 import { personalCatalog, visibleProvider } from './connections.js';
 import { button, esc, options } from './ui.js';
@@ -17,82 +18,6 @@ export function agentsPanel(personal=false) {
     <h2>${title}</h2>
     <div data-agent-list></div><div data-agent-editor></div>
     <p role="status" class="meta"></p></section>`;
-}
-
-function accessLevel(agent) {
-  if (agent.audience?.length || (!agent.personal && Array.isArray(agent.audience))) return 'selected';
-  if (agent.personal) return agent.audience===null?'team':'private';
-  return agent.managersOnly===0?'team':'managers';
-}
-
-function bindModels(form,agent,saved) {
-  const provider=form.querySelector('[data-connection]');
-  const choices=form.querySelector('[data-model-choice]');
-  const search=form.querySelector('[data-model-search]');
-  const manual=form.querySelector('[data-model-id]');
-  const hint=form.querySelector('[data-model-hint]');
-  function update() {
-    const item=saved.find(c=>c.provider===provider.value);
-    const models=item?.models ?? [];
-    const current=provider.value===agent.connection?agent.personalModel:'';
-    search.hidden=models.length<15;
-    search.value='';
-    manual.value=current || '';
-    choices.hidden=!models.length;
-    hint.textContent=item?(item.suggested?'Примерный список. Доступ проверится при запуске.':'Сохранённое подключение'):
-      'Для выбора из списка добавь ключ в разделе «Подключения».';
-    function filter() {
-      const term=search.value.trim().toLowerCase();
-      const matches=models.filter(id=>id.toLowerCase().includes(term));
-      choices.innerHTML=options(Object.fromEntries(matches.map(id=>[id,id])),current,'Выбери модель')+
-        '<option value="*">Ввести ID вручную</option>';
-      if (!models.length || (current && !models.includes(current))) choices.value='*';
-      else if (term && matches.length===1) choices.value=matches[0];
-      manual.hidden=choices.value!=='*';
-    }
-    search.oninput=filter;
-    choices.onchange=()=>{ manual.hidden=choices.value!=='*'; };
-    filter();
-  }
-  provider.onchange=update;
-  update();
-  return ()=>manual.hidden?choices.value:manual.value.trim();
-}
-
-function editor(agent,{connections,providers,canSchedule},people,saved) {
-  const personal=agent.personal;
-  const choices=personal ? Object.fromEntries(providers.filter(p=>visibleProvider(p) || p===agent.connection).map(p=>[p,p+(saved.some(c=>c.provider===p)?' · подключён':'')])) :
-    Object.fromEntries(connections.map(c=>[c.alias,c.alias+' · '+c.provider+' / '+c.model]));
-  const alias=agent.connection || (personal?saved[0]?.provider || 'OpenRouter':connections[0]?.alias || 'default');
-  if (!Object.hasOwn(choices,alias)) choices[alias]=alias+' · нет подключения';
-  const rights={...(personal?{private:'Только я'}:{managers:'Создатель и администраторы'}),
-    selected:personal?'Я и выбранные коллеги':'Руководители и выбранные коллеги',team:'Все с правом редактирования'};
-  const level=accessLevel(agent);
-  return `<div class="agent-fields">
-    <label>Имя<input data-name maxlength="48" placeholder="Например, Лена · UX" value="${esc(agent.name)}"></label>
-    <label>Персона и инструкции<textarea rows="5" data-persona maxlength="1800" placeholder="Ты UX-редактор. Проверь сценарий и предложи три улучшения с критериями проверки.">${esc(agent.persona)}</textarea></label>
-    <p class="meta">Инструкции видны тем, кто запускает агента. Не вставляй ключи и пароли.</p>
-    <div class="day-options">
-      <label>${personal?'Провайдер':'Подключение'}<select data-connection>${options(choices,alias)}</select></label>
-      ${personal?`<div class="agent-model">
-        <label>Модель<input type="search" data-model-search placeholder="Поиск по моделям" autocomplete="off" hidden>
-          <select aria-label="Модель" data-model-choice></select></label>
-        <input aria-label="ID модели" data-model-id maxlength="160" placeholder="ID модели из API" autocomplete="off" hidden>
-        <small class="meta" data-model-hint></small></div>`:''}
-    </div>
-    <div class="day-options">
-      <label>Кто может запускать<select data-rights>${options(rights,level)}</select></label>
-      <label>Состояние<select data-state>${options({off:'На паузе',on:'Активен'},agent.enabled?'on':'off')}</select></label>
-    </div>
-    <label>Запусков через API в час${personal?' на человека':' на студию'}<input type="number" min="0" max="30" data-hourly value="${agent.hourly??30}"></label>
-    <div class="agent-people" data-people ${level==='selected'?'':'hidden'}>
-      ${people.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${agent.audience?.includes(p.id)?'checked':''}>${esc(p.name)} · ${esc(p.id.slice(0,6))}</label>`).join('') || '<span class="meta">Других участников с правом редактирования пока нет.</span>'}
-    </div>
-    ${personal?'<p class="meta">Каждый запускает агента через своё подключение. Ключ не передаётся коллегам.</p>':`
-    <label>Режим<select data-mode ${canSchedule?'':'disabled'}>${options({manual:'По запросу',daily:'По запросу и раз в день'},agent.daily?'daily':'manual')}</select></label>
-    <p class="meta">${canSchedule?'Один агент студии может готовить сводку в 9–10 утра по Москве. Передаются названия, сроки и высокий приоритет до 20 открытых задач. Сводка видна тем, кому разрешён запуск.':'Для расписания нужны права создателя и CRON_SECRET в Vercel.'} Агент не может менять записи.</p>`}
-    <div class="actions">${button('Сохранить агента','','data-save-agent','primary')}${button('Отмена','','data-cancel-agent','quiet')}
-      ${agent.id?button('Удалить','','data-remove-agent','quiet danger'):''}</div></div>`;
 }
 
 function controls({policy,runs},personal) {
@@ -144,6 +69,12 @@ function usageRows(rows,agents) {
 }
 
 export function bindAgents(main) {
+  document.addEventListener('connections-changed',async()=>{
+    const editor=main.querySelector('[data-agents=personal] [data-agent-editor]');
+    if (!editor?.querySelector('.agent-fields')) return;
+    try { editor.picker?.reload((await personalCatalog()).saved); }
+    catch { editor.closest('[data-agents]').querySelector('[role=status]').textContent='Не удалось обновить модели. Открой редактор заново.'; }
+  });
   main.addEventListener('panel-open',async event=>{
     const panel=event.target;
     if (!panel.matches('[data-agents]') || panel.dataset.loading || panel.querySelector('.agent-fields')) return;
@@ -161,11 +92,11 @@ export function bindAgents(main) {
         const agents=catalog.agents.filter(a=>Boolean(a.personal)===personal && a.editable);
         const labels={private:'Только я',selected:'Выбранные коллеги',team:'Команда',managers:'Руководители'};
         list.innerHTML=`<ul class="studio-member-list">${agents.map(a=>`<li><div><strong>${esc(a.name)}</strong>
-          <div class="meta">${a.daily?'Ежедневно':a.enabled?'Активен':'На паузе'} · ${labels[accessLevel(a)]} · ${esc(a.connection)} · ${a.hourly}/ч</div>
+          <div class="meta">${a.daily?'Ежедневно':a.enabled?'Активен':'На паузе'} · ${labels[accessLevel(a)]} · ${esc(a.connection==='default' && !a.personalModel && !connections.some(c=>c.alias===a.connection)?'Без подключения':a.connection+' · '+(a.personalModel || connections.find(c=>c.alias===a.connection)?.model || 'Нет модели'))} · ${a.hourly}/ч</div>
           <div class="meta">${(a.audience||[]).map(id=>esc(people.find(p=>p.id===id)?.name || (id===catalog.self?'Ты':'Нет доступа'))).join(', ')}</div></div>
           ${button('Изменить','','data-edit="'+a.id+'"','quiet')}</li>`).join('')}</ul>
           ${personal || connections.length?'':'<p class="meta">Подключений пока нет. Можно сохранить агента на паузе. Для запуска настрой AI_CONNECTIONS на сервере.</p>'}
-          ${!agents.length?'<p class="agent-intro">Задай агенту роль и инструкции, затем выбери модель и реши, кто сможет поручать ему задачи.</p>':''}
+          ${!agents.length?'<p class="agent-intro">Выбери подключение, опиши роль агента и реши, кто сможет поручать ему задачи.</p>':''}
           <div class="actions">${button('Создать агента','','data-edit=""','primary')}
           ${personal?'<button type="button" class="text-btn" data-route="profile/connections">Подключения</button>':''}</div>
           ${controls(catalog,personal)}`;
@@ -196,39 +127,62 @@ export function bindAgents(main) {
             } catch (e) { status.textContent=errorText(e); return; }
           }
           list.hidden=true;
-          form.innerHTML=editor(agent,catalog,people,saved);
-          const chosenModel=personal?bindModels(form,agent,saved):null;
+          const picker=mountAgentEditor(form,agent,catalog,people,saved);
+          form.picker=picker;
           const field=key=>form.querySelector('[data-'+key+']');
-          field('rights').onchange=()=>{field('people').hidden=field('rights').value!=='selected';};
-          field('name').focus();
+          function invalid(key,message) {
+            const input=field(key);
+            const error=document.createElement('span');
+            error.className='agent-error meta';
+            error.setAttribute('role','alert');
+            error.textContent=message;
+            input.closest('label').after(error);
+            input.focus();
+          }
           form.onkeydown=ev=>{ if (ev.key==='Enter' && ev.target.matches('input')) ev.preventDefault(); };
           form.onclick=async ev=>{
             const target=ev.target.closest('button');
-            if (!target || form.ariaBusy==='true') return;
+            if (!target?.matches('[data-save-agent],[data-cancel-agent],[data-remove-agent]') || form.ariaBusy==='true') return;
             const remove=target.hasAttribute('data-remove-agent');
             if (remove && !confirm('Удалить агента «'+agent.name+'»?')) return;
             status.textContent='';
+            form.querySelector('.agent-error')?.remove();
             if (!target.hasAttribute('data-cancel-agent')) {
-              if (personal && !remove && !chosenModel()) { status.textContent='Выбери модель или введи её ID.'; return; }
-              if (!remove && (!field('hourly').value || !field('hourly').reportValidity())) { status.textContent='Укажи от 0 до 30 запусков.'; return; }
+              if (!remove) {
+                if (personal && !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(picker.model())) {
+                  return invalid(field('manual-label').hidden?'model-choice':'model-id','Выбери модель или укажи её ID без пробелов.');
+                }
+                if (!personal && field('state').value==='on' && !connections.some(c=>c.alias===picker.connection())) {
+                  return invalid('state','Для запуска нужно подключение студии. Сохрани на паузе.');
+                }
+                for (const key of ['name','persona']) {
+                  if (!field(key).value.trim()) {
+                    return invalid(key,key==='name'?'Дай агенту имя.':'Опиши роль и задачу агента.');
+                  }
+                }
+              }
+              if (!remove && (!field('hourly').value || !field('hourly').validity.valid)) return invalid('hourly','Укажи от 0 до 30 запусков.');
               const level=field('rights').value;
               const audience=level==='selected'?[...field('people').querySelectorAll('input:checked')].map(el=>el.value):null;
-              if (!remove && audience?.length===0) { status.textContent='Выбери хотя бы одного коллегу.'; return; }
-              const daily=!personal && canSchedule && !remove && field('mode').value==='daily' && field('state').value==='on';
-              if (agent.daily && !canSchedule && !remove && !confirm('Сохранение отключит расписание. Продолжить?')) return;
+              if (!remove && audience?.length===0) return invalid('rights','Выбери хотя бы одного коллегу или измени доступ.');
+              const daily=!personal && canSchedule && !remove && !field('mode').disabled && field('mode').value==='daily' && field('state').value==='on';
+              if (agent.daily && !daily && !remove && !confirm('Сохранение отключит расписание. Продолжить?')) return;
               if (daily && !confirm('Разрешить ежедневную передачу до 20 открытых задач провайдеру без предварительного просмотра? Это расходует бюджет подключения.')) return;
               form.ariaBusy='true';
               try {
                 await aiRequest('agents',{id:agent.id,revision:agent.revision,remove,daily,personal,audience,shareTeam:level==='team',
-                  personalModel:chosenModel?.(),hourly:field('hourly').valueAsNumber,
-                  name:field('name').value,persona:field('persona').value,connection:field('connection').value,
+                  personalModel:picker.model?.(),hourly:field('hourly').valueAsNumber,
+                  name:field('name').value,persona:field('persona').value,connection:picker.connection(),
                   enabled:field('state').value==='on',managersOnly:field('rights').value==='managers'});
               } catch (e) { status.textContent=errorText(e); return; }
               finally { form.ariaBusy='false'; }
               await refresh();
             }
+            if (!status.textContent && target.hasAttribute('data-save-agent')) status.textContent='Агент сохранён.';
             form.replaceChildren();
+            form.picker=null;
             list.hidden=false;
+            (control.isConnected?control:list.querySelector('[data-edit=""]'))?.focus();
           };
         };
       } catch (e) { status.textContent=errorText(e); }

@@ -1094,7 +1094,34 @@ dialog[data-assistant], [data-versions] { margin-top:12px }
 .history-list { max-height:320px; overflow:auto; margin:12px 0 0; scrollbar-width:thin }
 .history-list .meta { overflow-wrap:anywhere }
 
-.agent-fields { display:grid; gap:10px; min-width:0 }
+.agent-fields { display:grid; min-width:0; container-type:inline-size }
+.agent-fields [hidden] { display:none }
+.agent-fields section { min-width:0; display:grid; gap:12px; padding:20px 0; border-top:1px solid var(--line) }
+.agent-fields h3, #profile-team .agent-fields h3 { margin:0 0 2px; color:var(--ink); font-size:.98rem }
+.agent-fields :is(.meta,.agent-outcome) { margin:0; font-size:.81rem; font-weight:400; line-height:1.55 }
+.agent-fields :is(label,.agent-fixed):not([hidden]) { display:grid; min-width:0; gap:6px; color:var(--subtle); font-size:.83rem }
+.agent-fields :is(input,textarea,select) { font-weight:400; min-width:0 }
+.agent-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr)) }
+.agent-fixed strong { align-self:center; font-weight:500; overflow-wrap:anywhere; color:var(--ink) }
+.agent-providers { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr)) }
+.agent-providers button { display:flex; align-items:center; gap:12px; padding:12px; text-align:left; font-size:.9rem; font-weight:560; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--surface) }
+.agent-providers svg { font-size:22px; color:var(--subtle) }
+.agent-providers small { display:block; margin-top:3px; font-size:.75rem; color:var(--muted); font-weight:400 }
+.agent-providers button:hover { background:var(--hover) }
+.agent-providers button[aria-pressed=true] { border-color:var(--purple); background:var(--lav) }
+.agent-providers button[aria-pressed=true] svg { color:var(--purple) }
+.agent-key-note { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center }
+.agent-key-note .meta { flex:1 1 270px }
+.agent-outcome { color:var(--subtle); padding:10px 12px; border-left:2px solid var(--purple); background:var(--surface) }
+.agent-fields [data-remove-agent] { margin-left:auto }
+.agent-fields > .actions { padding:8px 0 }
+.agent-fields .agent-error, [data-agents]:has(.agent-fields) > [role=status]:not(:empty) { color:var(--red); margin:8px 0 }
+@container (max-width:440px) {
+  .agent-providers { grid-template-columns:1fr }
+  .agent-providers span { flex:1; display:flex; justify-content:space-between; align-items:center }
+  .agent-providers small { margin:0 }
+  .agent-providers button { padding:10px 12px }
+}
 .agent-fields select, [data-agent] { max-width:100%; min-width:0; width:100% }
 .agent-fields textarea { resize:vertical; line-height:1.55 }
 .agent-persona { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9em; overflow:auto; padding-left:10px; border-left:2px solid var(--purple); padding:9px 12px; background:var(--raised); border-left:2px solid var(--purple) }
@@ -1102,7 +1129,7 @@ dialog[data-assistant], [data-versions] { margin-top:12px }
 [data-agent-list] .meta { margin-bottom:8px }
 
 .agent-people:not([hidden]) { display:grid; gap:7px; padding:10px; background:var(--field); border-radius:8px; max-height:190px; overflow:auto }
-.agent-people label, [data-own-key] .agent-check:not([hidden]) { display:flex; align-items:center; gap:8px; font-size:.82rem }
+.agent-fields .agent-people label:not([hidden]), [data-own-key] .agent-check:not([hidden]) { display:flex; align-items:center; gap:8px; font-size:.82rem }
 .agent-people input, [data-own-key] .agent-check input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--purple) }
 [data-own-key]:not([hidden]) { display:grid; gap:8px; padding:10px; border:1px solid var(--line); border-radius:8px }
 [data-own-key] [hidden] { display:none }
