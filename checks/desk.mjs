@@ -47,14 +47,13 @@ export async function checkDesk(a,origin) {
   assert.equal(await a.$('dialog[open]'),null);
   assert.ok(await a.$('.layout-editing .today-card'));
   const checkPacking=async()=>{
-    const packed=await a.evaluate(()=>{
+    await a.waitForFunction(()=>{
       const tile=id=>document.querySelector('[data-block="'+id+'"]');
       const tasks=tile('tasks'),projects=tile('projects'),inbox=tile('inbox');
-      const gap=projects.offsetTop-tasks.offsetTop-tasks.offsetHeight;
+      const gap=projects.offsetTop-tasks.offsetTop-tasks.getBoundingClientRect().height;
       return projects.offsetTop<inbox.offsetTop+inbox.offsetHeight && gap>=12 && gap<16 &&
         projects.offsetLeft===tasks.offsetLeft && Math.abs(projects.offsetWidth-tasks.offsetWidth)<=1;
-    });
-    assert.ok(packed,'Projects fill the space below the shorter task card');
+    },{timeout:3000});
   };
   const drag=async(selector,dx,dy)=>{
     const box=await a.$eval(selector,el=>{

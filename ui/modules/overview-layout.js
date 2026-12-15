@@ -69,9 +69,11 @@ function pack(grid) {
 
 export function watchOverview(grid) {
   let frame;
-  const observer=new ResizeObserver(()=>{
+  const observer=new ResizeObserver(entries=>{
     cancelAnimationFrame(frame);
     if (!grid.isConnected) return observer.disconnect();
+    // Reserve room before paint when task lists or inbox contents change.
+    measureRows(entries.map(entry=>entry.target).filter(el=>!el.hidden));
     frame=requestAnimationFrame(()=>{if (grid.isConnected) pack(grid)});
   });
   for (const tile of grid.children) observer.observe(tile);
