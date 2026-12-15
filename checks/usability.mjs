@@ -30,6 +30,10 @@ export async function checkUsability(browser,origin) {
       fail=false;
       return req.abort();
     }
+    if (url.pathname==='/api/profile' && url.searchParams.get('view')==='connections') {
+      if (req.method()==='PUT') return req.abort();
+      return req.respond({contentType:'application/json',body:JSON.stringify({ready:true,providers:['Claude'],saved:[]})});
+    }
     return req.continue();
   });
   try {
@@ -84,12 +88,30 @@ export async function checkUsability(browser,origin) {
     await page.waitForSelector(sync,{visible:true});
     assert.match(await page.$eval('[data-devices]',e=>e.innerText),/повтори попытку/);
     await reach(page,sync,'Enter');
+    await page.waitForSelector(sync,{visible:true});
+    await reach(page,'[data-guide-toggle]','Enter');
     await page.waitForSelector('[data-device-guide]:not([hidden])');
     assert.match(await page.$eval('[data-devices]',e=>e.innerText),/install.cmd/);
+    await reach(page,'[data-guide-toggle]','Enter');
+    const editKey='[data-provider=Claude] [data-op=edit]';
+    await reach(page,editKey,'Enter');
+    assert.ok(await page.$('[data-op=save]:disabled'));
+    assert.ok(await page.evaluate(()=>{
+      window.scrollTo(0,55);
+      const rail=document.querySelector('#studio-rail');
+      return rail.contains(document.elementFromPoint(16,rail.getBoundingClientRect().bottom-6));
+    }));
+    await page.keyboard.type('test-only');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>document.querySelector('[data-key-editor] [role=status]')?.innerText.includes('Нет связи'));
+    assert.equal(await page.$eval('[data-key-editor] input',e=>e.value),'test-only');
     for (const width of [360,1280]) {
       await page.setViewport({width,height:800});
+      assert.ok(await page.$eval('[data-key-editor]',e=>e.scrollWidth<=e.clientWidth && e.clientWidth<=innerWidth));
       assert.ok(await page.$eval('[data-devices]',e=>e.scrollWidth<=e.clientWidth && e.clientWidth<=innerWidth));
     }
+    await page.keyboard.press('Escape');
+    assert.ok(await page.evaluate(s=>document.activeElement===document.querySelector(s),editKey));
     await reach(page,'#studio-switcher summary','Enter');
     await reach(page,'[data-studio-create]','Enter');
     await page.waitForSelector('#studio-create input:focus');

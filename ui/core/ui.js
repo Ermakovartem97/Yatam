@@ -68,14 +68,6 @@ function card(title, body, actions = '', extra = '') {
   return `<section class="card ${extra}"><div class="card-head"><h2>${esc(title)}</h2>${actions}</div>${body}</section>`;
 }
 
-function disclosure(title, body, {description='', danger=false, attributes=''}={}) {
-  return `<details class="disclosure${danger?' disclosure-danger':''}" ${attributes}>
-    <summary class="disclosure-header"><span class="disclosure-label"><strong>${esc(title)}</strong>
-      ${description?`<small>${esc(description)}</small>`:''}</span><span class="disclosure-chevron" aria-hidden="true"></span></summary>
-    <div class="disclosure-body">${body}</div>
-  </details>`;
-}
-
 function routeLink(label, path) { return `<button type="button" class="text-btn" data-route="${path}">${label}</button>`; }
 
 function options(values, value, placeholder) {
@@ -92,4 +84,4 @@ function field(label,name,value='',config={}) {
   return `<label class="${wide?'full':''}">${label}${control}</label>`;
 }
 
-export { $, badge, button, card, dialog, disclosure, dueText, empty, esc, field, heading, localToday, main, month, monthShort, monthText, options, routeLink, rub, short, status, uid, upcoming };
+export { $, badge, button, card, dialog, dueText, empty, esc, field, heading, localToday, main, month, monthShort, monthText, options, routeLink, rub, short, status, uid, upcoming };

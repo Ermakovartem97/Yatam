@@ -114,7 +114,7 @@ function editor(doc,history) {
     <button class="button quiet" data-url>Скопировать ссылку</button>
   </div>
   ${doc.personal?'<p class="meta">Ссылка не открывает доступ другим людям.</p>':links(doc.id)}
-  ${editable && !doc.personal && isModuleEnabled("skills")?'<details class="skill-review"><summary>@ Обсудить фрагмент с агентом</summary><section></section></details>':""}
+  ${editable && !doc.personal && isModuleEnabled("skills")?'<details class="skill-review"><summary>Обсудить фрагмент с агентом</summary><section></section></details>':""}
   <details class="doc-history"><summary>История · ${history.length}</summary>${history.map(h=>
     `<button type="button" data-version="${h.version}"><b>v${h.version}</b> ${esc(h.author)} <time>${date(h.created)}</time></button>`).join('')}</details></div>`:''}`;
 }

@@ -128,7 +128,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
         const report=panel.querySelector('[data-report]');
         report.hidden=!selected?.report;
         report.textContent=selected?.report ? 'Сводка · '+selected.lastDay+'\n'+selected.report : '';
-        model.textContent=connection?connection.provider+' · '+connection.model+(selected?.personal?' · Твой ключ':' · Платит студия')+' · Цена неизвестна':'Добавь личного агента в профиле → «Мои агенты» или обратись к создателю студии.';
+        model.textContent=connection?connection.provider+' · '+connection.model+(selected?.personal?' · Твой ключ':' · Платит студия')+' · Цена неизвестна':'Добавь личного агента в разделе «Мои агенты» или обратись к создателю студии.';
         send.disabled=!connection;
         jobs?.choose(local,available,snapshot);
         snapshot=null;

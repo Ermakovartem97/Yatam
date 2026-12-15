@@ -28,10 +28,10 @@ export async function loadConnections(root,notice='') {
     const ordered=providers.filter(id=>visibleProvider(id) || saved.some(c=>c.provider===id)).sort((a,b)=>Number(saved.some(c=>c.provider===b))-Number(saved.some(c=>c.provider===a)));
     root.insertAdjacentHTML('beforeend',ordered.map(provider=>{
       const entry=saved.find(c=>c.provider===provider);
-      const note=entry?`${entry.suggested?'Примерный список':'Моделей'} · ${entry.models.length} · ${new Date(entry.updatedAt).toLocaleDateString('ru-RU')}`:'API-ключ не добавлен';
+      const note=entry?`${entry.suggested?'Примерный список':'Моделей'} · ${entry.models.length} · ${new Date(entry.updatedAt).toLocaleDateString('ru-RU')}`:'';
       return `<section class="connection" data-provider="${esc(provider)}">
         <div class="connection-row"><span aria-hidden="true" class="provider-icon">${icons[provider] || ''}</span>
-        <div><strong>${esc(provider)}</strong><div class="meta">${note}</div></div>
+        <div><strong>${esc(provider)}</strong>${note?'<div class="meta">'+note+'</div>':''}</div>
         ${entry?button('Обновить модели','','data-op="refresh" '+(ready?'':'disabled'),'quiet'):''}
         ${button(entry?'Заменить ключ':'Подключить','','data-op="edit" '+(ready?'':'disabled'),entry?'quiet':'')}
         ${entry?button('Отключить','','data-op="remove"','quiet danger'):''}</div>
@@ -48,41 +48,60 @@ export async function loadConnections(root,notice='') {
       status.textContent='';
       if (action==='edit' || action==='cancel') {
         root.querySelector('[data-key-editor]')?.remove();
-        if (action==='cancel') return;
+        if (action==='cancel') {
+          row.querySelector('[data-op=edit]').focus();
+          return;
+        }
         row.insertAdjacentHTML('beforeend',`<div data-key-editor>
-          <label>API-ключ ${esc(provider)}<input type="password" maxlength="2048" placeholder="Вставь ключ" autocomplete="off" spellcheck="false"></label>
-          <p class="meta">Yatam запросит список моделей у провайдера и сохранит ключ в зашифрованном виде. Текст задач не отправляется.</p>
-          <div class="actions">${button('Проверить и сохранить','','data-op="save"','primary')}${button('Отмена','','data-op="cancel"','quiet')}</div>
+          <div class="key-line">
+            <input type="password" maxlength="2048" placeholder="Вставь API-ключ" aria-label="API-ключ ${esc(provider)}" aria-describedby="key-note" autocomplete="off" spellcheck="false">
+            ${button('Проверить и сохранить','','data-op="save" disabled','primary')}
+          </div>
+          <p class="meta" id="key-note">Запросим список моделей без данных задач. Ключ сохраним в зашифрованном виде.</p>
+          <p role="status" class="meta"></p>
+          ${button('Отмена','','data-op="cancel"','quiet')}
         </div>`);
         const input=row.querySelector('input');
+        input.oninput=()=>{
+          row.querySelector('[data-op=save]').disabled=!input.value.trim();
+          row.querySelector('[role=status]').textContent='';
+        };
         input.onkeydown=e=>{
           if (e.key==='Enter') {e.preventDefault(); row.querySelector('[data-op=save]').click();}
           if (e.key==='Escape') row.querySelector('[data-op=cancel]').click();
         };
         input.focus();
+        row.scrollIntoView({block:'nearest'});
         return;
       }
       if (action==='remove' && !confirm('Отключить '+provider+' на всех устройствах аккаунта? Агенты сохранятся. Сам ключ у провайдера останется действующим.')) return;
       const input=row.querySelector('input');
       const key=action==='save'?input.value.trim():undefined;
       if (action==='save' && !key) { input.focus(); return; }
-      if (input) input.value='';
+      const feedback=row.querySelector('[role=status]') || status;
+      if (input) input.readOnly=true;
       root.ariaBusy='true';
       control.disabled=true;
-      status.textContent=action==='remove'?'Отключаем…':'Запрашиваем модели…';
+      feedback.textContent=action==='remove'?'Отключаем…':'Запрашиваем модели…';
       try {
         const result=await personalCatalog({action,provider,revision,key});
         if (result.confirmSuggested) {
           if (!status.isConnected || !confirm('Провайдер не поддерживает проверку через каталог. Сохранить ключ без проверки и показать примерные модели?'+(revision?' Прежний ключ будет заменён.':''))) {
-            status.textContent='Изменения отменены.';
+            feedback.textContent='Изменения отменены.';
             return;
           }
           await personalCatalog({action,provider,revision,key,acceptSuggested:true});
         }
         document.dispatchEvent(new CustomEvent('connections-changed',{detail:provider}));
         if (status.isConnected) await loadConnections(root,provider+(action==='remove'?' отключён':action==='refresh'?' · список обновлён':' · ключ сохранён'));
-      } catch (e) { status.textContent=message(e); }
-      finally { root.ariaBusy='false'; control.disabled=false; }
+      } catch (e) {
+        feedback.textContent=message(e);
+        if (input) { input.focus(); input.select(); }
+      } finally {
+        root.ariaBusy='false';
+        control.disabled=false;
+        if (input) input.readOnly=false;
+      }
     };
   } catch (e) {
     status.textContent=message(e);
@@ -125,8 +144,7 @@ async function loadDevices(box,remove) {
     const response=await fetch(path,{cache:'no-store'});
     if (!response.ok) throw Error();
     const {devices}=await response.json();
-    status.textContent=devices.length?'':'Пока нет компьютеров. Подключи свой, чтобы поручать задачи из браузера без одноразовых кодов.';
-    guideVisible(!devices.length);
+    status.textContent=devices.length?'':'Подключи компьютер, чтобы запускать задания из браузера.';
     help.insertAdjacentHTML('beforebegin',devices.map(d=>`<div class="connection-row device-row"><svg width="26" height="26" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg><div><strong>${esc(d.name)}</strong>
       <div class="meta">${Date.now()-d.seen<120000?'На связи':'Последняя связь · '+new Date(d.seen).toLocaleString('ru',{dateStyle:'medium',timeStyle:'short'})}</div></div>
       ${button('Отключить','','data-unpair="'+esc(d.id)+'"','danger quiet')}</div>`).join(''));

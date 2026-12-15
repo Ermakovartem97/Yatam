@@ -10,7 +10,7 @@
 .skill-intro h2 { color:var(--ink) }
 .skill-intro p { margin:8px 0 16px }
 .skill-cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)) }
-.skill-cards button { padding:16px 20px; border-left:4px double var(--line-strong); display:grid; gap:8px; text-align:left; color:var(--ink); align-content:start; min-width:0; overflow-wrap:anywhere }
+.skill-cards button { padding:16px 20px; border-left:2px solid var(--line-strong); display:grid; gap:8px; text-align:left; color:var(--ink); align-content:start; min-width:0; overflow-wrap:anywhere }
 .skill-cards button:hover { border-color:var(--purple); background:var(--raised) }
 .skill-cards:has(> :nth-child(4):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)) }
 @media (max-width:620px) { .skill-cards:has(> :nth-child(4):last-child) { grid-template-columns:1fr } }
@@ -28,7 +28,7 @@
 .skill-row,.skill-review article,.skill-stack details { padding:12px 0; border-top:1px solid var(--line) }
 .skill-review section { margin-top:12px }
 .skill-review { margin-top:12px }
-.skill-review button { width:fit-content; color:var(--purple); border:1px solid var(--line-strong); white-space:normal }
+.skill-review button { width:fit-content; white-space:normal }
 :is(.skill-review,.skill-stack) pre { font:inherit; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; margin:4px 0; border-radius:8px; background:var(--field) }
 .skill-stack [role=alert],.skill-review [role=alert] { color:var(--red) }
 .skill-stack .button { white-space:normal; height:auto; min-height:36px }
@@ -38,7 +38,7 @@
 }
 
 .flow-line { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap }
-.flow-state { color:var(--purple); border:1px solid var(--line-strong); border-radius:16px; padding:4px 12px; font-size:.8rem }
+.flow-state { color:var(--purple); font-weight:550; font-size:.8rem }
 .flow-space [role=alert] { color:var(--red) }
 .flow-space pre { max-height:320px; overflow:auto }
 .flow-space summary { cursor:pointer }

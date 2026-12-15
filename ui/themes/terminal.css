@@ -45,7 +45,7 @@
 [data-theme=terminal] :is(.board-task,.idea-sheet,.service-map,.finance-grid,.profile-panel) { background-image: var(--scanlines) }
 [data-theme=terminal] .primary { color: #112819; background: var(--purple); border-color: var(--purple) }
 [data-theme=terminal] .primary:hover { color: #0d2112; background: #c4fbc6; border-color: #c4fbc6 }
-[data-theme=terminal] :is(.quiet,.idea-index-row[aria-pressed=true]) { color: var(--ink); border-color: var(--line-strong); background: var(--lav) }
+[data-theme=terminal] .idea-index-row[aria-pressed=true] { color: var(--ink); border-color: var(--line-strong); background: var(--lav) }
 [data-theme=terminal] :is(.board-tag,.pill,.badge.status) { color: var(--subtle); border-color: var(--line-strong); background: var(--raised) }
 [data-theme=terminal] .profile-toggle input:checked::before { background: #173a1f }
 
