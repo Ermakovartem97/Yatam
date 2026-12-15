@@ -13,7 +13,7 @@ const presets=[
 ].map(([id,name,instruction,question,expected])=>({id,name,instruction,question,expected}));
 
 const cards=items=>`<div class="skill-cards">${items.map(s=>`<button type="button" data-route="skills/${esc(s.id)}">
-  <small>${s.version?'Личный · v'+s.version:'Создать копию'}</small><strong>${esc(s.name)}</strong><span>${esc(s.instruction)}</span></button>`).join('')}</div>`;
+  <small>${s.version?'Версия '+s.version:'Шаблон'}</small><strong>${esc(s.name)}</strong><span>${esc(s.instruction)}</span></button>`).join('')}</div>`;
 
 function library({versions,templates}) {
   const mine=[...new Map([...versions].reverse().map(v=>[v.id,v])).values()].reverse();
@@ -23,11 +23,11 @@ function library({versions,templates}) {
     controls:`<div class="actions"><button type="button" class="button primary" data-route="skills/new">Создать навык</button>
       ${routeLink('Подключения','profile/connections')}${routeLink('Агенты','profile/agents')}</div>`,
     example:'Проверка формы заявки',
-    details:[['На входе','Описание формы'],['Результат','Список проверок']],
+    sample:`<div class="sample-skill"><span>Инструкция</span>Проверь, понятно ли, как исправить ошибку в каждом поле.<span>Результат</span>Список проверок</div>`,
   })+'<h3>Начать с шаблона</h3>'+cards(presets);
-  return `<div class="skill-intro"><div><h2>От инструкции до результата</h2>
+  return `<div class="skill-intro"><div><h2>Библиотека навыков</h2>
     <p>Выбери агента и документы, затем проверь запрос на примере.</p>
-    ${routeLink('01 · Подключения','profile/connections')}&emsp;${routeLink('02 · Агенты','profile/agents')}&emsp;03 · Проба навыка</div>
+    ${routeLink('Подключения','profile/connections')}&emsp;${routeLink('Агенты','profile/agents')}</div>
     <button class="button primary" data-route="skills/new">Новый навык</button></div>
     ${mine.length?'<h3>Мои навыки</h3>'+cards(mine):''}
     <h3>Начать с шаблона</h3>${cards(presets)}

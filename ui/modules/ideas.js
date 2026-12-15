@@ -19,21 +19,12 @@ export function ideaStage(idea) {
 }
 
 const ideaDrafts=new Map();
-const openChecks=new Set();
-
-document.addEventListener('toggle',event=>{
-  const check=event.target;
-  if (!check.isConnected || !check.matches('#idea-editor .idea-check')) return;
-  const id=check.closest('form').dataset.id;
-  if (check.open) openChecks.add(id);
-  else openChecks.delete(id);
-},true);
 
 function ideasPage(context,{id}) {
   if (!data.ideas.length) return heading('Банк идей','') + firstRecord({
     title:'Здесь будут идеи команды',description:'Идею можно записать одним названием. Описание, свои поля и план проверки легко добавить позже.',
     label:'Записать идею',action:canWork() && 'idea-create',example:'Запись на консультацию',
-    details:[['Статус','На проверке'],['Как проверить','Спросить у пяти клиентов']],
+    sample:`<div class="sample-question">Станет ли проще выбрать время без переписки?</div><p class="meta">Эксперимент · Показать календарь пяти клиентам</p>`,
   });
   const search=viewState.ideaSearch.trim().toLocaleLowerCase('ru-RU');
   const items=data.ideas.map(idea=>resolvedRecord('ideas',idea))
@@ -100,11 +91,11 @@ function ideaCard(idea,stage) {
       <div class="idea-editor-fields">
         <label class="idea-description">Описание<textarea name="description" rows="2" maxlength="1000" placeholder="Что ты хочешь сделать и зачем?">${esc(values.description)}</textarea></label>
         ${ideaDetails(values)}
-        <details class="idea-check" ${openChecks.has(idea.id)?'open':''}><summary><span>Проверка идеи</span>${checkNote?`<small>${checkNote}</small>`:''}</summary><div>
+        <section class="idea-check"><header>Проверка идеи${checkNote?`<small>${checkNote}</small>`:''}</header><div>
           <label>Эксперимент<textarea name="test" rows="2" maxlength="1000" placeholder="Что сделаем, чтобы проверить гипотезу?">${esc(values.test)}</textarea></label>
           <label>Критерий успеха<textarea name="criterion" rows="2" maxlength="1000" placeholder="Как поймём, что сработало?">${esc(values.criterion)}</textarea></label>
           <label>Результат проверки<textarea name="outcome" rows="2" maxlength="1000" placeholder="Что получилось и какой вывод?">${esc(values.outcome)}</textarea></label>
-        </div></details>
+        </div></section>
       </div>
       <footer class="idea-editor-footer">${button('Удалить','delete-prompt',`data-kind="idea" ${attrs}`,'danger')}
         <div class="actions"><span id="idea-draft-status" class="meta" role="status">${draft?'Есть несохранённые изменения':''}</span><button id="idea-save" type="submit" class="button" ${draft?'':'disabled'}>Сохранить</button></div>
@@ -145,13 +136,13 @@ function openIdeaCreate() {
       <label>Название<input name="title" maxlength="180" required placeholder="Как назвать идею?"></label>
       <label>Описание<textarea name="description" rows="4" maxlength="1000" placeholder="Что ты хочешь сделать и зачем?"></textarea></label>
       ${ideaDetails({})}
-      <details class="idea-check">
-        <summary><span>Проверка идеи</span></summary>
+      <section class="idea-check">
+        <header>Проверка идеи</header>
         <div>
           <label>Как проверить<textarea name="test" rows="2" maxlength="1000" placeholder="Первый эксперимент"></textarea></label>
           <label>Критерий успеха<textarea name="criterion" rows="2" maxlength="1000" placeholder="Как поймём, что сработало?"></textarea></label>
         </div>
-      </details>
+      </section>
     </div>
     <p class="dialog-error" role="alert" hidden></p>
     <div class="dialog-actions idea-create-actions">${button('Отмена','close')}<button class="button primary" type="submit">Сохранить идею</button></div>

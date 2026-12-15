@@ -57,18 +57,17 @@ function journalAmount(amount, key, {project,service,month}={}) {
   return `<button type="button" class="journal-amount" data-action="open-journal" data-kind="${key}"${projectAttr}${serviceAttr}${monthAttr} aria-label="${esc(journalGroups[key].label)} · ${rub(amount)} · Открыть журнал">${rub(amount)}</button>`;
 }
 
-function kpis(values) {
-  return `<div class="kpis">${values.map(([label,value,detail,icon,color]) => `<div class="kpi"><div class="kpi-title"><span class="kpi-icon ${color || ''}" aria-hidden="true">${icon}</span>${label}</div><div class="kpi-value ${color === 'green' ? 'green' : color === 'negative' ? 'negative' : ''}">${value}</div><small>${detail}</small></div>`).join('')}</div>`;
-}
-
 function metrics(summary, period, project) {
-  const amount=key=>journalAmount(summary[key],key,{project});
-  return kpis([
-    ['Выручка',amount('revenue'),'За вычетом возвратов','₽'],
-    ['Расходы',amount('costs'),'С учётом комиссий','−','amber'],
-    ['Результат',amount('profit'),'До налогов','≈',summary.profit<0?'negative':'green'],
-    ['Выплаты',amount('payout'),esc(monthText(period)),'⇄'],
-  ]);
+  const values=[
+    ['profit','Результат','До налогов'],
+    ['revenue','Выручка','За вычетом возвратов'],
+    ['costs','Расходы','С учётом комиссий'],
+    ['payout','Выплаты',monthText(period)],
+  ];
+  return `<div class="kpis">${values.map(([key,label,detail])=>`<div class="kpi">
+    <div class="kpi-title">${label}</div>
+    <div class="kpi-value ${key==='profit'?(summary.profit<0?'negative':'green'):''}">${journalAmount(summary[key],key,{project})}</div>
+    <small>${esc(detail)}</small></div>`).join('')}</div>`;
 }
 
 function comparisonChart(groups, labels, selected = null) {

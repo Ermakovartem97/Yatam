@@ -17,11 +17,11 @@ const date=t=>new Date(t).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'
 const zone='06:00–07:00 UTC · 09:00–10:00 МСК';
 const title=c=>templates[c.trigger][0];
 const action=(op,id,text,kind='')=>`<button type="button" class="button ${kind}" data-flow="${op}" data-id="${esc(id)}">${text}</button>`;
-const sequence=c=>c.team.map((a,i)=>esc(a?.name || (i?'Редактор':'Аналитик'))).join(' → ');
+const sequence=c=>c.team.map((a,i)=>esc(a?.name || (i?'Редактор':'Аналитик'))).join(' · затем ');
 const charges=c=>c.calls?`Бюджет студии · до ${c.calls} запросов · порог $${c.usd}`:'Без расходов · обработка внутри Yatam';
 const ready=()=>studioAccess.role==='creator' && isModuleEnabled('tasks');
-const picks=keys=>`<div class="skill-cards">${keys.map(k=>`<button data-route="flows/${k}">
-  <strong>${templates[k][0]}</strong><span>${templates[k][1]}</span></button>`).join('')}</div>`;
+const picks=keys=>`<div class="flow-picks">${keys.map(k=>`<button data-route="flows/${k}">
+  <small>${['week','silent'].includes(k)?'Расписание':'Событие'}</small><strong>${templates[k][0]}</strong><span>${templates[k][1]}</span></button>`).join('')}</div>`;
 
 function draft(r) {
   const task=r.config.output==='task';
@@ -39,7 +39,7 @@ function item(r) {
   const pause=r.state==='paused';
   return `<article class="skill-pane skill-stack">
     <div class="flow-line"><h3>${title(c)} · ${esc(source || 'Источник недоступен')}</h3>
-      <span class="flow-state">${labels[r.state]}</span></div>
+      <span class="flow-state" data-state="${esc(r.state)}">${labels[r.state]}</span></div>
     <div>${sequence(c)} · ${charges(c)} · ${c.seconds} с</div>
     <div class="meta">${c.task?'Однократно':days[c.weekday]}${r.state==='on'?(r.next?' · Следующее окно с '+date(r.next):' · Ждём событие'):''}
       ${r.started?'<br>Последний запуск · '+date(r.started)+' · '+(r.cost==null?'Цена неизвестна':'$'+r.cost):''}</div>
@@ -55,13 +55,13 @@ function library(result) {
     description:'Выбери событие или расписание. Yatam подготовит черновик, а ты решишь, что опубликовать.',
     controls:'<button type="button" class="button primary" data-route="flows/week">Настроить итоги недели</button>',
     example:'Итоги недели',
-    details:[['Когда','По пятницам'],['Результат','Черновик сводки']],
+    sample:`<ol class="sample-flow"><li>Каждую пятницу</li><li>Собрать изменения в задачах</li><li>Подготовить черновик сводки</li></ol>`,
   })+`<p class="meta">${result.cron?'Ежедневная проверка · '+zone:'События проверяются, пока открыта студия.'}</p>
     <h3>Другие сценарии</h3>${picks(['silent','reply','steps'])}`;
 
-  return `<div class="skill-intro"><div><h2>Работа по правилам</h2>
+  return `<div class="skill-intro"><div><h2>Сценарии студии</h2>
     <p>Выбери событие и команду. Результат останется черновиком до твоего решения.</p>
-    ${result.cron?'Ежедневная проверка · '+zone:'Проверка, пока у тебя открыта студия. Для работы без браузера нужен CRON_SECRET на Vercel.'}</div>
+    ${result.cron?'Ежедневная проверка · '+zone:'События проверяются, пока открыта студия.'}</div>
     ${action('check','','Проверить события','primary')}</div>
     ${result.items.length?'<h3>Мои сценарии</h3>'+result.items.map(item).join(''):''}
     <h3>По расписанию</h3>${picks(['week','silent'])}

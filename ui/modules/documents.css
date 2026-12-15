@@ -9,7 +9,9 @@
 .doc-list button,.doc-tools button,.doc-history button { color:var(--subtle); background:transparent; border:none; padding:8px; border-radius:8px; text-align:left; font-size:.82rem }
 .doc-list header button { margin-left:auto; padding:4px; font-size:1rem }
 .doc-row,.doc-history button { width:100% }
-.doc-row svg { flex:none }
+.doc-row svg { flex:none; color:var(--muted) }
+.doc-row[aria-current] svg { color:var(--purple) }
+.doc-head { padding-bottom:12px; border-bottom:1px solid var(--line) }
 .doc-row span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 .doc-list button:hover,.doc-tools button:hover,.doc-history button:hover { color:var(--ink); background:var(--hover) }
 .doc-row[aria-current],.doc-tools [aria-pressed=true] { color:var(--purple); background:var(--lav) }
@@ -19,7 +21,7 @@
 .doc-list details details { margin-left:8px; padding-left:4px; border-left:1px solid var(--line) }
 .doc-list details details details { margin-left:0; border:0; padding:0 }
 .doc-paper { min-width:0; padding:clamp(16px,3vw,40px); overflow-wrap:anywhere }
-.doc-paper > * { max-width:860px; margin-inline:auto }
+.doc-paper > * { max-width:76ch; margin-inline:auto }
 .doc-head { flex-wrap:wrap; margin-bottom:20px }
 .doc-scope { color:var(--purple); font-size:.81rem; font-weight:600 }
 .doc-head .meta { flex:1; min-width:104px; font-size:.76rem }
@@ -30,7 +32,7 @@
 .doc-folder input:hover { background:var(--field); border-color:var(--line) }
 .doc-tools { border-block:1px solid var(--line); flex-wrap:wrap; padding-block:4px; gap:4px }
 .doc-tools [data-preview] { margin-left:auto; color:var(--purple) }
-#document-editor textarea,.doc-preview { padding:16px 4px; line-height:1.7; font-size:.95rem; color:var(--subtle); white-space:pre-wrap; overflow-wrap:anywhere }
+#document-editor textarea,.doc-preview { padding:16px 4px; line-height:1.75; font-size:1rem; color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere }
 #document-editor textarea { width:100%; background:transparent; border:0; min-height:clamp(260px,38vh,600px) }
 .doc-preview label { display:flex; align-items:baseline; gap:8px; padding-block:4px; font-weight:400; color:var(--subtle); font-size:.9rem }
 .doc-preview input { min-height:0; width:14px; height:14px; accent-color:var(--purple); flex:none }

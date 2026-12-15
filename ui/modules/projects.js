@@ -36,7 +36,7 @@ function projectsPage() {
   if (!data.projects.length) return heading('Проекты','') + firstRecord({
     title:'Здесь будут проекты студии',description:'В карточке проекта собраны задачи, сервисы и репозиторий. Для начала хватит названия.',
     label:'Создать проект',action:canWork() && 'project',example:'Сайт студии',
-    details:[['Статус','В разработке'],['Следующий шаг','Согласовать макет']],
+    sample:`<div class="project-path"><span>В разработке</span><strong>Согласовать макет</strong><span>Запуск</span></div>`,
   });
   const visible = data.projects.filter(p=>!viewState.projectFilter || p.stage===viewState.projectFilter)
     .map(project=>resolvedRecord('projects',project));
@@ -45,7 +45,7 @@ function projectsPage() {
     `<div class="view-tabs" role="group" aria-label="Статус проектов">${filters}</div>` +
     (visible.length ? `<div class="table-scroll project-index"><table><thead><tr><th>Проект</th><th>Статус</th><th>Ответственный</th><th>Следующий шаг</th><th>Срок</th></tr></thead><tbody>
       ${visible.map(project=>`<tr><td><button class="project-row-name" data-route="project/${esc(project.id)}"><span class="tile-icon" aria-hidden="true">${esc(project.name.charAt(0).toUpperCase())}</span><span>${esc(project.name)}${project.description?`<small>${esc(project.description)}</small>`:''}</span></button></td>
-      <td>${badge(stages[project.stage],'status '+(project.stage==='live'?'green':'amber'))}</td><td>${esc(project.owner || '—')}</td><td>${esc(project.next || '—')}</td><td>${project.due?dueText(project.due):'—'}</td></tr>`).join('')}
+      <td>${badge(stages[project.stage],'status '+(project.stage==='live'?'green':'amber'))}</td><td>${esc(project.owner || '—')}</td><td class="project-next"><span>Следующий шаг</span>${esc(project.next || "Не указан")}</td><td>${project.due?dueText(project.due):'—'}</td></tr>`).join('')}
       </tbody></table></div>` : empty('Проектов с таким статусом пока нет.') + button('Показать все проекты','project-filter','data-id=""','quiet'));
 }
 

@@ -53,7 +53,7 @@ function welcome() {
     description:'Храни инструкции, планы и решения. Личный документ видишь только ты, общий доступен команде.',
     controls:canWork() && `<div class="actions">${docButton('Создать личный документ','new','primary')}${docButton('Создать общий','team')}</div>`,
     example:'Перед запуском сайта',
-    details:[['Папка','Запуск'],['Чек-лист','Проверить форму заявки']],
+    sample:`<div class="sample-page"><strong>Проверка сайта</strong><ul class="sample-steps"><li>Проверить форму заявки</li><li>Подключить аналитику</li></ul></div>`,
   });
 }
 

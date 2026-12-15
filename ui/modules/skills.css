@@ -9,9 +9,12 @@
 .skill-intro { padding:24px; background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--purple) 14%,transparent),transparent 70%),var(--surface); color:var(--muted) }
 .skill-intro h2 { color:var(--ink) }
 .skill-intro p { margin:8px 0 16px }
-.skill-cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr)) }
-.skill-cards button { display:grid; gap:8px; text-align:left; color:var(--ink); align-content:start; min-width:0; overflow-wrap:anywhere }
+.skill-cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)) }
+.skill-cards button { padding:16px 20px; border-left:4px double var(--line-strong); display:grid; gap:8px; text-align:left; color:var(--ink); align-content:start; min-width:0; overflow-wrap:anywhere }
 .skill-cards button:hover { border-color:var(--purple); background:var(--raised) }
+.skill-cards:has(> :nth-child(4):last-child) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+@media (max-width:620px) { .skill-cards:has(> :nth-child(4):last-child) { grid-template-columns:1fr } }
+.skill-cards strong { font-size:1rem }
 .skill-cards small,.skill-new { color:var(--purple) }
 .skill-cards span { color:var(--muted); line-height:1.55; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
 .skill-layout { display:grid; gap:16px; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start }
@@ -39,8 +42,17 @@
 .flow-space [role=alert] { color:var(--red) }
 .flow-space pre { max-height:320px; overflow:auto }
 .flow-space summary { cursor:pointer }
-.flow-space .skill-cards button { padding:20px; border-left:3px solid var(--purple) }
-.flow-space .skill-cards button:hover strong { color:var(--purple) }
+.flow-picks { display:grid; border-block:1px solid var(--line) }
+.flow-picks button { display:grid; grid-template-columns:104px minmax(150px,1fr) minmax(0,2fr); align-items:center; gap:12px; text-align:left; padding:16px 8px; background:none; border:none; color:var(--ink) }
+.flow-picks button + button { border-top:1px solid var(--line) }
+.flow-picks button:hover { background:var(--hover) }
+.flow-picks small { color:var(--purple) }
+.flow-picks span { color:var(--muted); line-height:1.55 }
+.flow-state[data-state=on],.flow-state[data-state=done] { color:var(--green); background:var(--mint); border-color:transparent }
+.flow-state[data-state=paused] { color:var(--amber); background:var(--peach); border-color:transparent }
+@media(max-width:850px) {
+  .flow-picks button { grid-template-columns:1fr; gap:6px }
+}
 .flow-space .skill-intro .button { white-space:normal; height:auto; min-height:36px }
 
 .flow-space [data-sample] { scroll-margin-top:100px }

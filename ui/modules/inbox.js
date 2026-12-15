@@ -13,7 +13,7 @@ export const priorities=async()=> (await request(undefined,'&focus=1')).focus;
 export const setFocus=(key,active)=>request({kind:'focus',key,stamp:active?today():''});
 let filter='all';
 const filters={
-  all:['Все','Пока нет событий','Здесь появятся назначения, упоминания и ответы агентов.'],
+  all:['Все','Новых событий пока нет','Здесь появятся назначения, упоминания и ответы агентов.'],
   new:['Новые','Всё прочитано','Новые события появятся здесь.'],
   review:['На проверку','Нет результатов на проверку','Когда агент закончит работу, здесь можно будет открыть результат.'],
   error:['Ошибки','Нет сообщений об ошибках','Если запуск потребует внимания, здесь появятся подробности.']
@@ -74,7 +74,7 @@ function row(r,compact=false,recent=false) {
   const label=task?.title || r.title || flows[r.trigger];
   const tags=Object.keys(r.events).filter(k=>!compact || recent || k!=='assigned' && k!=='due').map(k=>k==='due'?('Срок · '+task.due):types[k]);
   const b=task && blocker(task);
-  return `<article class="mail-item" data-key="${esc(r.key)}" data-read="${r.read}">
+  return `<article class="mail-item" data-key="${esc(r.key)}" data-read="${r.read}" data-tone="${r.events.error?'error':r.events.review?'review':'normal'}">
     <div><button class="row-link" ${task?`data-action="task" data-id="${esc(task.id)}"`:`data-route="${esc(r.route)}"`} data-mail-open>${esc(label)}</button>
     <div class="meta">${esc(tags.join(' · '))}${r.time?' · '+new Date(r.time).toLocaleDateString('ru-RU'):''}</div>
     ${task && !compact?taskSignals(task):''}

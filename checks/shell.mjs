@@ -106,6 +106,7 @@ export async function checkShell(browser,origin) {
       for (const id of ['projects','ideas','finance']) {
         await clickRoute(id);
         await page.waitForSelector('.record-sample');
+        assert.ok(await page.$('.record-sample '+({projects:'.project-path',ideas:'.sample-question',finance:'.balance-example'})[id]));
         assert.equal(await page.$('.page-head .sub'),null);
         assert.equal(await page.$('.rail-link'),null);
         assert.equal(await page.$eval('main',n=>n.textContent.includes('Alpha')),false);

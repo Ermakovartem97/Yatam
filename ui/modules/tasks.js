@@ -1,4 +1,5 @@
 import { bindPicker,blocker,checkRefs,linkFields,taskSignals } from './task-links.js';
+import { railIcon } from '../core/rail.js';
 import { priorities,setFocus } from './inbox.js';
 import { bindPlanJournal, journalPanel } from '../core/plan-tools.js';
 import { parseTasks } from './task-csv.js';
@@ -72,7 +73,7 @@ function recentTasks(rows,pins=[],size=5) {
         aria-label="Завершить задачу ${esc(t.title)}" title="Завершить задачу"></button>`:''}
       <div><button class="row-link" data-action="task" data-id="${esc(t.id)}">${esc(t.title)}</button>
         <div class="meta">${esc(projectTitle(t.project))}${t.owner?' · '+esc(t.owner):''}</div>${taskSignals(t)}${blocking?`<button class="text-btn" data-action="task" data-id="${esc(blocking.id)}">Открыть препятствие</button>`:''}</div>
-      <button class="day-pin" type="button" aria-label="В приоритеты дня" aria-pressed="${pins.includes(t.id)}" data-pin="${esc(t.id)}">${pins.includes(t.id)?'★':'☆'}</button>
+      <button class="day-pin" type="button" aria-label="В приоритеты дня" aria-pressed="${pins.includes(t.id)}" data-pin="${esc(t.id)}">${railIcon('focus')}</button>
       ${badge(today?'Сегодня':prefix+dueText(t.due),overdue || today || important?'amber':'')}
     </li>`;
   }).join('')}</ul>${rows.length>limit?`<button class="text-btn" data-more-day>Показать ещё ${Math.min(10,rows.length-limit)}</button>`:''}`;
@@ -130,7 +131,7 @@ function tasksPage(_,current) {
       controls:`<div class="actions">${canWork()?button('Создать задачу','task','','primary'):''}
         <button type="button" class="button" data-route="tasks/board">Открыть доску</button></div>`,
       example:'Проверить форму заявки',
-      details:[['Статус',openColumn().title],['Срок','Сегодня']],
+      sample:`<div class="sample-task"><span>${esc(openColumn().title)}</span><span>Сегодня</span></div><ul class="sample-steps"><li>Проверить поля</li><li>Отправить тестовую заявку</li></ul>`,
     });
   }
   if (viewState.taskFilter && !lookup('projects',viewState.taskFilter)) viewState.taskFilter='';
@@ -174,7 +175,7 @@ function taskBoard(project) {
           (tags.length ? field('Метка','taskTag',viewState.taskTag,{choices:Object.fromEntries(tags.map(tag=>[tag,tag])),placeholder:'Все метки'}) : ''))}
         <div class="board-tools">
           <div class="board-view-switch" role="group" aria-label="Вид задач">${[['board','Доска'],['list','Список']].map(([id,label])=>`<button type="button" data-action="task-view" data-id="${id}" aria-pressed="${viewState.taskView===id}">${label}</button>`).join('')}</div>
-          ${boardPopover('view','Настройки<span class="board-settings-extra"> карточек</span>',[
+          ${boardPopover('view',railIcon('settings')+'<span class="sr-only">Настройки карточек</span>',[
             ['hideCompleted','Скрыть завершённые'],['compactCards','Компактные карточки'],
             ['taskCardDescription','Описание'],['taskCardTags','Метки'],['taskCardDue','Срок'],
           ].map(([key,label])=>`<label class="board-completed"><input type="checkbox" data-filter="${key}" ${viewState[key]?'checked':''}> ${label}</label>`).join(''))}
@@ -188,7 +189,7 @@ function taskBoard(project) {
 
 function boardPopover(id,label,body) {
   const open=id===viewState.boardPanel;
-  return `<div class="board-popover-wrap"><button type="button" class="button board-popover-trigger" data-action="board-panel" data-id="${id}" aria-expanded="${open}" aria-controls="board-panel-${id}">${label}</button>
+  return `<div class="board-popover-wrap"><button type="button" class="button board-popover-trigger" data-action="board-panel" ${id==='view'?'title="Настройки карточек"':''} data-id="${id}" aria-expanded="${open}" aria-controls="board-panel-${id}">${label}</button>
     <div class="board-popover" id="board-panel-${id}" ${open?'':'hidden'}>${body}</div></div>`;
 }
 
@@ -384,7 +385,7 @@ function openTaskDialog(task,project,stage) {
       <div class="task-modal-context">
         <h2 class="sr-only" id="dialog-title">${isEdit?esc(task.title):'Новая задача'}</h2>
         <span class="task-modal-project">${esc(projectTitle(project))}</span>
-        ${isEdit?'<button type="button" data-focus-day disabled>☆ На сегодня</button><button type="button" data-discuss>Обсуждение</button>':''}
+        ${isEdit?'<button type="button" data-focus-day disabled>На сегодня</button><button type="button" data-discuss>Обсуждение</button>':''}
         <button type="button" class="task-modal-close" data-action="close" aria-label="Закрыть задачу">×</button>
       </div>
       <textarea class="task-modal-title" aria-label="Название" rows="1" name="title" maxlength="180" required placeholder="Название задачи">${esc(task.title)}</textarea>
@@ -434,7 +435,7 @@ function openTaskDialog(task,project,stage) {
   if (isEdit) {
     checkRefs(form);
     const pin=form.querySelector('[data-focus-day]');
-    const set=on=>{pin.textContent=on?'★ На сегодня':'☆ На сегодня'; pin.setAttribute('aria-pressed',String(on)); pin.disabled=false;};
+    const set=on=>{pin.textContent=on?'В фокусе':'На сегодня'; pin.setAttribute('aria-pressed',String(on)); pin.disabled=false;};
     priorities().then(ids=>set(ids.includes(task.id))).catch(()=>{pin.hidden=true;});
     pin.onclick=async()=>{
       pin.disabled=true;

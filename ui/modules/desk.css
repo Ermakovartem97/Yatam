@@ -9,8 +9,14 @@
 .mail-item .row-link { text-align:left; overflow-wrap:anywhere; white-space:normal }
 .mail-item .meta { margin-top:4px }
 .mail-item[data-read=false]::before { content:""; position:absolute; top:24px; left:0; width:8px; height:8px; border-radius:50%; background:var(--purple) }
+.mail-item[data-tone=error] .meta { color:var(--red) }
+.mail-item[data-tone=review] .meta { color:var(--purple) }
+.mail-item[data-tone=error][data-read=false]::before { background:var(--red) }
 .mail-item[data-read=true] .row-link { color:var(--muted) }
 .day-pin { padding:4px 8px; background:var(--field); border:1px solid var(--line); border-radius:8px; font-size:.8rem; color:var(--subtle) }
+.day-pin svg { display:block }
+.day-pin[aria-pressed=true] svg { fill:currentColor }
+[data-focus] .list-row:has(.day-pin[aria-pressed=true]) { background:linear-gradient(90deg,var(--lav),transparent); border-radius:8px; padding-inline:8px }
 .day-pin:hover { background:var(--hover) }
 .day-pin { flex:none; font-size:1.1rem; border:none; background:none }
 .day-pin[aria-pressed=true],[data-focus-day][aria-pressed=true],.task-signals>span { color:var(--amber) }
@@ -89,7 +95,7 @@ button.widget-tile { color:var(--subtle) }
 .daily-grid .card-head { margin-bottom:12px }
 .today-card .day-switch button { min-height:32px }
 .day-totals:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 }
-.day-totals button { display:grid; gap:4px; background:var(--field); color:var(--subtle); text-align:left; font-size:.78rem; padding:12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere }
+.day-totals button { display:grid; gap:4px; background:transparent; color:var(--subtle); text-align:left; font-size:.78rem; padding:12px; border:1px solid transparent; border-radius:8px; overflow-wrap:anywhere }
 .day-totals strong { font-size:1.35rem; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums }
 .day-totals button:hover { border-color:var(--purple) }
 .day-totals button[aria-pressed=true] { border-color:color-mix(in srgb,var(--purple) 55%,transparent); background:var(--lav) }

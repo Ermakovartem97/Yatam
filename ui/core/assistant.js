@@ -29,7 +29,7 @@ export function assistantPanel(extra='',task=false) {
       <div role="status" tabindex="-1" class="day-answer"></div>
       ${task?button('В черновик комментария','','data-to-comment hidden'):''}`;
   if (task) return `<section data-task-pane="ai" data-assistant hidden>${body}</section>`;
-  return `<button type="button" class="button day-assist" disabled aria-haspopup="dialog">✦ ИИ-помощник</button>
+  return `<button type="button" class="button day-assist" disabled aria-haspopup="dialog">ИИ-помощник</button>
     <dialog data-assistant aria-labelledby="day-assistant-title">
       <div class="day-assistant-head"><h2 id="day-assistant-title">ИИ-помощник</h2><button type="button" class="text-btn" data-dismiss>Закрыть</button></div>
       <div class="day-assistant-body">${body}</div>

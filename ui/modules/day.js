@@ -69,7 +69,7 @@ export async function bindDay(root) {
     }).join('');
     focus.innerHTML=!team && !self?empty('Не удалось определить твой профиль. Открой задачи команды.'):
       !team && !rows.length?empty('Тебе пока не назначены задачи. Открой «Вся команда» и выбери задачу звёздочкой.'):
-      filtered.length?recentTasks(filtered,pins,size):empty({all:'Открытых задач нет.',due:'На сегодня сроков нет.',late:'Нет просроченных задач.',pinned:'Нажми ☆ рядом с задачей, чтобы добавить её в фокус дня.'}[active]);
+      filtered.length?recentTasks(filtered,pins,size):empty({all:'Открытых задач нет.',due:'На сегодня сроков нет.',late:'Нет просроченных задач.',pinned:'Нажми на звезду рядом с задачей, чтобы добавить её в фокус дня.'}[active]);
     checkRefs(focus);
   }
   totals.onclick=e=>{
