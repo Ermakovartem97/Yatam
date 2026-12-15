@@ -25,8 +25,58 @@ function span(item,shown) {
   return 4;
 }
 
+function displaySpan(tile,item,list) {
+  return Number(tile.style.getPropertyValue('--fill')) || span(item,list);
+}
+
 export function gridStyle(item,shown) {
-  return `--span:${span(item,shown)};--block-height:${item.height?item.height+'px':'auto'}`;
+  return `--span:${span(item,shown)};--block-height:${item.height?item.height+'px':'auto'};--fixed:${item.width}`;
+}
+
+// Four-pixel grid tracks include the 12px gutter below each card.
+function measureRows(tiles) {
+  const rows=tiles.map(el=>{
+    const fixed=parseInt(el.style.getPropertyValue('--block-height'),10);
+    return Math.ceil((fixed || el.getBoundingClientRect().height)/4)+3;
+  });
+  tiles.forEach((el,i)=>el.style.setProperty('--rows',rows[i]));
+}
+
+function pack(grid) {
+  const tiles=[...grid.children].filter(el=>!el.hidden);
+  for (const el of tiles) el.style.removeProperty('--fill');
+  if (matchMedia('(max-width:900px)').matches || !grid.clientWidth) return;
+  measureRows(tiles);
+  grid.classList.add('packed');
+  // Measure layout coordinates, unaffected by transforms during a gesture.
+  const unit=(grid.clientWidth+12)/12;
+  for (const el of tiles) {
+    if (Number(el.style.getPropertyValue('--fixed'))) continue;
+    const left=el.offsetLeft,top=el.offsetTop,bottom=top+el.offsetHeight;
+    let right=grid.clientWidth+12;
+    for (const other of tiles) {
+      if (other.offsetLeft>left && other.offsetTop<bottom && other.offsetTop+other.offsetHeight>top) {
+        right=Math.min(right,other.offsetLeft);
+      }
+    }
+    const fit=widths.findLast(w=>w<=Math.round((right-left)/unit));
+    if (fit>Number(el.style.getPropertyValue('--span'))) {
+      el.style.setProperty('--fill',fit);
+      measureRows([el]);
+    }
+  }
+}
+
+export function watchOverview(grid) {
+  let frame;
+  const observer=new ResizeObserver(()=>{
+    cancelAnimationFrame(frame);
+    if (!grid.isConnected) return observer.disconnect();
+    frame=requestAnimationFrame(()=>{if (grid.isConnected) pack(grid)});
+  });
+  for (const tile of grid.children) observer.observe(tile);
+  pack(grid);
+  return observer;
 }
 
 export function customize(root,grid) {
@@ -78,6 +128,7 @@ export function customize(root,grid) {
       tile.style.cssText=gridStyle(item,list);
       tile.querySelector('[data-grip]').setAttribute('aria-pressed',String(item===selected));
     });
+    pack(grid);
   }
   function move(target) {
     const index=items.indexOf(target);
@@ -114,22 +165,37 @@ export function customize(root,grid) {
       const other=list[list.indexOf(selected)+step];
       if (other) move(other);
     } else if (key==='ArrowLeft' || key==='ArrowRight') {
-      const current=span(selected,list);
+      const current=displaySpan(target.parentElement,selected,list);
       selected.width=widths[widths.indexOf(current)+step] ?? selected.width;
     } else {
       const current=target.parentElement.offsetHeight;
       const next=step>0?heights.find(h=>h>current):heights.findLast(h=>h<current);
       selected.height=next ?? selected.height;
     }
-    draw();
+    reflow(target.parentElement);
     target.focus();
     target.scrollIntoView({block:'nearest'});
-    form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${span(selected,list)} из 12, высота ${selected.height || 'авто'}`;
+    form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${displaySpan(target.parentElement,selected,list)} из 12, высота ${selected.height || 'авто'}`;
   };
   const shifts=new Map();
   function stopShifts() {
     for (const animation of shifts.values()) animation.cancel();
     shifts.clear();
+  }
+  const motion=()=>!document.documentElement.hasAttribute('data-reduce-motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function reflow(active) {
+    const peers=motion()?[...tiles.values()].filter(el=>el!==active && !el.hidden):[];
+    const before=peers.map(el=>el.getBoundingClientRect());
+    stopShifts();
+    draw();
+    const after=peers.map(el=>el.getBoundingClientRect());
+    peers.forEach((el,i)=>{
+      const x=before[i].left-after[i].left,y=before[i].top-after[i].top;
+      const scale=before[i].width/after[i].width;
+      if (!x && !y && scale===1) return;
+      shifts.set(el,el.animate([{transform:`translate(${x}px,${y}px) scaleX(${scale})`},{transform:'none'}],
+        {duration:180,easing:'cubic-bezier(.2,.8,.2,1)'}));
+    });
   }
   grid.onpointerdown=event=>{
     const tile=event.target.closest('[data-block]');
@@ -142,11 +208,10 @@ export function customize(root,grid) {
     const startHeight=tile.offsetHeight;
     const startScroll=window.scrollY;
     const original={...selected};
-    const start=span(selected,shown());
+    const start=displaySpan(tile,selected,shown());
     grid.setPointerCapture(event.pointerId);
     const nearest=(values,n)=>values.reduce((a,b)=>Math.abs(a-n)<Math.abs(b-n)?a:b);
     const card=tile.firstElementChild;
-    const animate=!document.documentElement.hasAttribute('data-reduce-motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const order=items.slice();
     const peers=shown().map(item=>tiles.get(item.id));
     // Keep hit zones independent of moving cards, including when widths differ.
@@ -155,19 +220,9 @@ export function customize(root,grid) {
     let index=origin,frame;
     function preview(next) {
       if (next===index) return;
-      const before=animate?peers.map(el=>el.getBoundingClientRect()):[];
-      stopShifts();
       move(shown()[next]);
       index=next;
-      draw();
-      before.forEach((rect,i)=>{
-        const el=peers[i];
-        if (el===tile) return;
-        const after=el.getBoundingClientRect();
-        const x=rect.left-after.left,y=rect.top-after.top;
-        if (x || y) shifts.set(el,el.animate([{transform:`translate(${x}px,${y}px)`},{transform:'none'}],
-          {duration:180,easing:'cubic-bezier(.2,.8,.2,1)'}));
-      });
+      reflow(tile);
     }
     function update(e) {
       cancelAnimationFrame(frame);
@@ -187,7 +242,7 @@ export function customize(root,grid) {
         if (selected.width===nextWidth && selected.height===nextHeight) return;
         selected.width=nextWidth;
         selected.height=nextHeight;
-        draw();
+        reflow(tile);
         return;
       }
       if (!tile.classList.contains('moving') && Math.hypot(dx,dy)<4) return;
@@ -212,7 +267,7 @@ export function customize(root,grid) {
         stopShifts();
         items=order;
         Object.assign(selected,original);
-      } else if (animate && from) {
+      } else if (motion() && from) {
         shifts.set(card,card.animate([{translate:from},{translate:'0px 0px'}],{duration:140,easing:'ease-out'}));
       }
       draw();

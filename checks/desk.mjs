@@ -46,6 +46,16 @@ export async function checkDesk(a,origin) {
   await go('[data-customize-overview]');
   assert.equal(await a.$('dialog[open]'),null);
   assert.ok(await a.$('.layout-editing .today-card'));
+  const checkPacking=async()=>{
+    const packed=await a.evaluate(()=>{
+      const tile=id=>document.querySelector('[data-block="'+id+'"]');
+      const tasks=tile('tasks'),projects=tile('projects'),inbox=tile('inbox');
+      const gap=projects.offsetTop-tasks.offsetTop-tasks.offsetHeight;
+      return projects.offsetTop<inbox.offsetTop+inbox.offsetHeight && gap>=12 && gap<16 &&
+        projects.offsetLeft===tasks.offsetLeft && Math.abs(projects.offsetWidth-tasks.offsetWidth)<=1;
+    });
+    assert.ok(packed,'Projects fill the space below the shorter task card');
+  };
   const drag=async(selector,dx,dy)=>{
     const box=await a.$eval(selector,el=>{
       const {x,y,width,height}=el.getBoundingClientRect();
@@ -59,7 +69,7 @@ export async function checkDesk(a,origin) {
       assert.equal(await a.$eval('.overview-block.moving',el=>getComputedStyle(el).outlineStyle),'dashed');
       await a.mouse.move(box.x+dx+2,box.y+dy);
       assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
-    }
+    } else await checkPacking();
     await a.mouse.up();
     assert.equal(await a.$('.overview-block.moving'),null);
   };
@@ -89,6 +99,7 @@ export async function checkDesk(a,origin) {
   assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
   assert.equal(await a.$eval('.attention-card',el=>el.offsetHeight),480);
   assert.equal(await a.$eval('[data-block=inbox]',el=>getComputedStyle(el).gridColumnStart),'span 6');
+  await checkPacking();
   await a.setViewport({width:360,height:800});
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await go('[data-customize-overview]');

@@ -1,4 +1,4 @@
-import { overviewBlocks, customize, gridStyle } from './overview-layout.js';
+import { overviewBlocks, customize, gridStyle, watchOverview } from './overview-layout.js';
 import { hiddenOverview } from '../core/profile.js';
 import { data } from '../core/store.js';
 import { badge, card, dueText, empty, esc, heading, localToday, month, monthText, routeLink, rub } from '../core/ui.js';
@@ -50,12 +50,17 @@ function overview(editing=false) {
 }
 export default {id:'overview', title:'Обзор', icon:'▦', render:()=>overview(),afterRender(root) {
   const trigger=root.querySelector('[data-customize-overview]');
-  if (trigger) trigger.onclick=()=>{
+  if (!trigger) return bindDay(root);
+  const grid=root.querySelector('.home-workspace');
+  const observer=watchOverview(grid);
+  trigger.onclick=()=>{
     const template=document.createElement('template');
     if (hiddenOverview().length) template.innerHTML=overview(true);
-    const grid=root.querySelector('.home-workspace');
     for (const tile of template.content.querySelectorAll('[data-block]')) {
-      if (!grid.querySelector('[data-block="'+tile.dataset.block+'"]')) grid.append(tile);
+      if (!grid.querySelector('[data-block="'+tile.dataset.block+'"]')) {
+        grid.append(tile);
+        observer.observe(tile);
+      }
     }
     customize(root,grid);
     if (hiddenOverview().includes('tasks')) bindDay(grid);

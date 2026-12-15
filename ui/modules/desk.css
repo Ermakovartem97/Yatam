@@ -77,7 +77,11 @@ button.widget-tile { color:var(--subtle) }
 /* Overview */
 .home-workspace { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; align-items:start }
 .overview-block { grid-column:span var(--span); min-width:0 }
-.overview-block { container-type:inline-size }
+.overview-block { container-type:inline-size; transform-origin:top left }
+@media (width > 900px) {
+  .home-workspace.packed { position:relative; grid-auto-flow:row dense; grid-auto-rows:4px; row-gap:0 }
+  .packed .overview-block { grid-column:span var(--fill,var(--span)); grid-row:span var(--rows) }
+}
 .overview-block > .card { height:var(--block-height); overflow:auto; overflow-wrap:anywhere; scrollbar-width:thin }
 @container (max-width:480px) {
   .today-card .day-totals:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
