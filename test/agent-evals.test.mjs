@@ -78,3 +78,56 @@ for (const [name,reply,status] of [
   assert.equal((await send('admin')).status,status);
   assert.equal(calls,2);
 });
+
+test('Обычный запуск требует ID, а план не принимает второй ID',async t=>{
+  let calls=0;
+  const {call}=await setup(t,{env:config,network:async()=>{calls++;return Response.json({});}});
+  const body={provider,model,prompt:'Проверить текст'};
+  for (const extra of [{},{requestId:''},{requestId:randomUUID(),plan:{id:randomUUID(),task:'task',version:1}}]) {
+    assert.equal((await call(base+'assistant','member',{...body,...extra})).status,400);
+  }
+  assert.equal(calls,0);
+});
+
+for (const plan of [false,true]) test('Отзыв доступа во время ответа · '+(plan?'план':'запрос'),async t=>{
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  const {call,write,access,db}=await setup(t,{env:config,network:async()=>{
+    started.resolve();
+    await release.promise;
+    return Response.json({choices:[{message:{content:'Закрытый результат'}}],usage:{total_tokens:12}});
+  }});
+  if (plan) assert.ok((await write({...empty(),projects:[project],tasks:[card]},0,['tasks','projects'])).ok);
+  const id=randomUUID();
+  const body={provider,model,prompt:'Проверить текст',...plan?{plan:{id,task:'task',version:1}}:{requestId:id}};
+  const pending=call(base+'assistant','member',body);
+  await started.promise;
+  assert.ok((await access({action:'revoke',email:'member@example.test'})).ok);
+  release.resolve();
+  const result=await pending;
+  assert.equal(result.status,409);
+  assert.doesNotMatch(await result.text(),/Закрытый результат/);
+  const audit=await db.prepare("SELECT tokens FROM ai_runs WHERE studio_id='main'").first();
+  assert.equal(audit.tokens,12);
+  if (plan) assert.equal((await db.prepare("SELECT count(*) AS jobs FROM studio_connect WHERE studio_id='main'").first()).jobs,0);
+});
+
+test('Одно место в бюджете на всю команду, включая неполный платный ответ',async t=>{
+  let calls=0;
+  const provider='OpenRouter';
+  const envWithRouter={...env,AI_CONNECTIONS:JSON.stringify({main:{default:{provider,model,key:'test'}}})};
+  const {call}=await setup(t,{env:envWithRouter,network:async()=>{
+    calls++;
+    return Response.json({choices:[],usage:{cost:0.012,total_tokens:57}});
+  }});
+  const policy={action:'policy',hourly:1,automatic:false};
+  assert.equal((await call(base+'agents','admin',policy)).status,403);
+  assert.ok((await call(base+'agents','owner',policy)).ok);
+  const send=who=>call(base+'assistant',who,{requestId:randomUUID(),provider,model,prompt:'План'});
+  const responses=await Promise.all(['member','admin','owner'].map(send));
+  assert.deepEqual(responses.map(r=>r.status).sort(),[429,429,502]);
+  assert.equal(calls,1);
+  const {runs}=await (await call(base+'agents&log=studio','owner')).json();
+  assert.equal(runs.length,1);
+  assert.equal(runs[0].cost,0.012);
+  assert.equal(runs[0].outcome,'failed');
+});

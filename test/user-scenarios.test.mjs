@@ -356,13 +356,13 @@ test('OpenRouter получает только показанный текст �
   const path='/api/workspace?studio=main&view=assistant';
   const prompt='План';
   assert.deepEqual(await (await call(path)).json(),{model});
-  assert.equal((await call(path,'viewer',{provider:'OpenRouter',model,prompt})).status,403);
+  assert.equal((await call(path,'viewer',{requestId:randomUUID(),provider:'OpenRouter',model,prompt})).status,403);
   assert.equal((await call(path,'member',{model:'different',prompt})).status,409);
   assert.equal(sent.length,0);
-  assert.deepEqual(await (await call(path,'member',{provider:'OpenRouter',model,prompt})).json(),{answer:'Ответ'});
+  assert.deepEqual(await (await call(path,'member',{requestId:randomUUID(),provider:'OpenRouter',model,prompt})).json(),{answer:'Ответ'});
   assert.deepEqual(sent,[{model,max_tokens:900,messages:[{role:'user',content:prompt}]}]);
-  for (let i=1;i<30;i++) assert.ok((await call(path,'member',{provider:'OpenRouter',model,prompt})).ok);
-  assert.equal((await call(path,'owner',{provider:'OpenRouter',model,prompt})).status,429);
+  for (let i=1;i<30;i++) assert.ok((await call(path,'member',{requestId:randomUUID(),provider:'OpenRouter',model,prompt})).ok);
+  assert.equal((await call(path,'owner',{requestId:randomUUID(),provider:'OpenRouter',model,prompt})).status,429);
 });
 
 test('Права агента, пауза, изоляция студий и проверка версии перед запуском',async t=>{
@@ -383,7 +383,7 @@ test('Права агента, пауза, изоляция студий и пр
   assert.ok(!JSON.stringify(catalog).includes('test-private-key'));
   const {id,revision}=catalog.agents[0];
   const prompt='Посмотри поля';
-  const input={agent:id,revision,provider,model,prompt};
+  const input={requestId:randomUUID(),agent:id,revision,provider,model,prompt};
   assert.deepEqual((await (await call(path,'member')).json()).agents,[]);
   assert.equal((await call(run,'member',input)).status,409);
   assert.equal((await call(run,'member',{provider,model,prompt})).status,503);
@@ -452,7 +452,7 @@ test('Личный агент закрыт от руководителей, до
     persona:'Проверяй текст',enabled:true,managersOnly:false};
   assert.ok((await call(path,'member',profile)).ok);
   const own=(await catalog('member')).agents[0];
-  const req={agent:own.id,revision:1,provider:'Claude',model:'example',prompt:'План',key:'test-key-1'};
+  const req={requestId:randomUUID(),agent:own.id,revision:1,provider:'Claude',model:'example',prompt:'План',key:'test-key-1'};
   for (const role of ['owner','admin']) {
     assert.equal((await catalog(role)).agents.length,0);
     assert.equal((await call(run,role,req)).status,409);
@@ -499,7 +499,7 @@ test('Z.ai и Kimi используют фиксированные адреса,
     assert.ok(save.ok);
     const {agents}=await (await call(path)).json();
     const agent=agents.find(a=>a.name===provider);
-    const input={agent:agent.id,revision:1,provider,model:'test',prompt:'Задача',key:'test-only'};
+    const input={requestId:randomUUID(),agent:agent.id,revision:1,provider,model:'test',prompt:'Задача',key:'test-only'};
     const run=path.replace('agents','assistant');
     assert.equal((await call(run,'viewer',input)).status,403);
     assert.ok((await call(run,'owner',input)).ok);
@@ -540,7 +540,7 @@ test('Подключения аккаунта шифруются, доступн
   assert.ok((await call(agents,'member',profile)).ok);
   const catalog=await (await call(agents,'owner')).json();
   assert.deepEqual(catalog.credentials,[]);
-  const input={agent:catalog.agents[0].id,revision:1,provider,model,prompt:'план',credential:revision};
+  const input={requestId:randomUUID(),agent:catalog.agents[0].id,revision:1,provider,model,prompt:'план',credential:revision};
   const run=agents.replace('agents','assistant');
   assert.equal((await call(run,'owner',input)).status,409);
   const cookie=(await issueSession(db,new Request(origin),'member@example.test','email:member')).split(';')[0];
@@ -551,10 +551,10 @@ test('Подключения аккаунта шифруются, доступн
   const refreshed=(await view('member'))[0];
   assert.ok((await call(path,'member',{...save,revision:refreshed.revision,key:'test-replacement'})).ok);
   const latest=(await view('member'))[0].revision;
-  assert.ok((await call(run,'member',{...input,credential:latest})).ok);
+  assert.ok((await call(run,'member',{...input,requestId:randomUUID(),credential:latest})).ok);
   assert.equal(calls.at(-1),'Bearer test-replacement');
   await db.prepare("UPDATE personal_connections SET sealed='broken'").run();
-  assert.equal((await call(run,'member',{...input,credential:latest})).status,409);
+  assert.equal((await call(run,'member',{...input,requestId:randomUUID(),credential:latest})).status,409);
   assert.ok((await call(path,'member',{action:'remove',provider,revision:latest})).ok);
   assert.deepEqual(await view('member'),[]);
 });
@@ -1084,7 +1084,7 @@ test('Лимит личного агента, журнал без текста �
     enabled:true,managersOnly:false,hourly:1,audience:[person]};
   assert.ok((await call(path,'owner',profile)).ok);
   const {id}= (await catalog('owner')).agents[0];
-  const run=(who,params)=>call(path.replace('agents','assistant'),who,{provider,model,prompt:'private-input',...params});
+  const run=(who,params)=>call(path.replace('agents','assistant'),who,{requestId:randomUUID(),provider,model,prompt:'private-input',...params});
   const input={agent:id,revision:1,key:'test-only-key'};
   const responses=await Promise.all([run('member',input),run('member',input)]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,429]);
@@ -1113,7 +1113,7 @@ test('Журнал API сохраняет тип ошибки, без содер
     network:async()=>Response.json({error:{message:'confidential'}},{status})});
   for (const [code,type] of [[401,'key'],[402,'budget'],[404,'model'],[429,'limit'],[503,'failed']]) {
     status=code;
-    const result=await call('/api/workspace?studio=main&view=assistant','owner',{provider,model,prompt:'test'});
+    const result=await call('/api/workspace?studio=main&view=assistant','owner',{requestId:randomUUID(),provider,model,prompt:'test'});
     assert.equal(result.status,502);
     assert.doesNotMatch(await result.text(),/confidential/);
     const {runs}=await (await call('/api/workspace?studio=main&view=agents&log=studio')).json();
@@ -1580,6 +1580,7 @@ test('1.5 · агентам доступны только свои данные,
   const {api,call,due,cron,list,access}=await flowSetup(t,async(url,request)=>{
     sent.push(JSON.parse(request.body).messages.at(-1).content);
     if (mode==='revoke') await revoke();
+    if (mode==='incomplete') return Response.json({usage:{cost:0.02}});
     if (mode==='error') return new Response('',{status:500});
     return Response.json({choices:[{message:{content:'Вывод'}}],usage:{cost:0.01}});
   });
@@ -1588,7 +1589,9 @@ test('1.5 · агентам доступны только свои данные,
   for (const name of ['Аналитик','Редактор']) await agent({name,persona:name,revision:0,connection:'default',enabled:true,managersOnly:false});
   const team=(await (await agent()).json()).agents.map(a=>a.id);
   const make=async usd=>{
-    const created=await api({...flowDraft,team,calls:2,usd});
+    const draft={...flowDraft,team,calls:2,usd,requestId:randomUUID()};
+    const {config}=await (await api({...draft,action:'preview'})).json();
+    const created=await api({...draft,approved:config});
     assert.ok(created.ok);
     const {id}=await created.json();
     await due();
@@ -1603,12 +1606,23 @@ test('1.5 · агентам доступны только свои данные,
   assert.match(sent[1],/Вывод/);
   assert.equal((await make(0.01)).state,'paused');
   assert.equal(sent.length,3);
+  await agent({action:'policy',hourly:0,automatic:true});
+  const blocked=await make(1);
+  assert.equal(blocked.calls,0);
+  assert.equal(blocked.cost,0);
+  assert.equal(sent.length,3);
+  await agent({action:'policy',hourly:25,automatic:true});
+  mode='incomplete';
+  const incomplete=await make(1);
+  assert.equal(incomplete.status,'review');
+  assert.equal(incomplete.cost,0.02);
+  assert.equal(incomplete.calls,1);
   mode='error';
   assert.equal((await make(1)).status,'review');
   mode='revoke';
   revoke=()=>access({action:'modules',hiddenModules:['documents']});
   assert.equal((await make(1)).state,'paused');
-  assert.equal(sent.length,5);
+  assert.equal(sent.length,6);
 });
 
 test('1.5 · остановка во время запроса, таймаут и повтор создания',async t=>{
@@ -1623,6 +1637,10 @@ test('1.5 · остановка во время запроса, таймаут �
   await agent({name:'Исполнитель',persona:'Анализ',revision:0,connection:'default',enabled:true,managersOnly:false});
   const first=(await (await agent()).json()).agents[0].id;
   const draft={...flowDraft,team:[first,first],calls:2,usd:1,requestId:randomUUID()};
+  assert.equal((await api(draft)).status,409);
+  draft.approved=(await (await api({...draft,action:'preview'})).json()).config;
+  assert.equal((await api({...draft,requestId:undefined})).status,409);
+  assert.equal((await api({...draft,usd:2})).status,409);
   const {id}=await (await api(draft)).json();
   assert.equal((await api(draft)).status,409);
   hook=async()=>assert.ok((await api({action:'stop',id})).ok);
@@ -1633,7 +1651,9 @@ test('1.5 · остановка во время запроса, таймаут �
   assert.equal(stopped.body,null);
   assert.equal(requests,1);
   hook=()=>new Promise(resolve=>setTimeout(resolve,1100));
-  await api({...draft,seconds:1,requestId:randomUUID()});
+  const slow={...draft,seconds:1,requestId:randomUUID()};
+  slow.approved=(await (await api({...slow,action:'preview'})).json()).config;
+  assert.ok((await api(slow)).ok);
   await due();
   await cron();
   const [late]=await list();
@@ -1693,7 +1713,7 @@ test('1.6 · PR и проверки коммита не меняют задач�
   assert.equal((await call(path+'other/7')).status,400);
   assert.equal((await (await workspace()).json()).data.tasks[0].stage,'todo');
   const api='/api/workspace?studio=main&view=';
-  assert.equal((await call(api+'assistant','owner',{source:'task',provider:'OpenRouter',model:'test',prompt:'Тест'})).status,502);
+  assert.equal((await call(api+'assistant','owner',{requestId:randomUUID(),source:'task',provider:'OpenRouter',model:'test',prompt:'Тест'})).status,502);
   const log=async()=> (await (await call(api+'agents&log=studio')).json()).runs[0];
   const row=await log();
   assert.equal(row.task,'task');

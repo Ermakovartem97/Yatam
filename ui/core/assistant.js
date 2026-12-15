@@ -149,11 +149,14 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
     panel.onclose=()=>{ key.value=''; };
   } else assistant.addEventListener('task-visibility',loadAgents);
   if (visible()) loadAgents();
+  let uncertain=false;
   send.onclick=async()=>{
     if (!connection || busy) return;
     if (!prompt.value.trim()) return prompt.focus();
     const token=selected?.personal && !credential ? tabKeys.get(keyId) || key.value.trim() : undefined;
     if (selected?.personal && !credential && !token) { key.focus(); return; }
+    if (uncertain && !confirm('Предыдущий запрос мог быть оплачен. Проверь журнал API. Начать новый запрос с возможным повторным списанием?')) return;
+    uncertain=false;
     const restore=document.activeElement===send;
     const plan=jobs?.request();
     const keep=remember.checked;
@@ -173,6 +176,7 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       answer.textContent=name+'\n'+result.answer;
       if (copy) copy.hidden=false;
     } catch (error) {
+      uncertain=error instanceof TypeError || error.uncertain;
       if (plan) { clearTimeout(pending); await jobs.refresh(); }
       if (!panel.hasAttribute('data-job-active')) answer.textContent=error instanceof TypeError?'Нет связи со студией. Проверь статус перед новым запуском.':error.message;
     }

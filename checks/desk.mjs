@@ -11,7 +11,7 @@ export async function checkDesk(a,origin) {
   await a.setViewport({width:1320,height:840});
   const failed=await a.evaluate(async()=> (await fetch('/api/workspace?studio=main&view=assistant',{
     method:'PUT',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({source:'one',provider:'OpenAI',model:'test-only',prompt:'DESK_TEST'})
+    body:JSON.stringify({requestId:crypto.randomUUID(),source:'one',provider:'OpenAI',model:'test-only',prompt:'DESK_TEST'})
   })).status);
   assert.equal(failed,502);
   await a.goto(origin+'/?studio=main#profile/team');
@@ -23,6 +23,23 @@ export async function checkDesk(a,origin) {
   assert.match(await a.$eval('[data-usage-total]',el=>el.textContent),/Нет данных/);
   await go('[data-jobs] [data-id=one]');
   await a.waitForSelector('dialog[open] [data-kind=task][data-id=one]');
+  await go('[data-task-tab=ai]');
+  const send='[data-assistant] [data-send]:enabled';
+  await a.waitForSelector(send,{visible:true});
+  await a.$eval('[data-assistant] textarea[maxlength="6000"]',el=>{el.value='DESK_TEST';});
+  let attempts=0;
+  const count=req=>{ if (req.url().includes('view=assistant')) attempts++; };
+  a.on('request',count);
+  await go(send);
+  await a.waitForFunction(()=>document.querySelector('[data-assistant] [role=status]')?.textContent.includes('оплачен'));
+  const warning=new Promise(resolve=>a.once('dialog',async dialog=>{
+    await dialog.dismiss();
+    resolve(dialog.message());
+  }));
+  await go(send);
+  assert.match(await warning,/повторным списанием/);
+  a.off('request',count);
+  assert.equal(attempts,1);
   await a.keyboard.press('Escape');
   const studio=await a.evaluate(async()=>{
     const id=crypto.randomUUID();

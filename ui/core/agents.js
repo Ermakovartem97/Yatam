@@ -8,7 +8,11 @@ export async function aiRequest(view,body) {
   const response=await fetch(studioEndpoint('/api/workspace')+'&view='+view,{cache:'no-store',...(body?{
     method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const result=await response.json().catch(()=>null);
-  if (!response.ok || !result) throw new Error(result?.message || 'Нет ответа от студии.');
+  if (!response.ok || !result) {
+    const error=new Error(result?.message || 'Нет ответа от студии.');
+    error.uncertain=result?.registered ?? (!result || response.status>=500);
+    throw error;
+  }
   return result;
 }
 
@@ -43,10 +47,13 @@ function bindUsage(list,{runs,agents}) {
     const since=Date.now()-Number(period.value)*86400000;
     const rows=runs.filter(r=>r.started>=since && (!project.value || r.project===project.value) &&
       (!kind.value || r.outcome && r.outcome!=='done'));
-    const price=rows.length && rows.every(r=>r.cost!=null)?Number(rows.reduce((n,r)=>n+r.cost,0).toFixed(8))+' USD':'Нет данных';
+    const priced=rows.filter(r=>r.cost!=null);
+    const unknown=rows.length-priced.length;
+    const total=Number(priced.reduce((n,r)=>n+r.cost,0).toFixed(8));
+    const price=priced.length?total+' USD'+(unknown?' по известным ценам':''):'Нет данных';
     const tokens=rows.length && rows.every(r=>r.tokens!=null)?rows.reduce((n,r)=>n+r.tokens,0):'Нет данных';
     list.querySelector('[data-usage-total]').textContent='Запусков '+rows.length+' · Ошибок '+rows.filter(r=>r.outcome && r.outcome!=='done').length+
-      ' · Токены · '+tokens+' · Стоимость · '+price;
+      ' · Токены · '+tokens+' · Стоимость · '+price+(unknown?' · Без цены '+unknown:'');
     list.querySelector('[data-jobs]').innerHTML=usageRows(rows.slice(0,40),agents)+(rows.length>40?'<small>Показаны 40 последних запусков</small>':'');
   };
   filters.onchange=show;

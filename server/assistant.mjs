@@ -6,6 +6,7 @@ import { connections, visibleAgents } from './agents.mjs';
 
 import { providers, validKey, authHeaders } from './providers.mjs';
 
+const validId=id=>typeof id==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 const errors={
   key:'Ключ отклонён. Проверь подключение.',
   model:'Модель недоступна. Проверь её ID и права подключения.',
@@ -22,19 +23,26 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
   const requestId=plan?.id ?? actor?.requestId;
   const id=actor?.skill?.runId ?? (requestId?await studioPersonId(studio,JSON.stringify([actor.userId,requestId])):crypto.randomUUID());
   const started=Date.now(),hour=Math.floor(started/3600000);
-  const guard=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
+  let allowed=actor?studioWriteAllowed:"EXISTS(SELECT 1 FROM studios WHERE id=? AND ai_auto=1 AND archived=0)";
   const args=actor?studioWriteParams(actor.access,actor.email,actor.initialCreator):[studio];
+  // Recheck the same permission at reservation and delivery. A paid call cannot be undone.
+  allowed+=" AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value=?)";
+  args.push(studio,actor?.skill?'skills':'tasks');
+  const credential=actor?.credential ?? actor?.skill?.credential;
+  if (credential) {
+    allowed+=' AND EXISTS(SELECT 1 FROM personal_connections WHERE user_id=? AND provider=? AND revision=?)';
+    args.push(actor.userId,config.provider,credential);
+  }
   const source=plan?.task ?? actor?.source ?? config.flow?.task ?? null;
   const task=typeof source==='string' && source?await db.prepare("SELECT task_id,json_extract(payload,'$.project') AS project FROM studio_tasks WHERE studio_id=? AND task_id=?").bind(studio,source).first():null;
   const reserve={sql:`INSERT OR IGNORE INTO ai_runs(id,studio_id,payer,agent,provider,model,scheduled,started,task_ref,project_ref)
-    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${guard}
-    AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value=?)
+    SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${allowed}
     AND (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=?)
       + COALESCE((SELECT requests FROM studio_ai_usage WHERE studio_id=? AND hour=? AND ?='studio'),0)
       < CASE WHEN ?='studio' THEN (SELECT ai_hourly FROM studios WHERE id=?) ELSE 30 END
     AND (? IS NULL OR (SELECT count(*) FROM ai_runs WHERE studio_id=? AND payer=? AND started>=? AND agent=?)
       < (SELECT hourly FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1))`,
-    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,task?.task_id??null,task?.project||config.flow?.project||null,...args,studio,actor?.skill?'skills':'tasks',
+    args:[id,studio,payer,agent?.id??'',config.provider,config.model,Number(!actor),started,task?.task_id??null,task?.project||config.flow?.project||null,...args,
       studio,payer,hour*3600000,studio,hour,payer,payer,studio,agent?.id??null,studio,payer,hour*3600000,
       agent?.id??null,studio,agent?.id??null,agent?.revision??null]};
   if (config.flow) {
@@ -42,13 +50,9 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     reserve.args.push(...config.flow.args);
   }
   if (actor?.skill) {
-    const {id,version,documents,credential}=actor.skill;
+    const {id,version,documents}=actor.skill;
     reserve.sql+=` AND (SELECT max(version) FROM skill_versions WHERE studio_id=? AND owner=? AND id=?)=?`;
     reserve.args.push(studio,actor.userId,id,version);
-    if (credential) {
-      reserve.sql+=' AND EXISTS(SELECT 1 FROM personal_connections WHERE user_id=? AND provider=? AND revision=?)';
-      reserve.args.push(actor.userId,config.provider,credential);
-    }
     const grant=actor.skill.grant;
     if (grant) {
       reserve.sql+=` AND NOT EXISTS(SELECT 1 FROM studios s,json_each(s.hidden_modules) WHERE s.id=? AND value='projects')
@@ -83,19 +87,26 @@ export async function runAgent(db,network,config,agent,prompt,studio,actor=null)
     if (!run.rowsAffected) return {error:'Запуск не выполнен. Проверь статус поручения, версию задачи и лимит API.',status:409};
   } else if (!(await db.prepare(reserve.sql).bind(...reserve.args).run()).meta.changes) {
     if (requestId && await db.prepare('SELECT 1 FROM ai_runs WHERE id=? AND studio_id=?').bind(id,studio).first())
-      return {error:'Запрос уже зарегистрирован. Повторного запуска не было. Проверь журнал расходов.',status:409};
+      return {error:'Запрос уже зарегистрирован. Повторного запуска не было. Проверь журнал расходов.',status:409,duplicate:true};
     return {error:errors.quota,status:429};
   }
   const {answer,outcome,tokens,cost}=await generate(network,config,agent?.persona,prompt);
   const finished=Date.now();
   const updates=[{sql:'UPDATE ai_runs SET duration=?,outcome=?,tokens=?,cost=? WHERE id=?',
     args:[finished-started,outcome,Number.isSafeInteger(tokens) && tokens>=0?tokens:null,cost??null,id]}];
+  if (agent && (actor || config.flow)) {
+    allowed+=' AND EXISTS(SELECT 1 FROM studio_agents WHERE studio_id=? AND id=? AND revision=? AND enabled=1)';
+    args.push(studio,agent.id,agent.revision);
+  }
   if (plan) updates.push({sql:`UPDATE studio_connect SET state=?,answer=?,finished_at=?
-    WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='claimed'`,
-    args:[answer?'done':'error',answer??null,finished,studio,actor.userId,plan.task,id]});
+    WHERE studio_id=? AND user_id=? AND task_id=? AND id=? AND state='claimed' AND ${allowed}`,
+    args:[answer?'done':'error',answer??null,finished,studio,actor.userId,plan.task,id,...args]},
+    {sql:"UPDATE studio_connect SET state='error',finished_at=? WHERE studio_id=? AND id=? AND state='claimed'",args:[finished,studio,id]});
+  else if (actor || config.flow) updates.push({sql:'SELECT 1 WHERE '+allowed,args});
   const [,saved]=await db.batch(updates);
-  if (plan && !saved.rowsAffected) return {error:'Поручение отменено или доступ изменился.',status:409};
-  if (!answer) return {error:errors[outcome],status:502};
+  if ((actor || config.flow) && !(plan?saved.rowsAffected:saved.rows.length))
+    return {error:'Поручение отменено или доступ изменился. Ответ не выдан. Запрос мог быть оплачен.',status:409,started,cost};
+  if (!answer) return {error:errors[outcome],status:502,started,cost};
   return actor?.skill || config.flow?{answer,duration:finished-started,started,cost}:{answer};
 }
 
@@ -118,9 +129,9 @@ async function generate(network,config,persona,prompt) {
         result.choices?.[0]?.message?.content;
       const usage=result.usage;
       const tokens=usage?.total_tokens ?? (usage?.input_tokens+usage?.output_tokens);
-      if (typeof answer==='string' && answer.trim()) return {answer:answer.slice(0,12000),outcome:'done',tokens,
-        cost:config.provider==='OpenRouter' && Number.isFinite(usage?.cost) && usage.cost>=0?usage.cost:null};
-      return {outcome:'failed',tokens};
+      const cost=config.provider==='OpenRouter' && Number.isFinite(usage?.cost) && usage.cost>=0?usage.cost:null;
+      if (typeof answer==='string' && answer.trim()) return {answer:answer.slice(0,12000),outcome:'done',tokens,cost};
+      return {outcome:'failed',tokens,cost};
     } else {
       const code=await response.json().then(data=>data?.error?.code).catch(()=>null);
       if (code==='insufficient_quota') return {outcome:'budget'};
@@ -151,12 +162,12 @@ export async function assistant(request,env,access,email,initialCreator,userId) 
   }
   if (!validKey(config.key)) return json({message:'Введи свой API-ключ выбранного провайдера.'},400);
   const plan=input.plan;
-  if (input.requestId!==undefined && (typeof input.requestId!=='string' || !/^[a-f0-9-]{36}$/.test(input.requestId)))
+  if (plan===undefined ? !validId(input.requestId) : input.requestId!==undefined)
     return json({message:'Неверный идентификатор запроса.'},400);
   if (plan!==undefined && (!plan || typeof plan.task!=='string' || !plan.task || plan.task.length>180 ||
-      typeof plan.id!=='string' || !/^[a-f0-9-]{36}$/.test(plan.id) || !Number.isSafeInteger(plan.version) || plan.version<1))
+      !validId(plan.id) || !Number.isSafeInteger(plan.version) || plan.version<1))
     return json({message:'Открой сохранённую задачу и проверь параметры плана.'},400);
-  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan,requestId:input.requestId,source:input.source});
+  const result=await runAgent(env.DB,env.network,config,agent,input.prompt,access.id,{access,email,initialCreator,userId,plan,credential:input.credential,requestId:input.requestId,source:input.source});
   if (plan && result.answer) return json({saved:true});
-  return result.answer?json({answer:result.answer}):json({message:result.error},result.status);
+  return result.answer?json({answer:result.answer}):json({message:result.error,registered:result.started!=null || !!result.duplicate},result.status);
 }
