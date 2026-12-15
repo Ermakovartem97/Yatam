@@ -63,6 +63,7 @@ export async function checkDesk(a,origin) {
   assert.equal(await a.$eval('.layout-fields [name=height]',el=>el.value),'480');
   await go('.overview-settings input[value=finance]');
   await go('.overview-settings [type=submit]');
+  await a.waitForSelector('[data-customize-overview]',{visible:true});
   await a.waitForSelector('.home-finance',{hidden:true});
   await a.reload();
   await a.waitForSelector('.today-card');
@@ -79,6 +80,7 @@ export async function checkDesk(a,origin) {
   await go('[data-customize-overview]');
   await go('[data-default]');
   await go('.overview-settings [type=submit]');
+  await a.waitForSelector('[data-customize-overview]',{visible:true});
   await a.waitForSelector('.home-finance');
   assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'tasks');
   await a.setViewport({width:1366,height:900});
