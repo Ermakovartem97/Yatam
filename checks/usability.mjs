@@ -143,9 +143,11 @@ export async function checkWelcome(browser,origin) {
   const page=await browser.newPage();
   page.setDefaultTimeout(7500);
   let authenticated=false;
+  let directory;
   await page.setRequestInterception(true);
   page.on('request',req=>{
     const url=new URL(req.url());
+    if (directory && url.pathname==='/api/studios') return req.respond({status:200,contentType:'application/json',body:JSON.stringify({studios:directory})});
     if (url.pathname==='/api/auth/session') return req.respond({status:200,contentType:'application/json',
       body:JSON.stringify({provider:'github',authenticated,ready:true,emailLogin:true})});
     if (url.pathname==='/api/invitations' && req.postData()?.includes('guest-inspect')) return req.respond({status:200,contentType:'application/json',
@@ -186,6 +188,36 @@ export async function checkWelcome(browser,origin) {
     await page.evaluate(()=>localStorage.removeItem('studio.last-workspace'));
     await page.goto(origin+'/');
     await page.waitForSelector('#studio-create-inline');
+    directory=Array.from({length:50},(_,i)=>({id:'s'+i,name:i?'Студия '+i:'Север'.repeat(16),
+      role:i===1?'admin':'creator',archived:i>=40}));
+    for (const width of [1151,360]) {
+      await page.setViewport({width,height:width===360?800:1261});
+      await page.reload();
+      const search='.library-tools input';
+      await page.waitForSelector(search);
+      assert.equal(await page.$('.studio-welcome [data-import-studio]'),null);
+      assert.ok(await page.$eval('.library-list',el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth));
+      await page.type(search,'СТУДИЯ 39');
+      assert.equal(await page.$$eval('.library-list:not([hidden]) .library-row:not([hidden])',rows=>rows.length),1);
+      await page.focus('[data-library-group="1"]');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.$eval(search,el=>el.value),'');
+      await page.type(search,'49');
+      await page.click('[data-studio-purge="s49"]');
+      await page.waitForSelector('#studio-purge-description',{visible:true});
+      await page.keyboard.press('Escape');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    directory=[];
+    await page.reload();
+    await page.waitForSelector('#studio-create-inline');
+    await page.click('.studio-onboarding-profile');
+    await page.waitForSelector('[data-profile-panel=settings]',{visible:true});
+    await page.click('[data-profile-panel=settings]');
+    await page.click('#profile-settings [data-import-studio]');
+    await page.waitForSelector('#backup-import',{visible:true});
+    await page.keyboard.press('Escape');
+    directory=undefined;
     await page.evaluate(()=>localStorage.setItem('studio.last-workspace','main'));
     await page.goto(origin+'/?login=1');
     await page.waitForSelector('#nav .nav-btn');

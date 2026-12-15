@@ -939,8 +939,40 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .studio-welcome-owned h2 { margin-bottom:9px }
 .studio-welcome-list { display:grid; gap:4px }
 .studio-welcome-list .studio-switch-item { min-height:36px }
-.studio-archive-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
-.studio-archive-row .studio-switch-item { width:auto; flex:1 1 11rem; min-width:0 }
+.studio-onboarding .studio-welcome { --lilac:#d8ceff; --wash:linear-gradient(125deg,#e1daff,#c5beff 65%,#edbbf4) }
+.studio-onboarding .studio-welcome-hero { padding:clamp(24px,4vw,36px) }
+.studio-onboarding .studio-welcome-hero h1 { font-size:clamp(2rem,4vw,2.75rem); margin-bottom:8px }
+.studio-onboarding .studio-welcome-grid { margin-top:16px; gap:16px }
+.studio-onboarding .studio-entry-card,.studio-library,.studio-welcome-owned { background:linear-gradient(115deg,#29273b88,transparent 65%),#1f2028; border:1px solid #474259; padding:clamp(16px,3vw,24px); border-radius:16px }
+.studio-onboarding .studio-entry-mark,.library-row .studio-switch-item::before { background:var(--wash); color:#292143; border:0; border-radius:10px; width:32px; height:32px }
+.studio-onboarding .studio-entry-form { margin-top:8px; gap:12px }
+.studio-onboarding .studio-entry-form :is(input,button) { min-height:44px; border-radius:8px }
+.studio-library { margin-top:16px; padding-block:16px }
+.studio-library [hidden] { display:none }
+.library-tools,.library-tools [role=group],.library-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.library-tools { justify-content:space-between; padding-bottom:12px; border-bottom:1px solid #484357 }
+.library-tools [role=group] { gap:4px }
+.library-tools button { display:flex; align-items:center; gap:8px; font-size:.875rem; font-weight:600; padding:8px 12px; background:transparent; color:#bdb9ce; border:0; border-radius:8px; min-height:40px }
+.library-tools small { font-size:.75rem; font-variant-numeric:tabular-nums }
+.library-tools button:hover,.library-row .studio-switch-item:hover { background:#ffffff0a }
+.library-tools button[aria-pressed=true] { color:var(--lilac); background:#b59aff20 }
+.library-tools input { width:min(100%,240px); min-width:0; min-height:40px; background:#191920; border-color:#514b65; color:white }
+.library-list,.studio-welcome-list { max-height:min(352px,44dvh); overflow:auto; scrollbar-color:#696180 transparent }
+.library-row { padding-block:4px }
+.library-row+.library-row { border-top:1px solid #ffffff0d }
+.library-row .studio-switch-item { flex:1 1 200px; min-width:0; gap:12px; padding:8px; color:#f7f4ff; font-size:.9rem; border-radius:8px }
+.library-row .studio-switch-item::before { content:attr(data-initial); display:grid; place-items:center; flex:none; font-weight:700 }
+.library-row .studio-switch-item span { flex:1 }
+.library-row small { color:#c6c1dc; font-size:.76rem }
+.library-row .danger { margin-left:auto }
+.library-row button:focus-visible { outline:2px solid var(--lilac); outline-offset:-2px }
+@media (max-width:640px) {
+  .library-tools input { width:100% }
+  .library-tools button { font-size:.8rem; gap:4px; padding:8px; min-height:44px }
+  .library-row .studio-switch-item { gap:8px; padding-inline:4px }
+  .library-row small { max-width:42%; overflow-wrap:anywhere }
+  .library-row .danger { min-height:40px }
+}
 .studio-setup { margin-top:clamp(6px,2vw,24px) }
 .studio-setup .studio-setup-name { margin-bottom:8px; color:#4e446c; font-weight:650; overflow-wrap:anywhere }
 .studio-setup-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }

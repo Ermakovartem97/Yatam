@@ -1,3 +1,4 @@
+import { restoreButton } from './backup.js';
 import { loadConnections } from './connections.js';
 import { agentsPanel } from './agents.js';
 import { $, esc, main, options } from './ui.js';
@@ -133,6 +134,7 @@ export function profilePage(modules,requestedPanel,fromSetup) {
         <label class="profile-setting">Стартовая страница<select name="startPage">${startPageOptions(modules,profile.startPage)}</select></label>
         <label class="profile-setting profile-toggle"><span>Горячая клавиша поиска <small>Ctrl / ⌘ + K</small></span><input type="checkbox" role="switch" name="searchShortcut" ${profile.searchShortcut?'checked':''}></label>
         <label class="profile-setting profile-toggle"><span>Уменьшить анимацию</span><input type="checkbox" role="switch" name="reduceMotion" ${profile.reduceMotion?'checked':''}></label>
+        ${document.documentElement.hasAttribute('data-guest-session')?'':'<div class="profile-setting">Создать студию из резервной копии '+restoreButton()+'</div>'}
         ${studioAccess.role && document.documentElement.hasAttribute('data-guest-session')?deviceSettings():''}
       </section>
       <section id="profile-connections" class="profile-panel" aria-label="Подключения" ${hidden('connections')}></section>

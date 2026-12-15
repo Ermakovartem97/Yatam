@@ -1,4 +1,4 @@
-import { restoreButton, openBackup } from './backup.js';
+import { openBackup } from './backup.js';
 import { $, button, dialog, esc } from './ui.js';
 import { inviteInbox, loadInvitationInbox } from './invitations.js';
 import { studioLinkHash } from './studio-links.js';
@@ -73,7 +73,7 @@ export function updateDirectoryStudio(access) {
 }
 
 function studioOption(entry) {
-  return `<button class="studio-switch-item" type="button" data-studio-switch="${esc(entry.id)}"
+  return `<button class="studio-switch-item" type="button" data-initial="${esc([...entry.name.trim()][0]?.toUpperCase())}" data-studio-switch="${esc(entry.id)}"
     ${entry.id===selectedStudioId?'aria-current="true"':''}><span>${esc(entry.name)}</span><small>${entry.archived?'Удалена':roleNames[entry.role]}</small></button>`;
 }
 
@@ -128,6 +128,35 @@ export function confirmStudioPurge(studio) {
   input.focus();
 }
 
+function studioLibrary(active,archived) {
+  const groups=[['Доступные',active],['Удалённые',archived]];
+  return `<section class="studio-library" aria-label="Выбор студии">
+    <div class="library-tools">
+      <div role="group" aria-label="Список студий">${groups.map(([label,items],i)=>i && !items.length?'':`
+        <button type="button" data-library-group="${i}" aria-pressed="${!i}">${label} <small>${items.length}</small></button>`).join('')}</div>
+      ${Math.max(active.length,archived.length)>6?'<input type="search" aria-label="Поиск по названию студии" placeholder="Найти студию" autocomplete="off">':''}
+    </div>
+    ${groups.map(([,items],i)=>`<div class="library-list" ${i?'hidden':''}>
+      ${items.map(studio=>`<div class="library-row">
+        ${studioOption(studio)}
+        ${studio.archived?`<button type="button" class="button quiet danger" data-studio-purge="${esc(studio.id)}" aria-label="Удалить безвозвратно: ${esc(studio.name)}">Удалить безвозвратно</button>`:''}
+      </div>`).join('')}
+      <p class="sub" role="status" ${items.length?'hidden':''}>${items.length?'Нет совпадений. Попробуй другое название.':'Нет активных студий. Создай студию или открой приглашение.'}</p>
+    </div>`).join('')}
+  </section>`;
+}
+
+function filterLibrary(input) {
+  const query=input.value.trim().toLowerCase();
+  for (const list of input.closest('.studio-library').querySelectorAll('.library-list')) {
+    for (const row of list.querySelectorAll('.library-row')) {
+      row.hidden=!row.querySelector('.studio-switch-item span').textContent.toLowerCase().includes(query);
+    }
+    list.querySelector('[role=status]').hidden=!!list.querySelector('.library-row:not([hidden])');
+    list.scrollTop=0;
+  }
+}
+
 export function studioStartScreen() {
   if (directoryError) return `<section class="page-head"><div><h1>Твои студии</h1><p class="sub">${esc(directoryError)}</p></div></section>`;
   const invited=studios.filter(studio=>studio.role!=='creator' && !studio.archived);
@@ -140,9 +169,12 @@ export function studioStartScreen() {
   return `<section class="studio-welcome">
     <header class="studio-welcome-hero">
       <h1>${hasStudios?'Твои студии':'Добро пожаловать в Yatam'}</h1>
-      <p>${guest?'Открой свою командную студию или прими ещё одно приглашение.':
+      <p>${guest?'Открой командную студию или прими ещё одно приглашение.':owned.length || invited.length?'Выбери студию, чтобы продолжить работу.':
         'Создай рабочее пространство для команды или открой студию, в которую тебя пригласили.'}</p>
     </header>
+    ${inbox?`<section class="studio-welcome-owned"><h2>Новые приглашения</h2><div class="studio-welcome-list">${inbox}</div>
+      <p class="auth-notice" data-invite-feedback role="status" hidden></p></section>`:''}
+    ${hasStudios?studioLibrary([...owned,...invited],archived):''}
     <div class="studio-welcome-grid${guest?' studio-welcome-guest':''}">
       ${guest?'':`<article class="studio-entry-card">
         <div class="studio-entry-mark" aria-hidden="true">＋</div>
@@ -162,13 +194,6 @@ export function studioStartScreen() {
         ${hosted?'':button('Проверить приглашения','','data-studio-check','quiet')}
       </article>
     </div>
-    ${guest?'':restoreButton()}
-    ${inbox?`<section class="studio-welcome-owned"><h2>Новые приглашения</h2><div class="studio-welcome-list">${inbox}</div>
-      <p class="auth-notice" data-invite-feedback role="status" hidden></p></section>`:''}
-    ${owned.length?`<section class="studio-welcome-owned"><h2>Мои студии</h2><div class="studio-welcome-list">${owned.map(studioOption).join('')}</div></section>`:''}
-    ${invited.length?`<section class="studio-welcome-owned"><h2>Студии команды</h2><div class="studio-welcome-list">${invited.map(studioOption).join('')}</div></section>`:''}
-    ${archived.length?`<section class="studio-welcome-owned"><h2>Удалённые студии</h2><div class="studio-welcome-list">${archived.map(studio=>`<div class="studio-archive-row">
-      ${studioOption(studio)}<button type="button" class="button quiet danger" data-studio-purge="${esc(studio.id)}" aria-label="Удалить безвозвратно: ${esc(studio.name)}">Удалить безвозвратно</button></div>`).join('')}</div></section>`:''}
   </section>`;
 }
 
@@ -192,7 +217,18 @@ function renderStudioSwitcher() {
 }
 
 export function bindStudioDirectory() {
+  document.addEventListener('input',event=>{
+    if (event.target.matches('.studio-library input')) filterLibrary(event.target);
+  });
   document.addEventListener('click',event=>{
+    const group=event.target.closest('[data-library-group]');
+    if (group) {
+      const library=group.closest('.studio-library');
+      library.querySelectorAll('[data-library-group]').forEach(item=>item.setAttribute('aria-pressed',String(item===group)));
+      library.querySelectorAll('.library-list').forEach((list,i)=>list.hidden=i!==Number(group.dataset.libraryGroup));
+      const input=library.querySelector('input');
+      if (input) { input.value=''; filterLibrary(input); }
+    }
     if (event.target.closest('[data-import-studio]') && canLeaveStudio()) openBackup();
   });
   const picker=$('#studio-switcher');
@@ -226,7 +262,7 @@ export function bindStudioDirectory() {
     const change=event.target.closest('[data-studio-switch]');
     if (change) {
       const id=change.dataset.studioSwitch;
-      if (id===selectedStudioId) picker.open=false;
+      if (id===selectedStudioId && !change.closest('.studio-library')) picker.open=false;
       else if (canLeaveStudio()) location.assign(studioUrl(id));
       return;
     }
