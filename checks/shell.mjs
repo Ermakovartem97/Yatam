@@ -119,11 +119,11 @@ export async function checkShell(browser,origin) {
         }
       }
       await clickRoute('documents');
-      await page.waitForSelector('.doc-welcome,.doc-saved');
-      assert.equal(Boolean(await page.$('.doc-list header button')),role!=='viewer');
+      await page.waitForSelector('main[data-page=documents] .record-sample,.doc-saved');
+      assert.equal(Boolean(await page.$('[data-route="documents/new"]')),role!=='viewer');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+' '+role+' documents');
       if (role==='member') {
-        await page.click('.doc-list [data-route="documents/new"]');
+        await page.click('[data-route="documents/new"]');
         const title='#document-editor [name=title]';
         await page.waitForSelector(title);
         await page.waitForFunction(()=>location.hash==='#documents/new' && !document.querySelector('.doc-saved') && document.querySelector('#document-editor'));

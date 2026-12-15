@@ -17,6 +17,7 @@ export async function checkSkills(a,origin) {
   });
   await a.setViewport({width:1366,height:900});
   await a.goto(origin+'/?studio=main#skills');
+  await a.waitForSelector('.first-record [data-route="skills/new"]');
   await go('[data-route="skills/plan"]');
   await a.waitForSelector('#skill-editor',{timeout:5000});
   await a.focus('#skill-editor [name=name]');

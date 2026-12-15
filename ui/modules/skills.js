@@ -1,6 +1,6 @@
 import { aiRequest } from '../core/agents.js';
 import { personalCatalog } from '../core/connections.js';
-import { esc,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
 import { navigate,render } from '../core/navigation.js';
 import { canWork } from '../core/studio-access.js';
 import { previewRun } from './skill-review.js';
@@ -17,6 +17,14 @@ const cards=items=>`<div class="skill-cards">${items.map(s=>`<button type="butto
 
 function library({versions,templates}) {
   const mine=[...new Map([...versions].reverse().map(v=>[v.id,v])).values()].reverse();
+  if (!mine.length && !templates.length) return firstRecord({
+    title:'Создай первый навык',
+    description:'Сохрани инструкцию для агента и проверь её на примере. Начни с чистого листа или выбери шаблон ниже.',
+    controls:`<div class="actions"><button type="button" class="button primary" data-route="skills/new">Создать навык</button>
+      ${routeLink('Подключения','profile/connections')}${routeLink('Агенты','profile/agents')}</div>`,
+    example:'Проверка формы заявки',
+    details:[['На входе','Описание формы'],['Результат','Список проверок']],
+  })+'<h3>Начать с шаблона</h3>'+cards(presets);
   return `<div class="skill-intro"><div><h2>От инструкции до результата</h2>
     <p>Выбери агента и документы, затем проверь запрос на примере.</p>
     ${routeLink('01 · Подключения','profile/connections')}&emsp;${routeLink('02 · Агенты','profile/agents')}&emsp;03 · Проба навыка</div>

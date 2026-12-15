@@ -1,4 +1,5 @@
 .skill-space { max-width:1100px; margin:auto }
+.skill-space:has(> .first-record) { max-width:none }
 .skill-space,.skill-stack,.skill-review section,.skill-review article { display:grid; min-width:0; gap:12px; align-content:start; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr) }
 .skill-space [hidden],.skill-stack [hidden] { display:none!important }
 .skill-space h3,.skill-space h2 { margin:0 }

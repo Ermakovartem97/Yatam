@@ -53,7 +53,9 @@ export async function checkUsability(browser,origin) {
     const studio=origin+'/?studio='+ids[1];
     await page.waitForSelector('#nav [data-route="tasks"]');
     await reach(page,'#nav [data-route="tasks"]','Enter');
-    await reach(page,'.lane-add','Enter');
+    await page.waitForSelector('.first-record [data-route="tasks/board"]');
+    assert.ok(await page.$('[data-action="tasks:csv"]'));
+    await reach(page,'.first-record [data-action=task]','Enter');
     await reach(page,'dialog textarea[name=title]');
     await page.keyboard.type('Согласовать макет с клиентом');
     await reach(page,'dialog #edit-form button[type=submit]:enabled','Enter');

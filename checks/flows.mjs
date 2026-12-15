@@ -15,7 +15,7 @@ export async function checkFlows(a,origin) {
   };
   await a.setViewport({width:1320,height:840});
   await a.goto(origin+'/?studio=main#flows');
-  await go('[data-route="flows/week"]');
+  await go('.first-record [data-route="flows/week"]');
   await a.waitForSelector('#flow-editor');
   await a.focus('#flow-editor [name=project]');
   await a.keyboard.press('Tab');

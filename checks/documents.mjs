@@ -9,7 +9,8 @@ export async function checkDocuments(a,b,origin) {
   };
   const saved=version=>a.waitForFunction(n=>document.querySelector('#document-editor [role=status]')?.textContent.startsWith('Версия '+n),{},version);
   await a.goto(origin+'/?studio=main#documents');
-  await go('.doc-welcome button');
+  await a.waitForSelector('.first-record [data-route="documents/team"]');
+  await go('.first-record [data-route="documents/new"]');
   await a.waitForSelector(title);
   assert.ok(await a.$eval(title,n=>n===document.activeElement));
   await a.type(title,'План выпуска');

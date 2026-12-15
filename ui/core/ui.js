@@ -45,10 +45,10 @@ function button(text, action, extra = '', kind = '') {
 
 function empty(text) { return `<p class="empty">${esc(text)}</p>`; }
 
-export function firstRecord({title,description,label,action,example,details}) {
+export function firstRecord({title,description,label,action,example,details,controls}) {
   return `<section class="first-record">
     <div><h2>${esc(title)}</h2><p class="sub">${esc(description)}</p>
-      ${action ? button(label,action,'','primary') : '<p class="meta">У тебя доступ на просмотр. Добавить запись может участник с правом редактирования.</p>'}
+      ${controls || (action ? button(label,action,'','primary') : '<p class="meta">У тебя доступ на просмотр. Добавить запись может участник с правом редактирования.</p>')}
     </div>
     <aside class="record-sample"><span>Пример</span><strong>${esc(example)}</strong>
       <dl>${details.map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>

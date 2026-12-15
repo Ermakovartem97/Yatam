@@ -3,7 +3,7 @@ import { studioAccess } from '../core/studio-access.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data } from '../core/store.js';
 import { navigate,render } from '../core/navigation.js';
-import { esc,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
 
 const templates={
   week:['Итоги недели','Задачи, которые создали, изменили или обсудили за семь дней.'],
@@ -50,6 +50,15 @@ function item(r) {
 }
 
 function library(result) {
+  if (!result.items.length && !result.drafts.length) return firstRecord({
+    title:'Настрой первый сценарий',
+    description:'Выбери событие или расписание. Yatam подготовит черновик, а ты решишь, что опубликовать.',
+    controls:'<button type="button" class="button primary" data-route="flows/week">Настроить итоги недели</button>',
+    example:'Итоги недели',
+    details:[['Когда','По пятницам'],['Результат','Черновик сводки']],
+  })+`<p class="meta">${result.cron?'Ежедневная проверка · '+zone:'События проверяются, пока открыта студия.'}</p>
+    <h3>Другие сценарии</h3>${picks(['silent','reply','steps'])}`;
+
   return `<div class="skill-intro"><div><h2>Работа по правилам</h2>
     <p>Выбери событие и команду. Результат останется черновиком до твоего решения.</p>
     ${result.cron?'Ежедневная проверка · '+zone:'Проверка, пока у тебя открыта студия. Для работы без браузера нужен CRON_SECRET на Vercel.'}</div>

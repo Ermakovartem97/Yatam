@@ -1,6 +1,6 @@
 import { bindDiscussion } from './skill-review.js';
 import { isModuleEnabled } from '../core/modules.js';
-import { button,dialog,esc,heading, skeleton } from '../core/ui.js';
+import { button,dialog,esc,firstRecord,heading, skeleton } from '../core/ui.js';
 import { data,persist,report } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
@@ -48,11 +48,13 @@ function tree(items,id) {
 }
 
 function welcome() {
-  return `<div class="doc-welcome"><div>${icon}<h2>Знания студии</h2>
-    <p class="sub">Собирай решения, инструкции и планы. Личный документ видишь только ты. Для команды можно опубликовать отдельную копию.</p>
-    ${canWork()?docButton('Создать личный документ','new','primary'):'<p class="meta">У тебя доступ на просмотр. Попроси участника с правом редактирования добавить документ.</p>'}
-    </div><aside class="record-sample"><span>Пример</span><strong>Перед запуском сайта</strong>
-    <div class="doc-preview">${preview('- [x] Согласовать макет\n- [ ] Проверить форму заявки\n- [ ] Подключить аналитику')}</div></aside></div>`;
+  return firstRecord({
+    title:'Здесь будут документы студии',
+    description:'Храни инструкции, планы и решения. Личный документ видишь только ты, общий доступен команде.',
+    controls:canWork() && `<div class="actions">${docButton('Создать личный документ','new','primary')}${docButton('Создать общий','team')}</div>`,
+    example:'Перед запуском сайта',
+    details:[['Папка','Запуск'],['Чек-лист','Проверить форму заявки']],
+  });
 }
 
 function links(id) {
@@ -235,7 +237,7 @@ async function mount(root,id) {
         } catch (error) { if (root.isConnected) report(error); }
       },220);
     };
-    if (!id || creating && !canWork()) { panel.innerHTML=welcome(); return; }
+    if (!id || creating && !canWork()) { root.outerHTML=welcome(); return; }
     const result=creating?{document:{personal:id==='new',title:'',body:'',folder:''},history:[]}:
       await request('&id='+encodeURIComponent(id));
     if (!root.isConnected) return;

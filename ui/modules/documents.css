@@ -20,10 +20,6 @@
 .doc-list details details details { margin-left:0; border:0; padding:0 }
 .doc-paper { min-width:0; padding:clamp(16px,3vw,40px); overflow-wrap:anywhere }
 .doc-paper > * { max-width:860px; margin-inline:auto }
-.doc-welcome { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:32px; min-height:360px; padding:32px; border-radius:12px; background:radial-gradient(ellipse at 87% 45%,var(--lav),transparent 65%) }
-.doc-welcome svg { color:var(--purple); width:32px; height:32px; margin-bottom:12px }
-.doc-welcome h2 { font-size:1.45rem; letter-spacing:-.03em }
-.doc-welcome .sub { margin:8px 0 20px; line-height:1.6 }
 .doc-head { flex-wrap:wrap; margin-bottom:20px }
 .doc-scope { color:var(--purple); font-size:.81rem; font-weight:600 }
 .doc-head .meta { flex:1; min-width:104px; font-size:.76rem }
@@ -49,9 +45,6 @@
 .doc-relations .text-btn { display:block; padding:8px 0; white-space:normal; text-align:left }
 .doc-relations .record-links .button { white-space:normal; text-align:left; min-width:0; overflow-wrap:anywhere }
 .doc-relations select { flex:1; min-width:120px }
-@media(max-width:1100px) {
-  .doc-welcome { grid-template-columns:1fr; padding:12px; gap:16px }
-}
 @media(max-width:800px) {
   .documents { grid-template-columns:minmax(0,1fr) }
   .doc-nav { border:0; border-bottom:1px solid var(--line); border-radius:12px 12px 0 0; padding:12px }
@@ -59,6 +52,5 @@
   .doc-list header { margin-top:4px }
   .doc-list .meta { padding:4px 0 }
   .doc-paper { padding:16px }
-  .doc-welcome { padding:4px }
   .doc-tools button { padding:8px 4px; font-size:.76rem }
 }

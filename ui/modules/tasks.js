@@ -4,7 +4,7 @@ import { bindPlanJournal, journalPanel } from '../core/plan-tools.js';
 import { parseTasks } from './task-csv.js';
 import { assistantPanel, bindAssistant } from '../core/assistant.js';
 import { data, lookup, persist, report, saving } from '../core/store.js';
-import { badge, button, dialog, dueText, empty, esc, field, heading, localToday, main, options, uid } from '../core/ui.js';
+import { badge, button, dialog, dueText, empty, esc, field, firstRecord, heading, localToday, main, options, uid } from '../core/ui.js';
 import { projectOptions, projectTitle } from './projects.js';
 import { viewState } from '../workspace/state.js';
 import { render } from '../core/navigation.js';
@@ -121,7 +121,18 @@ function openTaskImport() {
   dialog.showModal();
 }
 
-function tasksPage() {
+function tasksPage(_,current) {
+  if (!data.tasks.length && current.id!=='board') {
+    const csv=canWork()?button('Импорт CSV','tasks:csv','','quiet'):'';
+    return heading('Задачи','',csv)+firstRecord({
+      title:'Здесь будут задачи студии',
+      description:'Добавь задачу, назначь исполнителя и укажи срок. На доске можно менять статус перетаскиванием.',
+      controls:`<div class="actions">${canWork()?button('Создать задачу','task','','primary'):''}
+        <button type="button" class="button" data-route="tasks/board">Открыть доску</button></div>`,
+      example:'Проверить форму заявки',
+      details:[['Статус',openColumn().title],['Срок','Сегодня']],
+    });
+  }
   if (viewState.taskFilter && !lookup('projects',viewState.taskFilter)) viewState.taskFilter='';
   return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('＋ Задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
 }

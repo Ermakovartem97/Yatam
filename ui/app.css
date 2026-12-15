@@ -228,6 +228,9 @@ body:has(.first-record) .top-actions [data-action=quick]:hover { color: var(--in
 .record-sample dt { color: var(--muted) }
 .record-sample dd { color: var(--subtle); text-align: right; font-variant-numeric: tabular-nums }
 @media(max-width:920px) { .first-record { grid-template-columns: minmax(0,1fr); gap: 20px } }
+.first-record .actions { gap:8px 12px }
+.first-record .button { max-width:100%; white-space:normal }
+.record-sample { min-width:0; overflow-wrap:anywhere }
 .first-record h2 { font-size: 1.3rem }
 .first-record .sub { max-width: 48ch; margin-bottom: 16px }
 .home-finance { background: linear-gradient(130deg,var(--surface) 44%,var(--lav)); border-color: var(--line-strong) }
