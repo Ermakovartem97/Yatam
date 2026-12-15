@@ -1,11 +1,9 @@
 import { hiddenOverview, overviewLayout, saveProfile } from '../core/profile.js';
 import { render } from '../core/navigation.js';
-import { options } from '../core/ui.js';
 import { isModuleEnabled } from '../core/modules.js';
 
 const names={tasks:'Мой день',inbox:'Внимание',projects:'Проекты',finance:'Финансы',ideas:'Идеи'};
-const widths={0:'Авто',4:'Треть',6:'Половина',8:'Две трети',12:'Вся строка'};
-const heights={0:'По содержимому',240:'240 px',360:'360 px',480:'480 px'};
+const widths=[4,6,8,12],heights=[240,360,480];
 
 export function overviewBlocks(reset=false) {
   const saved=reset?[]:overviewLayout();
@@ -39,18 +37,17 @@ export function customize(root,grid) {
   const form=document.createElement('form');
   form.className='overview-settings card';
   form.innerHTML=`<div class="layout-bar"><h1>Мой обзор</h1>
-      <div class="actions"><button type="button" class="text-btn" data-default>Сбросить</button>
-      <button type="button" class="button" data-cancel>Отмена</button>
-      <button class="button primary" type="submit">Сохранить</button></div></div>
-    <p class="meta">Перетащи блок за заголовок. Меняй размер за правый нижний угол.</p>
-    <div class="layout-choices">${enabled().map(({id,hidden})=>
-      `<label><input type="checkbox" value="${id}" ${hidden?'':'checked'}>${names[id]}</label>`).join('')}</div>
-    <div class="layout-fields">
-      <strong data-selected></strong>
-      <label>Позиция<select name="position"></select></label>
-      <label>Ширина<select name="width">${options(widths,'0')}</select></label>
-      <label>Высота<select name="height">${options(heights,'0')}</select></label>
+      <button type="button" class="button" aria-expanded="false" aria-controls="layout-choices">Виджеты</button>
+      <button type="button" class="text-btn" data-cancel>Отмена</button>
+      <button class="button primary" type="submit">Сохранить</button></div>
+    <div id="layout-choices" hidden>
+      <div class="layout-choices">${enabled().map(({id,hidden})=>
+        `<label><input type="checkbox" value="${id}" ${hidden?'':'checked'}>${names[id]}</label>`).join('')}
+        <button type="button" class="text-btn" data-default>Сбросить</button>
+      </div>
+      <p class="meta" id="layout-help">Перетаскивай за заголовок, меняй размер за нижний правый угол. С клавиатуры используй стрелки для перемещения, Shift со стрелками для размера и Home для авторазмера.</p>
     </div>
+    <span class="sr-only" role="status"></span>
     <p role="alert" class="dialog-error" hidden></p>`;
   root.querySelector('.studio-heading').replaceWith(form);
   grid.classList.add('layout-editing');
@@ -60,10 +57,15 @@ export function customize(root,grid) {
     const id=tile.dataset.block;
     tiles.set(id,tile);
     tile.firstElementChild.inert=true;
-    tile.insertAdjacentHTML('beforeend',`<button type="button" data-grip aria-label="Настроить блок «${names[id]}»"></button><span data-resize aria-hidden="true"></span>`);
+    tile.insertAdjacentHTML('beforeend',`<button type="button" data-grip aria-describedby="layout-help" aria-label="Настроить блок «${names[id]}»"></button><span data-resize aria-hidden="true"></span>`);
   }
-  const fields=form.querySelector('.layout-fields');
-  const {position,width,height}=form.elements;
+  const toggle=form.querySelector('[aria-controls]');
+  const choices=form.querySelector('#layout-choices');
+  toggle.onclick=()=>{
+    choices.hidden=!choices.hidden;
+    toggle.setAttribute('aria-expanded',String(!choices.hidden));
+  };
+  if (!selected) toggle.click();
   const block=id=>items.find(item=>item.id===id);
   function draw() {
     const list=shown();
@@ -76,12 +78,6 @@ export function customize(root,grid) {
       tile.style.cssText=gridStyle(item,list);
       tile.querySelector('[data-grip]').setAttribute('aria-pressed',String(item===selected));
     });
-    fields.hidden=!selected;
-    if (!selected) return;
-    fields.querySelector('[data-selected]').textContent=names[selected.id];
-    position.innerHTML=list.map((item,i)=>`<option value="${item.id}" ${item===selected?'selected':''}>${i+1}</option>`).join('');
-    width.value=selected.width;
-    height.value=selected.height;
   }
   function move(target) {
     const index=items.indexOf(target);
@@ -89,12 +85,9 @@ export function customize(root,grid) {
     items.splice(index,0,selected);
   }
   form.onchange=({target})=>{
-    if (target.type==='checkbox') {
-      const item=block(target.value);
-      item.hidden=!target.checked;
-      if (target.checked) selected=item;
-    } else if (target===position) move(block(position.value));
-    else if (target===width || target===height) selected[target.name]=Number(target.value);
+    const item=block(target.value);
+    item.hidden=!target.checked;
+    if (target.checked) selected=item;
     draw();
   };
   form.querySelector('[data-default]').onclick=()=>{
@@ -107,6 +100,31 @@ export function customize(root,grid) {
     if (!tile) return;
     selected=block(tile.dataset.block);
     draw();
+  };
+  grid.onkeydown=event=>{
+    const {target,key,shiftKey}=event;
+    if (!target.matches('[data-grip]') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(key)) return;
+    event.preventDefault();
+    selected=block(target.parentElement.dataset.block);
+    const list=shown();
+    const step=key==='ArrowLeft' || key==='ArrowUp'?-1:1;
+    if (key==='Home') selected.width=selected.height=0;
+    else if (!shiftKey) {
+      const other=list[list.indexOf(selected)+step];
+      if (other) move(other);
+    } else if (key==='ArrowLeft' || key==='ArrowRight') {
+      const current=span(selected,list);
+      selected.width=widths[widths.indexOf(current)+step] ?? selected.width;
+    } else {
+      const current=target.parentElement.offsetHeight;
+      const next=step>0?heights.find(h=>h>current):heights.findLast(h=>h<current);
+      selected.height=next ?? selected.height;
+    }
+    draw();
+    target.focus();
+    target.scrollIntoView({block:'nearest'});
+    form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${span(selected,list)} из 12, высота ${selected.height || 'авто'}`;
   };
   grid.onpointerdown=event=>{
     const tile=event.target.closest('[data-block]');
@@ -133,8 +151,8 @@ export function customize(root,grid) {
       }
       const dx=e.clientX-event.clientX,dy=e.clientY-event.clientY+window.scrollY-startScroll;
       if (resize) {
-        const w=nearest([4,6,8,12],start+(matchMedia('(max-width:900px)').matches?0:dx*12/grid.clientWidth));
-        const h=nearest([240,360,480],startHeight+dy);
+        const w=nearest(widths,start+(matchMedia('(max-width:900px)').matches?0:dx*12/grid.clientWidth));
+        const h=nearest(heights,startHeight+dy);
         const nextWidth=w===start?original.width:w;
         const nextHeight=Math.abs(dy)<8?original.height:h;
         if (selected.width===nextWidth && selected.height===nextHeight) return;
