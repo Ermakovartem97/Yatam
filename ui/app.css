@@ -197,8 +197,6 @@ textarea { min-height: 75px; resize: vertical }
 .task-toggle:is(:hover,:focus-visible) { background: var(--lav) }
 .task-toggle:is(:hover,:focus-visible)::before { content: '✓' }
 .demo-strip { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; padding: 5px 10px; margin-bottom: 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--rail); color: var(--muted); font-size: .81rem }
-.home-workspace { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
-.home-workspace > :last-child:nth-child(odd) { grid-column: 1/-1 }
 .home-workspace .card-head { flex-wrap: wrap; gap: 4px 12px }
 .home-workspace .row-link { line-height: 1.4 }
 .home-workspace .list-row { padding-block: 10px }
@@ -780,7 +778,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 @media(max-width:1190px) { .service-grid { grid-template-columns: 1fr } }
 @media(max-width:875px) {
   :root { --rail-width: 150px }
-  .grid-home,.detail-grid,.home-workspace { grid-template-columns: 1fr }
+  .grid-home,.detail-grid { grid-template-columns: 1fr }
   .kpis { grid-template-columns: repeat(2,minmax(0,1fr)) }
   #save-status { display: none }
   .profile-layout { grid-template-columns: 120px minmax(0,1fr); gap: 13px }

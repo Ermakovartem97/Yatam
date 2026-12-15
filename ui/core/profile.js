@@ -50,6 +50,7 @@ export function homePage(modules) {
 
 export const searchShortcutEnabled = () => profile.searchShortcut;
 
+export const overviewLayout = () => profile.overviewLayout ?? [];
 export const hiddenOverview = () => profile.hiddenOverview ?? [];
 export const personalWidgets = () => [...profile.widgets];
 

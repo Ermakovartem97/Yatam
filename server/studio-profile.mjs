@@ -10,6 +10,14 @@ function validAvatarPhoto(value) {
     : signature.startsWith('\xff\xd8\xff');
 }
 
+const overviewIds=['tasks','inbox','finance','projects','ideas'];
+function validLayout(items) {
+  return Array.isArray(items) && items.length<=overviewIds.length &&
+    items.every(item=>item && Object.keys(item).length===3 && overviewIds.includes(item.id) &&
+      [0,4,6,8,12].includes(item.width) && [0,240,360,480].includes(item.height)) &&
+    new Set(items.map(item=>item.id)).size===items.length;
+}
+
 export async function personalProfile(request, db, userId, github) {
   if (request.method === 'GET') {
     const row = await db.prepare('SELECT revision, payload FROM personal_profiles WHERE user_id = ?').bind(userId).first();
@@ -32,12 +40,13 @@ export async function personalProfile(request, db, userId, github) {
       !validAvatarPhoto(profile.avatarPhoto) || (profile.avatar==='photo' && !profile.avatarPhoto) ||
       (profile.hiddenOverview!==undefined && (!Array.isArray(profile.hiddenOverview) || profile.hiddenOverview.length>5 ||
         !profile.hiddenOverview.every(id=>['tasks','inbox','finance','projects','ideas'].includes(id)))) ||
+      (profile.overviewLayout!==undefined && !validLayout(profile.overviewLayout)) ||
       (profile.widgets!==undefined && (!Array.isArray(profile.widgets) || profile.widgets.length>8 ||
         new Set(profile.widgets).size!==profile.widgets.length || !profile.widgets.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]{0,31}$/.test(id))))) {
     return json({ message: 'Проверь поля и настройки профиля.' }, 400);
   }
-  const {name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
-  const saved = {name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
+  const {name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
+  const saved = {name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
   const payload = JSON.stringify(saved);
   const result = revision === 0
     ? await db.prepare('INSERT OR IGNORE INTO personal_profiles VALUES (?, 1, ?)').bind(userId,payload).run()

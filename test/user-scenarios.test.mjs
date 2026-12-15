@@ -152,9 +152,14 @@ const scenarios=[
     assert.equal((await workspace('stranger')).status,403);
   }],
   ['19. Сохранить личные настройки независимо от выбранной студии',async({call,workspace})=>{
-    const save=await call('/api/profile','member',{profile:savedProfile,revision:0});
+    const item={id:'inbox',width:6,height:360};
+    const profile={...savedProfile,overviewLayout:[item],hiddenOverview:['ideas']};
+    for (const overviewLayout of [[item,item],[{...item,id:'unknown'}],[{...item,width:-1}],[{...item,height:'auto'}]]) {
+      assert.equal((await call('/api/profile','member',{profile:{...profile,overviewLayout},revision:0})).status,400);
+    }
+    const save=await call('/api/profile','member',{profile,revision:0});
     assert.equal(save.status,200);
-    assert.deepEqual((await (await call('/api/profile?studio=main','member')).json()).profile,savedProfile);
+    assert.deepEqual((await (await call('/api/profile?studio=main','member')).json()).profile,profile);
     assert.equal((await (await call('/api/profile','viewer')).json()).profile,null);
     assert.deepEqual(await (await workspace('member')).json(),{revision:0,data:null});
   }],
