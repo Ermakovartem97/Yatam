@@ -10,7 +10,6 @@ import { viewState } from '../workspace/state.js';
 import { closeBoardPanel } from '../workspace/actions.js';
 import { canManageStudio, canWork, lockStudioForm, studioAccess } from './studio-access.js';
 import { currentStudio, selectedStudioId, studioStartScreen } from './studio-directory.js';
-import { moduleLinksPage } from './relation-panel.js';
 import { invitationScreen } from './invitations.js';
 import { isEmptyStudio, studioSetupScreen } from './studio-setup.js';
 
@@ -19,6 +18,7 @@ const studioHome = modules => selectedStudioId && canManageStudio() && isEmptySt
 export function route() {
   if (studioAccess.archived && studioAccess.role==='creator') return {page:'profile'};
   const [page,id,requested] = location.hash.slice(1).split('/');
+  if (page==='module-settings') return {page:'profile',id:'modules'};
   const tab=page==='project' && requested ? (Object.hasOwn(projectSections(),requested)?requested:'map') : undefined;
   return {page:page || studioHome(enabledModules()),id,tab,fromSetup:page==='profile' && requested==='setup'};
 }
@@ -61,13 +61,13 @@ export function moduleSubmit(form) {
 export function refreshRail() {
   const enabled=data && !studioAccess.archived ? enabledModules() : [];
   const current=route();
-  const active=findModule(current.page==='module-settings'?current.id:current.page);
+  const active=findModule(current.page);
   $('.brand').dataset.route=selectedStudioId ? studioHome(enabled) : 'start';
   renderProfileRail(current.page==='profile',Boolean(data && enabled.length));
   const crumb=$('#crumb .crumb-root');
   if (crumb) crumb.textContent=studioAccess.name || currentStudio()?.name || 'Студия';
   $('.widget-strip').hidden=!studioAccess.role || studioAccess.archived;
-  $('[data-action="quick"]').hidden=current.page==='module-settings' || !canWork() || !data || !enabled.some(item=>item.create);
+  $('[data-action="quick"]').hidden=!canWork() || !data || !enabled.some(item=>item.create);
   const nav=$('#nav');
   const focused=nav.contains(document.activeElement) && document.activeElement.dataset.route;
   syncBell(enabled.some(item=>item.id==='inbox') && !['start','invite'].includes(current.page) ? selectedStudioId : '');
@@ -89,7 +89,6 @@ export function render() {
   const profileActive=current.page==='profile';
   const directory=!profileActive && (['start','invite'].includes(current.page) || !selectedStudioId);
   const setup=current.page==='setup' && Boolean(selectedStudioId && data && canManageStudio());
-  const linksModule=current.page==='module-settings' && findModule(current.id);
   const active=data && !profileActive ? module ? enabled.includes(module) ? module : undefined : enabled[0] : undefined;
   const mapScroll=$('.service-map')?.scrollLeft || 0;
   const restoreBoard=changeBoard(current,data && enabled.some(item=>item.id==='tasks') && !studioAccess.archived);
@@ -98,7 +97,7 @@ export function render() {
   if (setup && !location.hash) history.replaceState(null,'','#setup');
   document.documentElement.classList.toggle('studio-onboarding',directory);
   const title=setup ? 'Начало работы' : profileActive ? 'Личный кабинет' :
-    linksModule?.title || active?.routeTitle?.(current) || module?.title || active?.title || 'Пространство';
+    active?.routeTitle?.(current) || module?.title || active?.title || 'Пространство';
   $('#crumb').innerHTML=directory?`<button class="studio-onboarding-brand" type="button" data-studio-directory>
     <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Yatam</button>`:
     `<span class="crumb-root">${esc(studioAccess.name || currentStudio()?.name || 'Студия')}</span><span class="crumb-separator" aria-hidden="true">/</span><strong>${esc(title)}</strong>`;
@@ -115,8 +114,6 @@ export function render() {
       project:data.projects[0],projectsEnabled:enabled.some(item=>item.id==='projects'),
       hosted:document.documentElement.dataset.hosting==='vercel',home:homePage(enabled),
     })
-    : current.page==='module-settings' ? canManageStudio() && linksModule?.records
-      ? moduleLinksPage(linksModule) : heading('Настройки модуля','Управление связями доступно создателю и администратору.')
     : active ? active.render(contextFor(active),current)
     : module ? heading(module.title,'Модуль выключен в настройках этой студии.',
       canManageStudio()?'<button type="button" class="button" data-route="profile/modules">Настроить модули</button>':'')
@@ -133,6 +130,7 @@ export function render() {
 
   const connections=main.querySelector('#profile-connections:not([hidden])');
   if (connections) void loadConnections(connections);
+  main.querySelector('#profile-agents:not([hidden]) [data-agents]')?.dispatchEvent(new Event('panel-open',{bubbles:true}));
   if (data && !profileActive && !setup) for (const item of enabled) item.afterRender?.(main,current);
   main.querySelectorAll('form').forEach(lockStudioForm);
   if (current.page==='start' && current.id==='join') $('#studio-invite-link')?.focus();

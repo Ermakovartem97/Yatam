@@ -1,6 +1,11 @@
 import { esc } from './ui.js';
 
 const symbols=new Map([
+  ['details','M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'],
+  ['team','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20a7 6 0 0 1 14 0M16 4a4 4 0 0 1 0 8m2 3a6 6 0 0 1 4 5'],
+  ['agents','M12 3v4M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M9 12v3m6-3v3'],
+  ['palette','M12 3a9 9 0 1 0 0 18c5 0-1-6 4-6h2c5 0 4-12-6-12M7 11h1m3-4h1m4 2h1'],
+  ['plug','M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4'],
   ['inbox','M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8M10 20a2.5 2.5 0 0 0 4 0'],
   ['overview','M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z'],
   ['projects','M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h18'],

@@ -1,6 +1,6 @@
 import { data as workspace } from './store.js';
-import { personalCatalog } from './connections.js';
-import { button, disclosure, esc, options } from './ui.js';
+import { personalCatalog, visibleProvider } from './connections.js';
+import { button, esc, options } from './ui.js';
 import { studioEndpoint } from './studio-directory.js';
 
 export async function aiRequest(view,body) {
@@ -13,10 +13,10 @@ export async function aiRequest(view,body) {
 
 export function agentsPanel(personal=false) {
   const title=personal?'Мои агенты':'ИИ-агенты';
-  const description=personal?'Свой ключ · доступ только тебе или выбранным коллегам':'Персоны, подключения и доступ к запуску';
-  return `<section class="studio-team-section">${disclosure(title,`
+  return `<section class="studio-team-section" data-agents="${personal?'personal':'studio'}" ${personal?'':'data-team-pane="agents" hidden'}>
+    <h2>${title}</h2>
     <div data-agent-list></div><div data-agent-editor></div>
-    <p role="status" class="meta"></p>`,{attributes:personal?'data-agents="personal"':'data-agents="studio"',description})}</section>`;
+    <p role="status" class="meta"></p></section>`;
 }
 
 function accessLevel(agent) {
@@ -61,7 +61,7 @@ function bindModels(form,agent,saved) {
 
 function editor(agent,{connections,providers,canSchedule},people,saved) {
   const personal=agent.personal;
-  const choices=personal ? Object.fromEntries(providers.map(p=>[p,p+(saved.some(c=>c.provider===p)?' · подключён':'')])) :
+  const choices=personal ? Object.fromEntries(providers.filter(p=>visibleProvider(p) || p===agent.connection).map(p=>[p,p+(saved.some(c=>c.provider===p)?' · подключён':'')])) :
     Object.fromEntries(connections.map(c=>[c.alias,c.alias+' · '+c.provider+' / '+c.model]));
   const alias=agent.connection || (personal?saved[0]?.provider || 'OpenRouter':connections[0]?.alias || 'default');
   if (!Object.hasOwn(choices,alias)) choices[alias]=alias+' · нет подключения';
@@ -96,19 +96,18 @@ function editor(agent,{connections,providers,canSchedule},people,saved) {
 }
 
 function controls({policy,runs},personal) {
-  const limits=!personal && policy?disclosure('Расходы студии',`
+  const limits=!personal && policy?`<section class="agent-section"><h3>Лимиты студии</h3><p class="meta">${policy.hourly} в час · расписание ${policy.automatic?'разрешено':'остановлено'}</p>
     <div class="agent-budget">
       <label>Запусков API в час<input data-budget type="number" min="0" max="30" value="${policy.hourly}"></label>
       <label><input data-auto type="checkbox" ${policy.automatic?'checked':''}> Разрешить запуск по расписанию</label>
       <p class="meta">0 отключает общий API. Учитываем и неудачные попытки. Денежный лимит задай у провайдера.</p>
       ${button('Сохранить лимит','','data-policy')}
-    </div>`,{description:policy.hourly+' в час · расписание '+(policy.automatic?'разрешено':'остановлено')}):'';
-  return limits+disclosure('Журнал API',`<div class="usage-filters">
+    </div></section>`:'';
+  return limits+(runs.length?`<section class="agent-section"><h3>Журнал API</h3><div class="usage-filters">
     <select data-usage-project aria-label="Проект">${options(Object.fromEntries((workspace?.projects || []).filter(p=>runs.some(r=>r.project===p.id)).map(p=>[p.id,p.name])),null,'Все проекты')}</select>
     <select data-usage-period aria-label="Период"><option value="30">30 дней</option><option value="7">7 дней</option><option value="1">За сутки</option></select>
     <select data-usage-kind aria-label="Результат"><option value="">Все запуски</option><option value="errors">Ошибки</option></select>
-    </div><p data-usage-total class="meta"></p><div data-jobs></div>`,
-    {description:(personal?'Твой ключ':'Ключи студии')+' · за 30 дней'});
+    </div><p data-usage-total class="meta"></p><div data-jobs></div></section>`:'' );
 }
 
 function bindUsage(list,{runs,agents}) {
@@ -145,9 +144,9 @@ function usageRows(rows,agents) {
 }
 
 export function bindAgents(main) {
-  main.addEventListener('toggle',async event=>{
+  main.addEventListener('panel-open',async event=>{
     const panel=event.target;
-    if (!panel.matches('[data-agents][open]') || panel.dataset.loading || panel.querySelector('.agent-fields')) return;
+    if (!panel.matches('[data-agents]') || panel.dataset.loading || panel.querySelector('.agent-fields')) return;
     const personal=panel.dataset.agents==='personal';
     const list=panel.querySelector('[data-agent-list]');
     const form=panel.querySelector('[data-agent-editor]');
@@ -166,7 +165,9 @@ export function bindAgents(main) {
           <div class="meta">${(a.audience||[]).map(id=>esc(people.find(p=>p.id===id)?.name || (id===catalog.self?'Ты':'Нет доступа'))).join(', ')}</div></div>
           ${button('Изменить','','data-edit="'+a.id+'"','quiet')}</li>`).join('')}</ul>
           ${personal || connections.length?'':'<p class="meta">Подключений пока нет. Можно сохранить агента на паузе. Для запуска настрой AI_CONNECTIONS на сервере.</p>'}
-          ${button('Добавить агента','','data-edit=""')}
+          ${!agents.length?'<p class="agent-intro">Задай агенту роль и инструкции, затем выбери модель и реши, кто сможет поручать ему задачи.</p>':''}
+          <div class="actions">${button('Создать агента','','data-edit=""','primary')}
+          ${personal?'<button type="button" class="text-btn" data-route="profile/connections">Подключения</button>':''}</div>
           ${controls(catalog,personal)}`;
         bindUsage(list,catalog);
         const apply=list.querySelector('[data-policy]');
@@ -190,7 +191,7 @@ export function bindAgents(main) {
             status.textContent='Загружаем модели…';
             try {
               const data=await personalCatalog();
-              if (data.ready) saved=data.saved;
+              if (data.ready) saved=data.saved.filter(c=>visibleProvider(c.provider) || c.provider===agent.connection);
               status.textContent='';
             } catch (e) { status.textContent=errorText(e); return; }
           }

@@ -1,5 +1,5 @@
 import { railIcon } from './rail.js';
-import { button, esc } from './ui.js';
+import { esc } from './ui.js';
 import { installedModules } from './modules.js';
 import { canManageStudio, requestAccess, studioAccess } from './studio-access.js';
 
@@ -7,7 +7,7 @@ export function moduleSettingsPanel() {
   const modules=installedModules();
   return `<section class="studio-team-section module-settings">
     <h2>Модули студии</h2>
-    <p class="meta">Перетаскивай модули за ручку. Выключение скрывает модуль у всей команды, записи и связи сохраняются.</p>
+    <p class="meta">Перетаскивай модули за ручку. Выключение скрывает модуль у всей команды, данные сохраняются.</p>
     <p id="module-sort-help" class="sr-only">Пробел берёт модуль. Перемести стрелками вверх или вниз. Пробел сохраняет порядок, Escape отменяет.</p>
     <ol class="module-settings-list" aria-label="Порядок модулей">${modules.map(module=>{
       const active=!studioAccess.hiddenModules.includes(module.id);
@@ -16,7 +16,6 @@ export function moduleSettingsPanel() {
           aria-label="Переместить модуль «${esc(module.title)}»" aria-describedby="module-sort-help"><span aria-hidden="true">⠿</span></button>
         <span class="module-settings-icon" aria-hidden="true">${railIcon(module.id,module.icon)}</span>
         <label class="module-setting-name" for="module-visible-${esc(module.id)}">${esc(module.title)}</label>
-        ${module.records ? button('Связи','','data-route="module-settings/'+esc(module.id)+'" aria-label="Связи · '+esc(module.title)+'"','quiet module-row-links') : '<span></span>'}
         <input id="module-visible-${esc(module.id)}" class="module-switch" type="checkbox" role="switch" ${active?'checked':''} data-module-visible>
       </li>`;
     }).join('')}</ol>

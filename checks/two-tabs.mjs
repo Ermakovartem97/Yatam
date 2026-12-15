@@ -309,12 +309,10 @@ try {
   assert.deepEqual(updated.data.tasks.find(t=>t.id==='one').subtasks.map(s=>s.title),['Проверить пароль','Проверить перевод']);
   await a.setViewport({width:1280,height:900});
   await a.goto(origin+'/?studio=main#profile/team');
-  await a.waitForSelector('[data-agents=studio] > summary',{visible:true});
-  await a.focus('[data-agents=studio] > summary');
+  await a.waitForSelector('[data-team-tab=agents]',{visible:true});
+  await a.focus('[data-team-tab=agents]');
   await a.keyboard.press('Space');
   await a.waitForSelector('[data-policy]');
-  await a.focus('[data-agent-list]:has([data-policy]) .disclosure summary');
-  await a.keyboard.press('Space');
   await a.focus('[data-auto]');
   await a.keyboard.press('Space');
   await a.focus('[data-policy]');

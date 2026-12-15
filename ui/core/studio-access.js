@@ -1,6 +1,6 @@
 import { agentsPanel, bindAgents } from './agents.js';
 import { historyPanel, bindHistory } from './history.js';
-import { button, disclosure, esc, options } from './ui.js';
+import { button, esc, options } from './ui.js';
 import { confirmStudioPurge, openStudioDirectory, roleNames, selectedStudioLink, studioEndpoint, updateDirectoryStudio } from './studio-directory.js';
 import { teamInvitationsPanel } from './invitations.js';
 
@@ -60,12 +60,15 @@ export function teamPanel() {
     <div class="actions">${button('Все студии','','data-studio-directory','quiet')}${button('Восстановить студию','','data-team-action="restore"','primary')}</div>
     ${studioAccess.role==='creator'?`<div class="studio-team-purge">${button('Удалить безвозвратно','','data-team-action="purge"','quiet danger')}</div>`:''}
     <p class="studio-team-message" role="status" hidden></p></section>`;
-  return `<section class="studio-team-section"><h2>Значок и название студии</h2><div class="studio-team-name">
+  const tabs={members:'Участники',...(document.documentElement.dataset.hosting==='vercel'?{invite:'Приглашения'}:{}),agents:'Агенты',history:'История',studio:'Студия'};
+  return `<div class="team-tabs" role="group" aria-label="Управление командой">${Object.entries(tabs).map(([id,label])=>
+    `<button type="button" data-team-tab="${id}" aria-pressed="${id==='members'}">${label}</button>`).join('')}</div>
+  <section class="studio-team-section" data-team-pane="studio" hidden><h2>Значок и название студии</h2><div class="studio-team-name">
     <label><span class="sr-only">Значок студии</span><input data-team-icon maxlength="24" placeholder="${esc([...(studioAccess.name || '')][0]?.toUpperCase())}" value="${esc(studioAccess.icon)}" aria-describedby="studio-icon-help"></label>
     <label><span class="sr-only">Название студии</span><input type="text" data-team-name maxlength="80" value="${esc(studioAccess.name)}"></label>
     ${button('Сохранить','','data-team-action="rename"')}
-  </div><p class="meta" id="studio-icon-help">Введи эмодзи или букву. Очисти поле, чтобы вернуть первую букву названия.</p></section><section class="studio-team-section">
-    <div class="studio-team-heading"><h2>Участники студии</h2>${button('Скопировать ссылку','','data-team-action="copy"')}</div>
+  </div><p class="meta" id="studio-icon-help">Введи эмодзи или букву. Очисти поле, чтобы вернуть первую букву названия.</p></section><section class="studio-team-section" data-team-pane="members">
+    <div class="studio-team-heading"><h2>Участники студии</h2>${button('Ссылка на студию','','data-team-action="copy"')}</div>
     <p class="meta">${document.documentElement.dataset.hosting==='vercel'
       ? 'Выдай роль на email, с которым человек войдёт в Yatam. При входе через GitHub используется основной подтверждённый адрес.'
       : 'Выдай роль по email аккаунта. После входа эта студия появится в списке «По приглашению». Для текущего хостинга добавь тот же адрес в закрытый список доступа к сайту.'}</p>
@@ -78,24 +81,32 @@ export function teamPanel() {
       ${member.self || member.role==='creator' ? `<span class="pill">${roleNames[member.role]}</span>` :
         `<select data-team-member="${esc(member.email)}" aria-label="Роль · ${esc(member.guest?member.name || 'Гость':member.email)}">${options(assignable,member.role)}</select>
          ${button('Убрать доступ','',`data-team-action="revoke" data-email="${esc(member.email)}"`,'quiet')}`}</li>`).join('')}</ul>
-    ${disclosure('Что разрешает каждая роль',`<dl class="studio-role-guide">
+    <h3>Права доступа</h3><dl class="studio-role-guide">
       <div><dt>Создатель</dt><dd>Полный доступ, включая удаление и восстановление студии.</dd></div>
       <div><dt>Администратор</dt><dd>Работа с данными, управление людьми, разделами и настройками.</dd></div>
       <div><dt>Участник</dt><dd>Работа с задачами, идеями, проектами и финансами.</dd></div>
       <div><dt>Просмотр</dt><dd>Чтение данных и поиск.</dd></div>
-    </dl>`)}
+    </dl>
   </section>
   ${document.documentElement.dataset.hosting==='vercel'?teamInvitationsPanel():''}
   ${agentsPanel()}
   ${historyPanel()}
-  ${studioAccess.role==='creator'?`<section class="studio-team-section">${disclosure('Удалить студию',
-    `<p class="meta">Архивную студию можно восстановить из списка «Все студии».</p>
-    ${button('Перенести в архив','','data-team-action="archive"','danger')}`,
-    {description:'Данные и доступ участников будут скрыты',danger:true})}</section>`:''}
+  ${studioAccess.role==='creator'?`<section class="studio-team-section archive-zone" data-team-pane="studio" hidden><h2>Архив</h2><p class="meta">Архивную студию можно восстановить из списка «Все студии».</p>
+    ${button('Перенести в архив','','data-team-action="archive"','danger')}</section>`:''}
   <p class="studio-team-message" role="status" hidden></p>`;
 }
 
 export function bindStudioTeam(main,render) {
+  main.addEventListener('click',event=>{
+    const tab=event.target.closest('[data-team-tab]');
+    if (!tab) return;
+    const root=tab.closest('#profile-team');
+    for (const item of root.querySelectorAll('[data-team-tab]')) item.setAttribute('aria-pressed',String(item===tab));
+    for (const pane of root.querySelectorAll('[data-team-pane]')) {
+      pane.hidden=pane.dataset.teamPane!==tab.dataset.teamTab;
+      if (!pane.hidden) pane.dispatchEvent(new Event('panel-open',{bubbles:true}));
+    }
+  });
   bindHistory(main);
   bindAgents(main);
   let busy=false;
@@ -114,7 +125,8 @@ export function bindStudioTeam(main,render) {
       const current=document.querySelector('#profile-team');
       const message=current?.querySelector('.studio-team-message');
       if (message) { message.textContent='Изменения сохранены'; message.hidden=false; }
-      current?.querySelector('[data-team-email]')?.focus({preventScroll:true});
+      if (change.action==='rename') current?.querySelector('[data-team-tab=studio]')?.click();
+      current?.querySelector(change.action==='rename'?'[data-team-name]':'[data-team-email]')?.focus({preventScroll:true});
     } catch (error) {
       const message=panel.querySelector('.studio-team-message');
       message.textContent=error.message;
@@ -132,6 +144,7 @@ export function bindStudioTeam(main,render) {
     const control=event.target.closest('[data-team-action]');
     if (!control || !canManageStudio()) return;
     const action=control.dataset.teamAction;
+    if (action==='archive' && !confirm('Перенести студию в архив? Команда потеряет доступ до восстановления.')) return;
     if (action==='copy') {
       const message=control.closest('#profile-team').querySelector('.studio-team-message');
       try { await navigator.clipboard.writeText(selectedStudioLink()); message.textContent='Ссылка скопирована'; }

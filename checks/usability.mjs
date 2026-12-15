@@ -84,7 +84,7 @@ export async function checkUsability(browser,origin) {
     await page.waitForSelector(sync,{visible:true});
     assert.match(await page.$eval('[data-devices]',e=>e.innerText),/повтори попытку/);
     await reach(page,sync,'Enter');
-    await page.waitForSelector('[data-device-guide][open]');
+    await page.waitForSelector('[data-device-guide]:not([hidden])');
     assert.match(await page.$eval('[data-devices]',e=>e.innerText),/install.cmd/);
     for (const width of [360,1280]) {
       await page.setViewport({width,height:800});
@@ -216,9 +216,7 @@ export async function checkWelcome(browser,origin) {
     await page.click('.studio-onboarding-profile');
     await page.waitForSelector('[data-profile-panel=settings]',{visible:true});
     await page.click('[data-profile-panel=settings]');
-    await page.click('#profile-settings [data-import-studio]');
-    await page.waitForSelector('#backup-import',{visible:true});
-    await page.keyboard.press('Escape');
+    assert.equal(await page.$('[data-import-studio],.module-row-links'),null);
     directory=undefined;
     await page.evaluate(()=>localStorage.setItem('studio.last-workspace','main'));
     await page.goto(origin+'/?login=1');

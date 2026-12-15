@@ -15,8 +15,8 @@ export async function checkDesk(a,origin) {
   })).status);
   assert.equal(failed,502);
   await a.goto(origin+'/?studio=main#profile/team');
-  await go('[data-agents=studio] > summary');
-  await go('details:has(> .disclosure-body > .usage-filters) > summary');
+  await go('[data-team-tab=agents]');
+  await a.waitForSelector('[data-usage-kind]',{visible:true});
   await a.select('[data-usage-kind]','errors');
   await a.select('[data-usage-period]','1');
   await a.select('[data-usage-project]','project');
@@ -122,12 +122,14 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('dialog[data-assistant][open]');
   await a.keyboard.press('Escape');
   await a.goto(url+'#profile/team');
+  await go('[data-team-tab=studio]');
   await a.waitForSelector('[data-team-icon]',{visible:true});
   await a.focus('[data-team-icon]');
   await a.keyboard.sendCharacter('🌊');
   await go('[data-team-action=rename]');
   await a.waitForFunction(()=>document.querySelector('.studio-symbol').textContent==='🌊',{timeout:5000});
   await a.reload();
+  await go('[data-team-tab=studio]');
   await a.waitForSelector('[data-team-icon]',{visible:true});
   assert.equal(await a.$eval('[data-team-icon]',el=>el.value),'🌊');
   await a.goto(url+'#overview');

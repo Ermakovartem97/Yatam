@@ -1,4 +1,3 @@
-import { openBackup } from './backup.js';
 import { $, button, dialog, esc } from './ui.js';
 import { inviteInbox, loadInvitationInbox } from './invitations.js';
 import { studioLinkHash } from './studio-links.js';
@@ -232,7 +231,6 @@ export function bindStudioDirectory() {
       const input=library.querySelector('input');
       if (input) { input.value=''; filterLibrary(input); }
     }
-    if (event.target.closest('[data-import-studio]') && canLeaveStudio()) openBackup();
   });
   const picker=$('#studio-switcher');
   renderStudioSwitcher();

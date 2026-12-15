@@ -544,14 +544,7 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .profile-nav { display: grid; gap: 3px }
 .profile-nav-button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: .86rem; font-weight: 520; text-align: left }
 .profile-nav-button:hover,.profile-nav-button[aria-pressed=true] { border-color: var(--line); background: var(--raised); color: var(--ink) }
-.profile-nav-icon { position: relative; flex: none; width: 15px; height: 15px; color: var(--muted) }
-.profile-nav-icon::before,.profile-nav-icon::after { position: absolute; content: ''; border: 1px solid currentColor }
-.profile-nav-icon::before { width: 5px; height: 5px; left: 4px; top: 0; border-radius: 50% }
-.profile-nav-icon::after { width: 11px; height: 5px; left: 1px; bottom: 0; border-radius: 5px 5px 2px 2px }
-.profile-nav-icon.sliders::before { width: 13px; height: 5px; left: 1px; top: 3px; border-inline: 0; border-radius: 0; border-bottom-width: 1px }
-.profile-nav-icon.sliders::after { width: 3px; height: 3px; left: 4px; bottom: 3px; border-radius: 1px; background: var(--raised); box-shadow: 4px -6px 0 -1px currentColor }
-.profile-nav-icon.palette::before { width: 11px; height: 11px; left: 1px; top: 1px; border-radius: 4px }
-.profile-nav-icon.palette::after { width: 5px; height: 5px; left: 4px; top: 4px; bottom: auto; border-radius: 2px; background: currentColor }
+.profile-nav-button svg { width:16px; height:16px; flex:none }
 .profile-panel { min-width: 0; border: 1px solid var(--line); border-radius: 11px; background: var(--surface) }
 .profile-panel > h2 { padding: 17px 18px 13px }
 .profile-identity { display: flex; align-items: center; gap: 14px; min-height: 102px; padding: 15px; border: 1px solid color-mix(in srgb,var(--cover-color) 25%,var(--line)); border-radius: var(--radius); overflow-wrap: anywhere }
@@ -680,7 +673,6 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
   .disclosure[open] > .disclosure-body { animation: disclosure-reveal .18s ease-out both }
 }
 @keyframes disclosure-reveal { from { opacity: 0; transform: translateY(-3px) } to { opacity: 1; transform: translateY(0) } }
-.studio-team-section > .studio-member-list + .disclosure { margin-top: 10px }
 .studio-team-section select {
   padding-right: 28px;
   background: linear-gradient(45deg,transparent 41%,var(--muted) 43% 57%,transparent 59%) calc(100% - 15px) center/5px 8px no-repeat,
@@ -692,14 +684,13 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .studio-role-guide dt { font-weight: 570 }
 .studio-role-guide dd { margin: 0; color: var(--muted) }
 .module-settings-list { margin: 12px 0 0; padding: 0; list-style: none; border-block-start: 1px solid var(--line) }
-.module-settings-list > li { display: grid; grid-template-columns: 28px 20px minmax(0,1fr) auto auto; align-items: center; gap: 8px; min-height: 45px; padding-block: 4px; border-block-end: 1px solid var(--line) }
+.module-settings-list > li { display: grid; grid-template-columns: 28px 20px minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 45px; padding-block: 4px; border-block-end: 1px solid var(--line) }
 .module-settings-icon { display: grid; place-items: center; color: var(--muted) }
 .module-setting-name { display: block; min-width: 0; overflow-wrap: anywhere; color: var(--ink); cursor: pointer }
 .module-drag-handle { display: grid; place-items: center; min-height: 30px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 19px; line-height: 1; cursor: grab; touch-action: none; user-select: none }
 .module-drag-handle:hover,.module-drag-handle[aria-pressed=true] { border-color: var(--line); color: var(--ink); background: var(--field) }
 .module-drag-handle[aria-pressed=true] { cursor: grabbing }
 .module-settings-list > li[data-dragging] { background: var(--raised); box-shadow: inset 2px 0 var(--purple) }
-.module-row-links { min-height: 28px; padding: 3px 6px; font-size: .75rem }
 .top-actions [data-action=quick][hidden] { display: none }
 .module-links-settings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
 .module-links-settings h2 { margin: 0; font-size: .9rem }
@@ -1118,6 +1109,28 @@ dialog[data-assistant], [data-versions] { margin-top:12px }
 
 .profile-nav-icon.plug::before { width:7px; height:7px; border-radius:1px 1px 4px 4px; left:3px; top:4px }
 .profile-nav-icon.plug::after { width:4px; height:3px; border:0; border-inline:1px solid; left:5px; top:0; box-shadow:-2px 12px 0 -1px currentColor }
+#profile-connections,.profile-panel#profile-team,#profile-agents { background:transparent; border:0 }
+[data-team-pane][hidden],[data-device-guide][hidden] { display:none }
+.team-tabs { display:flex; flex-wrap:wrap; gap:4px; padding-bottom:12px; border-bottom:1px solid var(--line) }
+.team-tabs button { padding:8px 10px; background:none; color:var(--muted); font-size:.84rem; border:0; border-radius:7px }
+.team-tabs button:hover { color:var(--ink); background:var(--hover) }
+.team-tabs button[aria-pressed=true] { background:var(--lav); color:var(--purple) }
+#profile-team .studio-team-section,#profile-agents .studio-team-section { padding:20px 4px; border:0 }
+#profile-team .studio-team-section h2,#profile-agents h2 { font-size:1.08rem; margin-bottom:12px }
+#profile-team h3,.agent-section h3 { margin:20px 0 12px; font-size:.92rem }
+.agent-section { margin-top:24px; border-top:1px solid var(--line) }
+.agent-intro { max-width:52ch; color:var(--subtle); line-height:1.6; margin:0 0 16px; font-size:.92rem }
+#profile-agents .studio-team-section:has(.agent-intro) { padding:clamp(20px,4vw,36px); border-radius:14px; background:radial-gradient(ellipse at 100% 0,var(--lav),transparent 75%),var(--surface) }
+#profile-agents .studio-team-section:has([data-agent-list][hidden]) { background:none; padding:4px }
+#profile-connections [data-devices] { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px }
+#profile-connections [data-sync-devices],#profile-connections [data-unpair],#profile-connections [data-op=edit] { background:none; border-color:transparent; color:var(--purple) }
+#profile-connections [data-unpair] { color:var(--muted) }
+#profile-connections [data-unpair]:hover { color:var(--red) }
+#profile-connections .device-row { gap:12px; padding-block:14px; border-block:1px solid var(--line); margin-block:12px; color:var(--subtle) }
+.connection-row .meta { margin-top:4px }
+#profile-connections .connection-row h2 { margin:0 }
+#profile-connections .connections-intro { padding:24px 4px 12px }
+#profile-connections .connection[data-provider] { padding:16px 4px }
 .connections-intro { padding:18px 18px 12px }
 .connections-intro h2 { margin:0 0 6px }
 .connections-status:not(:empty) { padding:0 18px 13px; color:var(--purple) }
@@ -1125,10 +1138,9 @@ dialog[data-assistant], [data-versions] { margin-top:12px }
 .connection-row { display:flex; gap:7px; align-items:center; flex-wrap:wrap }
 .connection-row > div { flex:1 1 155px; min-width:0 }
 .connection-row strong { font-size:.91rem }
-.provider-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:var(--lav); color:var(--purple); font-weight:650; font-size:.79rem; margin-right:4px }
-[data-provider="Claude"] .provider-icon { color:#efa17c; background:#392a26 }
-[data-provider="OpenAI"] .provider-icon { color:var(--green); background:var(--mint) }
-[data-provider="Kimi"] .provider-icon { color:#a0caff; background:#22304a }
+.provider-icon { display:grid; place-items:center; flex:none; width:34px; font-size:24px; color:var(--ink) }
+[data-provider="Claude"] .provider-icon { color:#dc805e }
+[data-provider="OpenRouter"] .provider-icon { color:var(--purple) }
 [data-key-editor] { display:grid; gap:10px; margin-top:12px; padding:13px; background:var(--raised); border-radius:9px }
 [data-key-editor] input { width:100%; min-width:0 }
 [data-key-editor] label { min-width:0 }
@@ -1169,7 +1181,6 @@ dialog[data-assistant], [data-versions] { margin-top:12px }
 .task-comparison td:nth-child(3) { background:var(--raised) }
 .task-modal-error:has(.task-comparison) { max-height:35vh; overflow:auto }
 
-[data-agent-list] .disclosure { margin-top:12px }
 .agent-budget { display:grid; gap:12px; justify-items:start }
 .agent-budget label { display:flex; align-items:center; gap:8px }
 .agent-budget [data-budget] { width:76px }

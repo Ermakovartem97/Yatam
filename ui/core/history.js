@@ -1,16 +1,15 @@
-import { restoreButton, saveArchive } from './backup.js';
-import { button, disclosure, esc } from './ui.js';
+import { saveArchive } from './backup.js';
+import { button, esc } from './ui.js';
 import { studioEndpoint, selectedStudioId } from './studio-directory.js';
 
 const labels={tasks:'Задачи',ideas:'Идеи',projects:'Проекты',finance:'Финансы',documents:'Документы'};
 const date=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'});
 
 export function historyPanel() {
-  return `<section class="studio-team-section">${disclosure('История и резервные копии',`
+  return `<section class="studio-team-section" data-history data-team-pane="history" hidden><h2>История и резервные копии</h2>
     <p class="meta">Храним 20 предыдущих версий и копии перед первой правкой за 7 активных дней (UTC). В копию .yatam входят общие документы со всеми версиями, данные модулей, история, обсуждения и настройки командных агентов. Личные документы остаются в исходной студии. Без ключей, устройств и прав доступа. Файл не зашифрован.</p>
-    <div class="actions">${button('Скачать копию','','data-archive')}${document.documentElement.hasAttribute('data-guest-session')?'':restoreButton()}</div>
-    <div data-versions></div><p role="status" class="meta"></p>`,
-    {description:'Скачать копию, открыть файл или вернуть версию',attributes:'data-history'})}</section>`;
+    <div class="actions">${button('Скачать копию','','data-archive')}</div>
+    <div data-versions></div><p role="status" class="meta"></p></section>`;
 }
 
 function versionRow(v,index) {
@@ -66,8 +65,8 @@ export function bindHistory(main) {
       status.textContent=error instanceof TypeError?'Проверь соединение и открой историю заново.':error.message;
     } finally { panel.removeAttribute('aria-busy'); }
   }
-  main.addEventListener('toggle',event=>{
-    if (event.target.matches('[data-history][open]')) run(event.target);
+  main.addEventListener('panel-open',event=>{
+    if (event.target.matches('[data-history]')) run(event.target);
   },true);
   main.addEventListener('click',event=>{
     const action=event.target.closest('[data-restore],[data-backup],[data-archive]');

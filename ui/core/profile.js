@@ -1,4 +1,4 @@
-import { restoreButton } from './backup.js';
+import { railIcon } from './rail.js';
 import { loadConnections } from './connections.js';
 import { agentsPanel } from './agents.js';
 import { $, esc, main, options } from './ui.js';
@@ -104,15 +104,15 @@ export function profilePage(modules,requestedPanel,fromSetup) {
   if (!canWork() && profilePanel==='agents') profilePanel='details';
   const activePanel=studioAccess.archived?'team':!canManageStudio() && ['team','modules'].includes(profilePanel)?'details':profilePanel;
   const hidden=panel=>panel===activePanel?'':'hidden';
-  const tab=(id,label,icon)=>`<button type="button" class="profile-nav-button" data-profile-panel="${id}" aria-controls="profile-${id}" aria-pressed="${id===activePanel}"><span class="profile-nav-icon ${icon}" aria-hidden="true"></span>${label}</button>`;
+  const tab=(id,label,icon)=>`<button type="button" class="profile-nav-button" data-profile-panel="${id}" aria-controls="profile-${id}" aria-pressed="${id===activePanel}">${railIcon(icon || id)}${label}</button>`;
   return `<section class="profile-screen">${back}${header}<form id="personal-profile">
     <div class="profile-layout">
       <nav class="profile-nav" aria-label="Разделы личного кабинета">
-        ${studioAccess.archived?'':tab('details','Профиль','')+tab('appearance','Оформление','palette')+tab('settings','Настройки','sliders')}
+        ${studioAccess.archived?'':tab('details','Профиль','')+tab('appearance','Оформление','palette')+tab('settings','Настройки','settings')}
         ${studioAccess.archived?'':tab('connections','Подключения','plug')}
         ${canWork()?tab('agents','Мои агенты',''):''}
         ${canManageStudio()?tab('team','Команда',''):''}
-        ${canManageStudio() && !studioAccess.archived?tab('modules','Модули','sliders'):''}
+        ${canManageStudio() && !studioAccess.archived?tab('modules','Модули','overview'):''}
       </nav>
       <div class="profile-editor">
       <div class="profile-identity" data-cover="${appearance.cover}" style="--cover-color:${appearance.coverColor}" aria-label="Предпросмотр карточки">
@@ -136,7 +136,6 @@ export function profilePage(modules,requestedPanel,fromSetup) {
         <label class="profile-setting">Стартовая страница<select name="startPage">${startPageOptions(modules,profile.startPage)}</select></label>
         <label class="profile-setting profile-toggle"><span>Горячая клавиша поиска <small>Ctrl / ⌘ + K</small></span><input type="checkbox" role="switch" name="searchShortcut" ${profile.searchShortcut?'checked':''}></label>
         <label class="profile-setting profile-toggle"><span>Уменьшить анимацию</span><input type="checkbox" role="switch" name="reduceMotion" ${profile.reduceMotion?'checked':''}></label>
-        ${document.documentElement.hasAttribute('data-guest-session')?'':'<div class="profile-setting">Создать студию из резервной копии '+restoreButton()+'</div>'}
         ${studioAccess.role && document.documentElement.hasAttribute('data-guest-session')?deviceSettings():''}
       </section>
       <section id="profile-connections" class="profile-panel" aria-label="Подключения" ${hidden('connections')}></section>
@@ -214,6 +213,7 @@ function showProfilePanel(form,panel) {
   const connections=form.querySelector('#profile-connections');
   if (panel==='connections') void loadConnections(connections);
   else connections.replaceChildren();
+  if (panel==='agents') form.querySelector('[data-agents=personal]').dispatchEvent(new Event('panel-open',{bubbles:true}));
   if (panel==='settings') {
     const select=form.elements.startPage;
     select.innerHTML=startPageOptions(enabledModules(),select.value);

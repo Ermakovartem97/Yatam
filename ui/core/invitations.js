@@ -1,4 +1,4 @@
-import { button, disclosure, esc, options } from './ui.js';
+import { button, esc, options } from './ui.js';
 import { currentStudio, roleNames, studioEndpoint } from './studio-directory.js';
 import { studioLinkHash } from './studio-links.js';
 
@@ -104,7 +104,7 @@ export function invitationScreen() {
 }
 
 export function teamInvitationsPanel() {
-  return `<section class="studio-team-section">${disclosure('Пригласить в студию',`
+  return `<section class="studio-team-section" data-invite-manager data-team-pane="invite" hidden><h2>Пригласить в студию</h2>
       <div class="studio-invite-actions">
         <label>Роль по ссылке<select data-invite-link-role>${options({member:roles.member,viewer:roles.viewer},'member')}</select></label>
         ${button('Создать ссылку','','data-invite-create="link"','primary')}
@@ -121,7 +121,7 @@ export function teamInvitationsPanel() {
       <p class="meta" data-invite-feedback role="status" hidden></p>
       <h3 class="studio-invite-list-title">Активные приглашения</h3>
       <ul class="studio-member-list" data-invite-list></ul>
-    `,{description:'По одноразовой ссылке или нику GitHub',attributes:'data-invite-manager'})}</section>`;
+    </section>`;
 }
 
 async function refreshManager(panel) {
@@ -142,9 +142,9 @@ function feedback(control,message) {
 }
 
 export function bindInvitations() {
-  document.addEventListener('toggle',event=>{
+  document.addEventListener('panel-open',event=>{
     const panel=event.target;
-    if (panel.open && panel.matches('[data-invite-manager]')) void refreshManager(panel);
+    if (panel.matches('[data-invite-manager]')) void refreshManager(panel);
   },true);
   document.addEventListener('click',async event=>{
     const control=event.target.closest('button');
