@@ -137,13 +137,14 @@ button.widget-tile { color:var(--subtle) }
 .layout-choices [data-default] { margin-left:auto }
 #layout-help { margin-top:8px }
 .layout-editing .overview-block { position:relative; border-radius:10px; outline:1px dashed var(--line-strong); outline-offset:2px; user-select:none }
-.layout-editing .overview-block:has([aria-pressed=true][data-grip]) { outline:2px solid var(--purple) }
+.layout-editing .overview-block:not(.moving):has([aria-pressed=true][data-grip]) { z-index:1; outline:2px solid var(--purple) }
 .layout-editing [data-grip] { position:absolute; inset:0 0 auto; height:48px; background:transparent; border:0; cursor:grab; touch-action:none }
 .layout-editing [data-grip]::before { content:""; position:absolute; left:3px; top:18px; width:10px; height:15px; background:radial-gradient(circle,currentColor 1.4px,transparent 1.6px) 0 0/5px 5px; color:var(--purple) }
 .layout-editing { overflow-anchor:none }
-.layout-editing .overview-block.moving { z-index:1; pointer-events:none; opacity:.78; box-shadow:0 12px 32px #0005 }
-.layout-editing .overview-block.drop { outline:2px dashed var(--purple) }
-.layout-editing .drop::after { content:""; position:absolute; inset:0; background:var(--lav); opacity:.45; pointer-events:none }
+.layout-editing:has(.moving) { cursor:grabbing }
+.layout-editing .overview-block.moving { z-index:2; pointer-events:none; outline:2px dashed var(--purple); background:var(--lav) }
+.layout-editing .moving > .card { scale:.97; box-shadow:0 12px 32px #0005; border-color:var(--purple) }
+.layout-editing .moving :is([data-grip],[data-resize]) { visibility:hidden }
 [data-resize] { position:absolute; right:0; bottom:0; width:36px; height:36px; cursor:nwse-resize; touch-action:none }
 [data-resize]::after { content:""; position:absolute; right:6px; bottom:6px; width:14px; height:14px; background:repeating-linear-gradient(135deg,transparent 0 3px,var(--purple) 3px 5px); clip-path:polygon(100% 0,100% 100%,0 100%) }
 @media(max-width:900px) {

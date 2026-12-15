@@ -126,9 +126,15 @@ export function customize(root,grid) {
     target.scrollIntoView({block:'nearest'});
     form.querySelector('[role=status]').textContent=`${names[selected.id]}, ${shown().indexOf(selected)+1} из ${list.length}, ширина ${span(selected,list)} из 12, высота ${selected.height || 'авто'}`;
   };
+  const shifts=new Map();
+  function stopShifts() {
+    for (const animation of shifts.values()) animation.cancel();
+    shifts.clear();
+  }
   grid.onpointerdown=event=>{
     const tile=event.target.closest('[data-block]');
-    if (!tile || !event.target.matches('[data-grip],[data-resize]') || event.button!==0 || !event.isPrimary) return;
+    if (!tile || grid.onpointermove || !event.target.matches('[data-grip],[data-resize]') || event.button!==0 || !event.isPrimary) return;
+    stopShifts();
     selected=block(tile.dataset.block);
     draw();
     const resize=event.target.hasAttribute('data-resize');
@@ -139,7 +145,30 @@ export function customize(root,grid) {
     const start=span(selected,shown());
     grid.setPointerCapture(event.pointerId);
     const nearest=(values,n)=>values.reduce((a,b)=>Math.abs(a-n)<Math.abs(b-n)?a:b);
-    let target,frame;
+    const card=tile.firstElementChild;
+    const animate=!document.documentElement.hasAttribute('data-reduce-motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const order=items.slice();
+    const peers=shown().map(item=>tiles.get(item.id));
+    // Keep hit zones independent of moving cards, including when widths differ.
+    const slots=peers.map(el=>el.getBoundingClientRect());
+    const origin=peers.indexOf(tile);
+    let index=origin,frame;
+    function preview(next) {
+      if (next===index) return;
+      const before=animate?peers.map(el=>el.getBoundingClientRect()):[];
+      stopShifts();
+      move(shown()[next]);
+      index=next;
+      draw();
+      before.forEach((rect,i)=>{
+        const el=peers[i];
+        if (el===tile) return;
+        const after=el.getBoundingClientRect();
+        const x=rect.left-after.left,y=rect.top-after.top;
+        if (x || y) shifts.set(el,el.animate([{transform:`translate(${x}px,${y}px)`},{transform:'none'}],
+          {duration:180,easing:'cubic-bezier(.2,.8,.2,1)'}));
+      });
+    }
     function update(e) {
       cancelAnimationFrame(frame);
       if (!grid.isConnected) return;
@@ -161,24 +190,31 @@ export function customize(root,grid) {
         draw();
         return;
       }
+      if (!tile.classList.contains('moving') && Math.hypot(dx,dy)<4) return;
       tile.classList.add('moving');
+      const px=event.clientX+dx,py=event.clientY+dy;
+      const next=slots.findIndex(r=>px>=r.left && px<=r.right && py>=r.top && py<=r.bottom);
+      if (next>=0) preview(next);
+      else if (px<bounds.left || px>bounds.right || py<bounds.top || py>bounds.bottom) preview(origin);
+      const slot=tile.getBoundingClientRect();
       const x=Math.max(bounds.left-initial.left,Math.min(bounds.right-initial.right,dx));
       const y=Math.max(bounds.top-initial.top,Math.min(bounds.bottom-initial.bottom,dy));
-      tile.style.transform=`translate(${x}px,${y}px)`;
-      target?.classList.remove('drop');
-      target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-block]');
-      if (!target || target===tile || !grid.contains(target)) target=null;
-      target?.classList.add('drop');
+      card.style.translate=`${initial.left+x-slot.left}px ${initial.top+y-slot.top+startScroll-window.scrollY}px`;
     }
     grid.onpointermove=e=>{if (e.pointerId===event.pointerId) update(e)};
     function finish(cancel) {
       cancelAnimationFrame(frame);
       grid.onpointermove=grid.onpointerup=grid.onlostpointercapture=null;
+      const from=card.style.translate;
       tile.classList.remove('moving');
-      tile.style.transform='';
-      target?.classList.remove('drop');
-      if (cancel) Object.assign(selected,original);
-      else if (target) move(block(target.dataset.block));
+      card.style.translate='';
+      if (cancel) {
+        stopShifts();
+        items=order;
+        Object.assign(selected,original);
+      } else if (animate && from) {
+        shifts.set(card,card.animate([{translate:from},{translate:'0px 0px'}],{duration:140,easing:'ease-out'}));
+      }
       draw();
       tile.querySelector('[data-grip]').focus({preventScroll:true});
     }

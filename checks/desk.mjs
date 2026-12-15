@@ -54,7 +54,14 @@ export async function checkDesk(a,origin) {
     await a.mouse.move(box.x,box.y);
     await a.mouse.down();
     await a.mouse.move(box.x+dx,box.y+dy,{steps:10});
+    if (selector.includes('[data-grip]')) {
+      assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
+      assert.equal(await a.$eval('.overview-block.moving',el=>getComputedStyle(el).outlineStyle),'dashed');
+      await a.mouse.move(box.x+dx+2,box.y+dy);
+      assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
+    }
     await a.mouse.up();
+    assert.equal(await a.$('.overview-block.moving'),null);
   };
   await drag('[data-block=inbox] [data-grip]',-420,0);
   assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
