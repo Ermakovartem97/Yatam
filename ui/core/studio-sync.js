@@ -60,7 +60,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
   const personalDraft=()=>main.querySelector('#personal-profile[data-studio-draft]');
   const openForm=()=>dialog.open && dialog.querySelector('form');
   const activeArrangement='#profile-modules:is([aria-busy="true"],[data-reordering])';
-  const holdRender=()=>Boolean(openForm() || inlineDraft() || personalDraft() || saving || $(activeArrangement) || $('[data-assistant][open], .agent-fields, [data-key-editor]'));
+  const holdRender=()=>Boolean(openForm() || inlineDraft() || personalDraft() || saving || $('.overview-settings') || $(activeArrangement) || $('[data-assistant][open], .agent-fields, [data-key-editor]'));
 
   function notices(blockedPage,blockedDialog) {
     const copy=inlineDraft();
@@ -118,6 +118,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       if (changed) refreshRail();
       if (privilegesChanged && (!canWork() || !canManageStudio()) &&
         (location.hash.startsWith('#profile') || location.hash.startsWith('#module-settings'))) render();
+      if ((visibilityChanged || privilegesChanged) && $('.overview-settings')) render();
       if (visibilityChanged || privilegesChanged) {
         $('dialog[data-assistant][open]')?.close();
         $('details[data-assistant]')?.removeAttribute('open');

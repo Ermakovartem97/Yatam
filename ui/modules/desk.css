@@ -75,8 +75,8 @@ button.widget-tile { color:var(--subtle) }
 }
 
 /* Overview */
-.home-workspace,.layout-preview { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; align-items:start }
-.overview-block,[data-tile] { grid-column:span var(--span); min-width:0 }
+.home-workspace { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; align-items:start }
+.overview-block { grid-column:span var(--span); min-width:0 }
 .overview-block { container-type:inline-size }
 .overview-block > .card { height:var(--block-height); overflow:auto; overflow-wrap:anywhere; scrollbar-width:thin }
 @container (max-width:480px) {
@@ -126,31 +126,37 @@ button.widget-tile { color:var(--subtle) }
 .today-card .card-head h2::before { content:''; display:inline-block; width:8px; height:8px; margin:0 8px 2px 0; background:var(--purple); border-radius:50% }
 .daily-grid .home-finance { background:var(--surface); border-color:var(--line) }
 .daily-grid .home-result:not(.negative) { color:var(--ink); font-size:1.55rem }
-dialog:has(.overview-settings) { max-width:min(94vw,680px) }
-.overview-settings > p { margin:8px 0 }
-.layout-choices,.layout-choices label { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
-.layout-choices { margin:16px 0 }
+.overview-settings { margin-bottom:16px; border-color:var(--line-strong); border-radius:14px }
+.layout-bar,.layout-choices,.layout-choices label,.layout-fields:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.layout-bar { justify-content:space-between }
+.layout-bar h1 { font-size:1.28rem }
+.overview-settings > p { margin-top:8px }
+.layout-choices { margin-top:12px }
 .layout-choices label { border:1px solid var(--line); padding:8px; border-radius:8px; cursor:pointer }
 .layout-choices label:has(:checked) { color:var(--purple); background:var(--lav) }
-.layout-choices input { width:16px; height:16px; accent-color:var(--purple) }
-.layout-preview { gap:8px; padding:12px; border-radius:12px; background:radial-gradient(var(--line-strong) 1px,transparent 1px) 0 0/12px 12px,var(--field); overflow:clip }
-.layout-preview p { grid-column:1/-1; padding:16px }
-[data-tile] { position:relative; height:var(--preview-height); touch-action:none; user-select:none }
-[data-tile] button { width:100%; height:100%; display:block; padding:8px 8px 20px; color:var(--ink); background:var(--raised); border:1px solid var(--line-strong); border-radius:8px; cursor:grab; font-weight:600; overflow-wrap:anywhere }
-[data-tile] button[aria-pressed=true],[data-tile].drop button { background:var(--lav); border-color:var(--purple); color:var(--purple) }
-[data-tile].moving { z-index:1; pointer-events:none; opacity:.8 }
-[data-tile].drop { outline:2px dashed var(--purple); border-radius:8px }
-[data-resize] { position:absolute; right:0; bottom:0; width:32px; height:32px; cursor:nwse-resize }
-[data-resize]::after { content:""; position:absolute; right:8px; bottom:8px; width:10px; height:10px; background:repeating-linear-gradient(135deg,transparent 0 2px,var(--muted) 2px 3px); clip-path:polygon(100% 0,100% 100%,0 100%) }
-.layout-fields:not([hidden]) { display:grid; grid-template-columns:1fr 1.4fr 1.6fr; gap:12px; margin:16px 0 }
-.layout-fields :is(label,select) { width:100%; min-width:0 }
-@media(max-width:520px) {
+.layout-choices input { min-height:0; width:16px; height:16px; accent-color:var(--purple) }
+.layout-fields:not([hidden]) { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; gap:12px }
+.layout-fields strong { color:var(--purple); margin-right:auto }
+.layout-fields label { display:flex; gap:8px; align-items:center; font-size:.8rem; color:var(--subtle) }
+.layout-fields select { width:auto; min-width:0 }
+.layout-editing .overview-block { position:relative; border-radius:10px; outline:1px dashed var(--line-strong); outline-offset:2px; user-select:none }
+.layout-editing .overview-block:has([aria-pressed=true][data-grip]) { outline:2px solid var(--purple) }
+.layout-editing [data-grip] { position:absolute; inset:0 0 auto; height:48px; background:transparent; border:0; cursor:grab; touch-action:none }
+.layout-editing [data-grip]::before { content:""; position:absolute; left:3px; top:18px; width:10px; height:15px; background:radial-gradient(circle,currentColor 1.4px,transparent 1.6px) 0 0/5px 5px; color:var(--purple) }
+.layout-editing { overflow-anchor:none }
+.layout-editing .overview-block.moving { z-index:1; pointer-events:none; opacity:.78; box-shadow:0 12px 32px #0005 }
+.layout-editing .overview-block.drop { outline:2px dashed var(--purple) }
+.layout-editing .drop::after { content:""; position:absolute; inset:0; background:var(--lav); opacity:.45; pointer-events:none }
+[data-resize] { position:absolute; right:0; bottom:0; width:36px; height:36px; cursor:nwse-resize; touch-action:none }
+[data-resize]::after { content:""; position:absolute; right:6px; bottom:6px; width:14px; height:14px; background:repeating-linear-gradient(135deg,transparent 0 3px,var(--purple) 3px 5px); clip-path:polygon(100% 0,100% 100%,0 100%) }
+@media(max-width:900px) {
   .overview-settings { padding:12px }
-  .layout-fields:not([hidden]) { gap:4px; grid-template-columns:1fr 1.5fr }
-  .layout-fields label:last-child { grid-column:1/-1 }
-  .layout-preview { gap:4px; padding:4px }
-  [data-tile] button { font-size:.75rem; padding:4px 2px 16px }
+  .layout-fields:not([hidden]) { display:grid; grid-template-columns:1fr 1.4fr; gap:8px }
+  .layout-fields strong,.layout-fields label:last-child { grid-column:1/-1 }
+  .layout-fields label { display:grid; gap:4px; min-width:0 }
+  .layout-fields select { width:100% }
   .layout-choices { gap:4px }
+  [data-resize] { cursor:ns-resize }
 }
 .day-assist { margin-top:12px; color:var(--purple); border-color:transparent; background:var(--lav) }
 dialog[data-assistant] { margin:auto; padding:20px; max-width:min(94vw,480px) }

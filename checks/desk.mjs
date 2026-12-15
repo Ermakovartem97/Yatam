@@ -44,6 +44,8 @@ export async function checkDesk(a,origin) {
   await a.setViewport({width:1366,height:900});
   await a.goto(url+'#overview');
   await go('[data-customize-overview]');
+  assert.equal(await a.$('dialog[open]'),null);
+  assert.ok(await a.$('.layout-editing .today-card'));
   const drag=async(selector,dx,dy)=>{
     const box=await a.$eval(selector,el=>{
       const {x,y,width,height}=el.getBoundingClientRect();
@@ -54,9 +56,9 @@ export async function checkDesk(a,origin) {
     await a.mouse.move(box.x+dx,box.y+dy,{steps:10});
     await a.mouse.up();
   };
-  await drag('[data-tile=inbox] button',-240,0);
-  assert.equal(await a.$eval('[data-tile]',el=>el.dataset.tile),'inbox');
-  await drag('[data-tile=inbox] [data-resize]',108,42);
+  await drag('[data-block=inbox] [data-grip]',-420,0);
+  assert.equal(await a.$eval('[data-block]',el=>el.dataset.block),'inbox');
+  await drag('[data-block=inbox] [data-resize]',180,350);
   assert.equal(await a.$eval('.layout-fields [name=width]',el=>el.value),'6');
   assert.equal(await a.$eval('.layout-fields [name=height]',el=>el.value),'480');
   await go('.overview-settings input[value=finance]');

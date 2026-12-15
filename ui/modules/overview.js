@@ -1,10 +1,12 @@
 import { overviewBlocks, customize, gridStyle } from './overview-layout.js';
+import { hiddenOverview } from '../core/profile.js';
 import { data } from '../core/store.js';
 import { badge, card, dueText, empty, esc, heading, localToday, month, monthText, routeLink, rub } from '../core/ui.js';
 import { resolvedRecord } from '../core/relations.js';
 import { canManageStudio } from '../core/studio-access.js';
 import { ideaStage } from './ideas.js';
 import { actual, varianceText } from './finance.js';
+import inbox from './inbox.js';
 import { dayPanel, bindDay } from './day.js';
 import { isModuleEnabled } from '../core/modules.js';
 
@@ -20,10 +22,10 @@ function financeSummary() {
     routeLink('Открыть финансы','finance'),'home-finance');
 }
 
-function overview() {
+function overview(editing=false) {
   const layout=overviewBlocks().filter(item=>isModuleEnabled(item.id));
   const available=layout.length>0;
-  const shown=layout.filter(item=>!item.hidden);
+  const shown=layout.filter(item=>editing || !item.hidden);
   const visible=id=>shown.some(item=>item.id===id);
   const milestones = visible('projects') ? data.projects.map(p=>resolvedRecord('projects',p))
     .filter(p=>p.next || p.due).sort((a,b)=>(a.due || '9999').localeCompare(b.due || '9999')).slice(0,4) : [];
@@ -39,15 +41,25 @@ function overview() {
     finance: financeSummary,
     ideas: ()=>card('Идеи на проверке',tests.length ? `<ul class="list home-list">${tests.map(idea=>`<li class="list-row"><div><button class="row-link" data-action="idea-open" data-id="${esc(idea.id)}">${esc(idea.title)}</button><div class="meta">${esc(idea.test || 'Нужен способ проверки')}</div></div></li>`).join('')}</ul>` : empty('Идеи, которые вы проверяете сейчас, появятся здесь.'),routeLink('Банк идей','ideas')),
   };
-  if (available && !shown.length) return header+empty('Блоки скрыты. Нажми «Настроить обзор», чтобы выбрать их.');
+  if (available && !shown.length) return header+'<div class="home-workspace daily-grid"></div><p class="meta" data-overview-empty>Блоки скрыты. Нажми «Настроить обзор», чтобы выбрать их.</p>';
   if (!shown.length) return header + empty('В студии пока нет активных разделов для сводки.') +
     (canManageStudio() ? routeLink('Настроить модули','profile/modules') : '');
   return header + '<div class="home-workspace daily-grid">'+shown.map(item=>
     `<div class="overview-block" data-block="${item.id}" style="${gridStyle(item,shown)}">${cards[item.id]()}</div>`
   ).join('')+'</div>';
 }
-export default {id:'overview', title:'Обзор', icon:'▦', render:overview,afterRender(root) {
+export default {id:'overview', title:'Обзор', icon:'▦', render:()=>overview(),afterRender(root) {
   const trigger=root.querySelector('[data-customize-overview]');
-  if (trigger) trigger.onclick=customize;
+  if (trigger) trigger.onclick=()=>{
+    const template=document.createElement('template');
+    if (hiddenOverview().length) template.innerHTML=overview(true);
+    const grid=root.querySelector('.home-workspace');
+    for (const tile of template.content.querySelectorAll('[data-block]')) {
+      if (!grid.querySelector('[data-block="'+tile.dataset.block+'"]')) grid.append(tile);
+    }
+    customize(root,grid);
+    if (hiddenOverview().includes('tasks')) bindDay(grid);
+    if (hiddenOverview().includes('inbox')) inbox.afterRender(grid);
+  };
   return bindDay(root);
 }};
