@@ -7,8 +7,7 @@
 .intro-site a:hover { color:var(--purple) }
 .intro-site .wordmark { font-weight:700; font-size:1.32rem; letter-spacing:-.05em; gap:8px; color:var(--ink) }
 .intro-site .enter { display:inline-flex; align-items:center; justify-content:center; padding:8px 16px; border:1px solid var(--line-strong); border-radius:10px; font-weight:600 }
-.intro-site .start { background:#c7c5f8; color:#24213b; padding:12px 20px; margin:24px 0 12px }
-.intro-site .start:hover { background:#dfdefe; color:#24213b }
+.intro-site .start { border-color:transparent; padding:12px 20px; margin:24px 0 12px }
 .intro-site small { display:block; font-size:.8rem; color:#b0afbf }
 .intro-hero { display:grid; grid-template-columns:1fr 1.1fr; gap:6%; align-items:center; padding:clamp(48px,8vw,112px) 0 }
 .intro-hero h1 { font-size:clamp(2rem,4.35vw,3.8rem); line-height:1.08; letter-spacing:-.055em; margin:20px 0 24px; font-weight:660 }

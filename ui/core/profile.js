@@ -70,9 +70,10 @@ export function renderProfileRail(active, searchable) {
   if (active) control.setAttribute('aria-current','page');
   const name=profile.name || 'Личный кабинет';
   const appearance=appearanceFor(profile);
+  control.title=[name,profile.role].filter(Boolean).join(' · ');
   control.setAttribute('aria-label','Личный кабинет'+(profile.name ? ' · '+profile.name : ''));
   control.innerHTML=`<span class="profile-avatar" style="--avatar-color:${appearance.avatarColor}" aria-hidden="true">${avatarContent(appearance)}</span>
-    <span class="profile-shortcut-copy"><strong>${esc(name)}</strong><small>${esc(profile.role || 'Настройки аккаунта')}</small></span><span class="profile-chevron" aria-hidden="true"></span>`;
+    <span class="profile-shortcut-copy"><strong>${esc(name)}</strong><small>${esc(profile.role || 'Мой профиль')}</small></span>`;
   document.documentElement.toggleAttribute('data-reduce-motion',profile.reduceMotion);
   applyTheme(appearance.theme);
   const command=$('.command-trigger');

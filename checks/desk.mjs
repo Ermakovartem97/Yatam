@@ -241,6 +241,20 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('[name=github]');
   assert.equal((await a.$$('[name=github] option')).length,1);
   console.log('Integrations: picker, deployment link, mobile view and MCP grant removal passed.');
+  await a.goto(url+'#profile/modules');
+  const projects='#module-visible-projects';
+  await go(projects);
+  await a.waitForFunction(()=>!document.querySelector('#nav [data-route=projects]') && !document.querySelector('#module-visible-projects').disabled);
+  await a.reload();
+  await a.waitForSelector(projects+':not(:checked)');
+  await go(projects);
+  await go('#nav [data-route=projects]');
+  await go('.project-row-name[data-route="project/p"]');
+  await go('[data-route="project/p/tasks"]');
+  await go('.board-task-title[data-id=desk]');
+  await a.waitForSelector('dialog[open] [name=title]',{visible:true});
+  assert.match(await a.$eval('dialog[open] [name=title]',el=>el.value),/Проверить форму/);
+  await a.keyboard.press('Escape');
   await a.goto(url+'#profile/agents');
   const models=Array.from({length:20},(_,i)=>'model-'+i);
   const catalog=req=>req.url().includes('/api/profile?view=connections')?
