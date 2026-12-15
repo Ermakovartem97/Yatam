@@ -146,7 +146,8 @@ strong, b { font-weight: 630 }
 #crumb strong { color: var(--ink); font-weight: 550 }
 .crumb-separator { opacity: .58 }
 .top-actions, .actions, .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
-.top-actions { justify-content: end }
+.top-actions { justify-content:end; flex-wrap:nowrap; gap:4px }
+.top-actions [data-action=quick] { margin-left:4px; padding-inline:16px }
 [data-action="quick"][hidden] { display: none }
 .command-trigger[hidden] { display: none }
 #save-status:empty { display:none }
@@ -219,10 +220,15 @@ textarea { min-height: 75px; resize: vertical }
 .overview-money dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .first-record { padding: clamp(14px,2vw,24px); border: 1px solid var(--line-strong); border-radius: 14px; background: radial-gradient(ellipse at 92% 20%,color-mix(in srgb,var(--purple) 17%,transparent),transparent 65%),var(--surface) }
 .first-record { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,360px); gap: 32px; align-items: center; padding: clamp(20px,4vw,48px) }
-body:has(.first-record) .top-actions [data-action=quick] { color: var(--subtle); background: var(--raised); border-color: var(--line) }
-body:has(.first-record) .top-actions [data-action=quick]:hover { color: var(--ink); background: var(--hover) }
 .record-sample { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px #0001 }
 .record-sample > span { justify-self: start; padding: 4px 8px; border-radius: 8px; background: var(--lav); color: var(--purple); font-size: .75rem }
+.balance-example { display:grid; gap:8px; font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums }
+.balance-example b { color:var(--ink); font-size:1.75rem; letter-spacing:-.04em }
+.balance-example div { display:flex; justify-content:space-between; gap:4px; flex-wrap:wrap }
+.balance-example .balance-split { display:grid; grid-template-columns:85fr 15fr; margin-top:8px }
+.balance-split::before,.balance-split::after { content:""; height:8px; border-radius:4px; background:var(--purple) }
+.balance-split::after { background:var(--muted) }
+.balance-example div:last-child { color:var(--subtle) }
 .record-sample dl,.record-sample dd { margin: 0 }
 .record-sample dl div { display: flex; justify-content: space-between; gap: 12px; padding-block: 8px; border-top: 1px solid var(--line); font-size: .81rem }
 .record-sample dt { color: var(--muted) }

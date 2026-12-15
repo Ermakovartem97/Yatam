@@ -34,7 +34,7 @@ export function moduleLinksPage(module) {
       const rules=linksRules().filter(rule=>rule[side]===module.id);
       return `<section class="link-settings">
         <div class="studio-team-heading"><h2>${title}</h2>${side==='from' && canAdd ?
-          button('＋ Добавить связь','',`data-link-edit="" data-link-source="${esc(module.id)}"`,'primary') : ''}</div>
+          button('Добавить связь','',`data-link-edit="" data-link-source="${esc(module.id)}"`,'primary') : ''}</div>
         <div class="link-rule-list">${rules.map(rule=>{
           const enabled=active.has(rule.from) && active.has(rule.to);
           return `<div class="link-rule"><div><strong>${esc(rule.name)}</strong><small>${esc(moduleTitle(rule[peer]))}</small></div>
@@ -93,7 +93,7 @@ function openRule(id,source) {
     <div class="link-module-pair"><label>Из модуля<select name="from" required disabled>${options(from,rule?.from ?? source,'Выбрать модуль')}</select></label>
       <label>В модуль<select name="to" required ${rule?'disabled':''}>${options(Object.fromEntries(Object.entries(to)
         .filter(([id])=>id!==(rule?.from ?? source))),rule?.to,'Выбрать модуль')}</select></label></div>
-    <section class="link-mappings" hidden><div class="studio-team-heading"><h3>Сопоставление полей</h3>${button('＋ Добавить поле','','data-link-add-row','quiet')}</div>
+    <section class="link-mappings" hidden><div class="studio-team-heading"><h3>Сопоставление полей</h3>${button('Добавить поле','','data-link-add-row','quiet')}</div>
       <div class="link-field-rows"></div><p class="meta">«Копировать» заполняет поле при создании. «Подтягивать» показывает текущее значение исходной записи. Название можно скопировать и затем редактировать.</p></section>
     <p class="dialog-error" role="alert" hidden></p>
     <div class="dialog-actions"><div>${rule?button('Удалить правило','','data-link-delete','danger'):''}</div>

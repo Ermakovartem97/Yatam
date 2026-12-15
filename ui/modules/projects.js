@@ -41,7 +41,7 @@ function projectsPage() {
   const visible = data.projects.filter(p=>!viewState.projectFilter || p.stage===viewState.projectFilter)
     .map(project=>resolvedRecord('projects',project));
   const filters=Object.entries({'':'Все проекты',...stages}).map(([id,label])=>`<button type="button" class="view-tab" aria-pressed="${viewState.projectFilter===id}" data-action="project-filter" data-id="${id}">${label}<span>${id ? data.projects.filter(p=>p.stage===id).length : data.projects.length}</span></button>`).join('');
-  return heading('Проекты','',button('＋ Проект','project','','primary')) +
+  return heading('Проекты','',button('Новый проект','project','','primary')) +
     `<div class="view-tabs" role="group" aria-label="Статус проектов">${filters}</div>` +
     (visible.length ? `<div class="table-scroll project-index"><table><thead><tr><th>Проект</th><th>Статус</th><th>Ответственный</th><th>Следующий шаг</th><th>Срок</th></tr></thead><tbody>
       ${visible.map(project=>`<tr><td><button class="project-row-name" data-route="project/${esc(project.id)}"><span class="tile-icon" aria-hidden="true">${esc(project.name.charAt(0).toUpperCase())}</span><span>${esc(project.name)}${project.description?`<small>${esc(project.description)}</small>`:''}</span></button></td>
@@ -83,7 +83,7 @@ function mapPage(project) {
     nodes.length ? `<div class="service-map" tabindex="0" role="region" aria-label="Карта сервисов проекта"><div class="service-root">
       <div class="service-node root-node"><span class="service-node-role">Проект</span><strong>${esc(project.name)}</strong></div>${branch('')}
     </div></div>` : empty('Добавь сервис, чтобы построить карту.'),
-    button('＋ Сервис','service',`data-project="${project.id}"`,'quiet'))}
+    button('Добавить сервис','service',`data-project="${project.id}"`,'quiet'))}
     ${card(current?.name || 'Сведения о сервисе',detail, current ? button('Изменить','service',`data-id="${esc(current.id)}"`) : '')}</div>`;
 }
 

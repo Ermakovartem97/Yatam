@@ -80,7 +80,7 @@ export function bindMaterials(panel,prompt) {
 }
 
 export const materialPicker=`<div data-materials>
-  <button type="button" class="text-btn" aria-expanded="false" aria-controls="task-materials">＋ Добавить материалы</button>
+  <button type="button" class="text-btn" aria-expanded="false" aria-controls="task-materials">Добавить материалы</button>
   <div id="task-materials" hidden></div></div>`;
 export const journalPanel=`<section data-task-pane="journal" data-plan-journal hidden>
   <h3>Решения команды за 30 дней</h3><div data-decisions></div>

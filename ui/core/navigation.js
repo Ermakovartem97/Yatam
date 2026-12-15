@@ -1,3 +1,4 @@
+import { syncBell } from '../modules/inbox.js';
 import { changeBoard } from '../workspace/board-position.js';
 import { railIcon, railLinks } from './rail.js';
 import { loadConnections } from './connections.js';
@@ -69,7 +70,8 @@ export function refreshRail() {
   $('[data-action="quick"]').hidden=current.page==='module-settings' || !canWork() || !data || !enabled.some(item=>item.create);
   const nav=$('#nav');
   const focused=nav.contains(document.activeElement) && document.activeElement.dataset.route;
-  nav.innerHTML=enabled.map(item=>{
+  syncBell(enabled.some(item=>item.id==='inbox') && !['start','invite'].includes(current.page) ? selectedStudioId : '');
+  nav.innerHTML=enabled.filter(item=>item.id!=='inbox').map(item=>{
     const count=item.count?.();
     return `<button class="nav-btn" title="${esc(item.title)}" data-route="${esc(item.id)}" ${active===item?'aria-current="page"':''}><span class="ico" aria-hidden="true">${railIcon(item.id,item.icon)}</span><span class="nav-title">${esc(item.title)}</span>${count===undefined?'':`<small>${esc(count)}</small>`}</button>`;
   }).join('') + railLinks(enabled,current);

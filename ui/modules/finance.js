@@ -188,9 +188,14 @@ function financePage() {
   if (!data.transactions.length) return heading('Финансы','') + firstRecord({
     title:'Доходы и расходы студии',description:'Первая операция появится в журнале и в итогах месяца. Её можно отнести к проекту или ко всей студии.',
     label:'Добавить операцию',action:canWork() && 'transaction',example:'Итог месяца',
-    details:[['Выручка','30 000 ₽'],['Расходы','4 500 ₽'],['Результат','25 500 ₽']],
+    sample:`<div class="balance-example">
+      <b>25 500 ₽</b>
+      <div class="balance-split" aria-hidden="true"></div>
+      <div><span>Осталось 85%</span><span>Расходы 15%</span></div>
+      <div><span>Выручка 30 000 ₽</span><span>4 500 ₽</span></div>
+    </div>`,
   });
-  return heading('Финансы','',button('＋ Операция','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
+  return heading('Финансы','',button('Добавить операцию','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
     financeContent(viewState.financeProject,true) +
     (viewState.financeProject!==undefined || viewState.financeView!=='result' ? '' : `<div class="finance-projects">${card('По проектам',data.projects.length ? `<div class="table-scroll"><table><thead><tr><th>Проект</th><th>Выручка</th><th>Расходы</th><th>Результат</th></tr></thead><tbody>${[...data.projects,{id:'',name:'Общее по студии'}].map(p=>{
       const v=actual(viewState.chosenMonth,p.id);
@@ -251,7 +256,7 @@ export default {
   id:'finance', title:'Финансы', icon:'₽', render:financePage,
   create:{label:'Операцию',action:'transaction',projectScoped:true},
   projectSections:{
-    finance:{title:'Финансы',render:project=>financeContent(project.id),create:{label:'＋ Операция',action:'transaction'}},
+    finance:{title:'Финансы',render:project=>financeContent(project.id),create:{label:'Добавить операцию',action:'transaction'}},
     model:{title:'Финансовая модель',render:modelPage},
   },
   afterRender(root) {

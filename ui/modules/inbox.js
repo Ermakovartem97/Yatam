@@ -1,3 +1,4 @@
+import { railIcon } from '../core/rail.js';
 import { aiRequest } from '../core/agents.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data,report } from '../core/store.js';
@@ -17,49 +18,101 @@ const filters={
   review:['На проверку','Нет результатов на проверку','Когда агент закончит работу, здесь можно будет открыть результат.'],
   error:['Ошибки','Нет сообщений об ошибках','Если запуск потребует внимания, здесь появятся подробности.']
 };
-const count=items=>{
+let studio='',pending;
+function events() {
+  if (!pending) {
+    const load=request().finally(()=>{ if (pending===load) pending=null; });
+    pending=load;
+  }
+  return pending;
+}
+function count(items) {
   const unread=items.filter(item=>!item.read).length;
-  for (const element of document.querySelectorAll('[data-inbox-count]')) element.textContent=String(unread);
-};
+  const bell=document.querySelector('#bell');
+  bell.querySelector('span').textContent=unread>99?'99+':unread || '';
+  bell.title=unread?'Непрочитанных уведомлений: '+unread:'Уведомления';
+  bell.setAttribute('aria-label',bell.title);
+}
 
-function row(r,compact=false) {
+export function syncBell(id) {
+  const bell=document.querySelector('#bell');
+  const menu=document.querySelector('#notifications');
+  if (studio===id) return;
+  studio=id;
+  pending=null;
+  filter='all';
+  menu.hidePopover();
+  bell.hidden=!id;
+  if (!id) return;
+  bell.innerHTML=railIcon('inbox')+'<span aria-hidden="true"></span>';
+  count([]);
+  menu.onbeforetoggle=e=>{
+    if (e.newState!=='open') return;
+    const rect=bell.getBoundingClientRect();
+    menu.style.setProperty('--bell-top',Math.max(8,rect.bottom+8)+'px');
+    menu.style.right=Math.max(8,Math.min(innerWidth-400,innerWidth-rect.right))+'px';
+    const panel=menu.querySelector('[data-recent]');
+    panel.innerHTML=skeleton('Загружаем уведомления…',2);
+    void mount(panel);
+  };
+  menu.ontoggle=e=>{
+    if (e.newState==='closed') {
+      const panel=menu.querySelector('[data-recent]');
+      panel.pending=null;
+      panel.replaceChildren();
+    }
+  };
+  menu.onclick=e=>{
+    if (e.target.closest('[data-route],[data-action],a')) menu.hidePopover();
+  };
+  events().then(result=>{ if (id===studio) count(result.items); }).catch(()=>{});
+}
+
+function row(r,compact=false,recent=false) {
   const task=r.task && data.tasks.find(t=>t.id===r.task);
   if (r.task && !task) return '';
   const label=task?.title || r.title || flows[r.trigger];
-  const tags=Object.keys(r.events).filter(k=>!compact || k!=='assigned' && k!=='due').map(k=>k==='due'?('Срок · '+task.due):types[k]);
+  const tags=Object.keys(r.events).filter(k=>!compact || recent || k!=='assigned' && k!=='due').map(k=>k==='due'?('Срок · '+task.due):types[k]);
   const b=task && blocker(task);
   return `<article class="mail-item" data-key="${esc(r.key)}" data-read="${r.read}">
     <div><button class="row-link" ${task?`data-action="task" data-id="${esc(task.id)}"`:`data-route="${esc(r.route)}"`} data-mail-open>${esc(label)}</button>
     <div class="meta">${esc(tags.join(' · '))}${r.time?' · '+new Date(r.time).toLocaleDateString('ru-RU'):''}</div>
     ${task && !compact?taskSignals(task):''}
     ${b?`<button class="text-btn" data-action="task" data-id="${esc(b.id)}">Открыть препятствие</button>`:''}</div>
-    ${compact?'':`<button class="button quiet" data-mark>${r.read?'Вернуть в новые':'Отметить прочитанным'}</button>`}</article>`;
+    ${compact?'':`<button class="text-btn" data-mark>${r.read?'В новые':'Пометить прочитанным'}</button>`}</article>`;
 }
 
 async function mount(panel) {
-  const token=Symbol();
+  const token=Symbol(),origin=studio;
   panel.pending=token;
   let result;
-  try { result=await request(); }
+  try { result=await events(); }
   catch (error) {
-    if (panel.pending!==token || !panel.isConnected) return;
+    if (origin!==studio || panel.pending!==token || !panel.isConnected) return;
     if (panel.querySelector('[data-mails]')) throw error;
     panel.innerHTML='<div class="mail-empty"><strong role="alert">Не удалось загрузить события</strong><button class="button">Повторить</button></div>';
     panel.querySelector('button').onclick=()=>mount(panel);
     return;
   }
-  if (panel.pending!==token || !panel.isConnected) return;
+  if (origin!==studio || panel.pending!==token || !panel.isConnected) return;
   const {items,muted}=result;
-  const compact=panel.hasAttribute('data-attention');
+  const recent=panel.hasAttribute('data-recent');
+  const compact=recent || panel.hasAttribute('data-attention');
   if (compact) panel.innerHTML='<div data-mails></div>';
   else panel.innerHTML=`<div class="mail-head"><div class="day-switch">${Object.entries(filters).map(([id,[title]])=>
     `<button data-filter-mail="${id}">${title}<span></span></button>`).join('')}</div>
-    <details><summary>Уведомления</summary><div>${Object.entries(types).map(([id,title])=>
+    <details><summary>Настроить</summary><div>${Object.entries(types).map(([id,title])=>
       `<label class="skill-check"><input type="checkbox" data-mute="${id}" ${muted.includes(id)?'':'checked'}>${title}</label>`).join('')}</div></details></div>
     <div data-mails></div>`;
   function show() {
     const matches=(r,id)=>id==='all' || (id==='new'?!r.read:Object.hasOwn(r.events,id));
     count(items);
+    if (recent) {
+      const first=items.filter(r=>!r.read).concat(items.filter(r=>r.read)).slice(0,6);
+      panel.querySelector('[data-mails]').innerHTML=first.map(r=>row(r,true,true)).join('') ||
+        '<div class="mail-empty"><strong>Пока тихо</strong><p class="meta">Здесь появятся назначения, ответы и упоминания.</p></div>';
+      return;
+    }
     if (compact) {
       const queue=items.filter(r=>r.events.review || !r.read && (r.events.error || r.events.mention || r.events.reply));
       const jump=document.querySelector('.attention-jump');
@@ -73,7 +126,7 @@ async function mount(panel) {
       }
       const messages=queue.slice(0,4).map(r=>row(r,true)).join('');
       panel.querySelector('[data-mails]').innerHTML=messages?
-        messages+(queue.length>4?`<button class="text-btn" data-route="inbox">Ещё ${queue.length-4} во входящих</button>`:''):
+        messages+(queue.length>4?`<button class="text-btn" data-route="inbox">Ещё ${queue.length-4} в уведомлениях</button>`:''):
         '<div class="attention-clear"><strong>Всё разобрано</strong><p class="meta">Здесь появятся упоминания, ответы команды, ошибки и результаты на проверку.</p></div>';
       return;
     }
@@ -116,6 +169,13 @@ async function mount(panel) {
     try {
       await request({kind:'seen',key:r.key,stamp:read?r.stamp:''});
       r.read=read;
+      if (origin!==studio) return;
+      pending=null;
+      if (recent) {
+        count(items);
+        void refreshInbox().catch(()=>{});
+        return;
+      }
       if (!panel.isConnected) return;
       const restore=button===document.activeElement;
       const index=[...panel.querySelectorAll('[data-mark]')].indexOf(button);
@@ -132,6 +192,7 @@ async function mount(panel) {
     input.disabled=true;
     try {
       await request({kind:'mute',key:input.dataset.mute,stamp:input.checked?'':'1'});
+      pending=null;
       await mount(panel);
       panel.querySelector('details').open=true;
       panel.querySelector('[data-mute="'+input.dataset.mute+'"]').focus();
@@ -140,16 +201,18 @@ async function mount(panel) {
 }
 
 export async function refreshInbox() {
-  if (!isModuleEnabled('inbox')) return;
+  if (!studio || !isModuleEnabled('inbox')) return;
   const panel=document.querySelector('[data-mailbox]');
   if (panel && !panel.querySelector('details[open]') && !panel.contains(document.activeElement)) return mount(panel);
-  if (document.querySelector('[data-inbox-count]')) count((await request()).items);
+  const id=studio;
+  const result=await events();
+  if (id===studio) count(result.items);
 }
 
 export default {
-  id:'inbox',title:'Входящие',icon:'▱',
+  id:'inbox',title:'Уведомления',icon:'▱',
   render() {
-    return heading('Входящие','')+
+    return heading('Уведомления','')+
       `<section class="skill-pane skill-stack" data-mailbox>${skeleton('Открываю события…')}</section>`;
   },
   afterRender(root) {
@@ -157,5 +220,5 @@ export default {
     if (panel?.hasAttribute('data-attention')) filter='all';
     if (panel) mount(panel).catch(e=>{panel.textContent=e.message;});
   },
-  search:()=>[{kind:'route',id:'inbox',label:'Результаты на проверку',detail:'Входящие',context:'упоминания ответы назначения ошибки'}]
+  search:()=>[{kind:'route',id:'inbox',label:'Результаты на проверку',detail:'Уведомления',context:'упоминания ответы назначения ошибки'}]
 };

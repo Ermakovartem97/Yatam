@@ -166,7 +166,7 @@ export function bindAgents(main) {
           <div class="meta">${(a.audience||[]).map(id=>esc(people.find(p=>p.id===id)?.name || (id===catalog.self?'Ты':'Нет доступа'))).join(', ')}</div></div>
           ${button('Изменить','','data-edit="'+a.id+'"','quiet')}</li>`).join('')}</ul>
           ${personal || connections.length?'':'<p class="meta">Подключений пока нет. Можно сохранить агента на паузе. Для запуска настрой AI_CONNECTIONS на сервере.</p>'}
-          ${button('＋ Добавить агента','','data-edit=""')}
+          ${button('Добавить агента','','data-edit=""')}
           ${controls(catalog,personal)}`;
         bindUsage(list,catalog);
         const apply=list.querySelector('[data-policy]');

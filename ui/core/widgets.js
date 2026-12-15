@@ -1,11 +1,10 @@
 import { refreshInbox } from '../modules/inbox.js';
 import { railIcon } from './rail.js';
-import { isModuleEnabled } from './modules.js';
 import { personalWidgets, saveProfile } from './profile.js';
 import { studioEndpoint } from './studio-directory.js';
 import { $, esc } from './ui.js';
 
-const definitions={date:'Дата',clock:'Местное время',health:'Связь со студией',inbox:'Входящие'};
+const definitions={date:'Дата',clock:'Местное время',health:'Связь со студией'};
 const dateFormat=new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'});
 const clockFormat=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
 const formatters={date:dateFormat,clock:clockFormat};
@@ -15,7 +14,7 @@ let health='checking';
 let checking=false;
 let saving=false;
 
-const supported=id=>Object.hasOwn(definitions,id) && (id!=='inbox' || isModuleEnabled('inbox'));
+const supported=id=>Object.hasOwn(definitions,id);
 const visibleWidgets = () => personalWidgets().filter(supported);
 
 function displayHealth() {
@@ -64,7 +63,7 @@ const control = (id,action,label,content,disabled=false) =>
 export function renderWidgets() {
   const selected=visibleWidgets();
   const available=Object.keys(definitions).filter(id=>supported(id) && !selected.includes(id));
-  $('#widget-items').innerHTML=selected.map(id=>id==='inbox'?'<button type="button" class="widget-tile" data-route="inbox">Входящие <strong data-inbox-count>…</strong></button>':id==='health'
+  $('#widget-items').innerHTML=selected.map(id=>id==='health'
     ? `<div class="widget-tile" data-widget="health" title="Доступность сервера и хранилища студии"><span class="widget-signal" aria-hidden="true"></span><span class="sr-only">${definitions.health}</span><strong></strong></div>`
     : `<div class="widget-tile" data-widget="${id}" title="${definitions[id]} устройства">${railIcon(id)}<span class="sr-only">${definitions[id]}</span><time></time></div>`).join('');
   $('#widget-options').innerHTML=(selected.length?`<h2>На полосе</h2><ul class="widget-picker-list">${selected.map((id,index)=>{
@@ -73,9 +72,8 @@ export function renderWidgets() {
       ${control(id,'left',`Переместить влево · ${label}`,'Влево',index===0)}${control(id,'right',`Переместить вправо · ${label}`,'Вправо',index===selected.length-1)}
       ${control(id,'remove',`Убрать · ${label}`,'×')}</div></li>`;
   }).join('')}</ul>`:'')+(available.length?`<h2>Добавить</h2><ul class="widget-picker-list">${available.map(id=>`<li>
-    <button class="widget-add" type="button" data-widget-action="add" data-id="${id}"><span aria-hidden="true">＋</span>${definitions[id]}</button></li>`).join('')}</ul>`:'');
+    <button class="widget-add" type="button" data-widget-action="add" data-id="${id}">${definitions[id]}</button></li>`).join('')}</ul>`:'');
   displayClock();
-  if (selected.includes('inbox')) void refreshInbox().catch(()=>{});
   displayHealth();
 }
 
@@ -104,7 +102,7 @@ export function bindWidgets() {
     const button=event.target.closest('[data-widget-action]');
     if (!button || saving) return;
     const {id,widgetAction:action}=button.dataset;
-    const ids=personalWidgets();
+    const ids=visibleWidgets();
     const index=ids.indexOf(id);
     if (action==='add') {
       if (index!==-1) return;

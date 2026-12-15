@@ -41,7 +41,7 @@ function tree(items,id) {
     const docs=items.filter(d=>Boolean(d.personal)===personal);
     const add=personal?'new':'team';
     return `<section><header><strong>${personal?'Только я':'Студия'}</strong><small>${docs.length}</small>
-      ${canWork()?`<button type="button" data-route="documents/${add}" aria-label="${personal?'Новый личный документ':'Новый общий документ'}">＋</button>`:''}</header>
+      ${canWork()?`<button type="button" data-route="documents/${add}" aria-label="${personal?'Новый личный документ':'Новый общий документ'}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>`:''}</header>
       ${folderTree(docs,id) || '<p class="meta">Нет документов</p>'}
     </section>`;
   }).join('');

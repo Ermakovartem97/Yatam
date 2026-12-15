@@ -17,7 +17,7 @@
     <button class="brand" data-route="overview" aria-label="Yatam · Главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span class="brand-name">Yatam</span></button>
     <details class="studio-switcher" id="studio-switcher">
       <summary aria-label="Сменить студию"><span class="studio-symbol" aria-hidden="true"></span><span class="studio-switcher-copy"><small>Сменить студию</small><span class="studio-switcher-name">Выбрать студию</span></span><span class="studio-switcher-arrow" aria-hidden="true"></span></summary>
-      <div class="studio-switcher-menu"><div class="studio-switcher-list"></div><button type="button" class="studio-switch-create" data-studio-create>＋ Создать студию</button><button type="button" class="studio-switch-create" data-studio-directory>Все студии</button><button type="button" class="studio-switch-create" data-studio-directory="join">Подключиться к студии</button></div>
+      <div class="studio-switcher-menu"><div class="studio-switcher-list"></div><button type="button" class="studio-switch-create" data-studio-create>Создать студию</button><button type="button" class="studio-switch-create" data-studio-directory>Все студии</button><button type="button" class="studio-switch-create" data-studio-directory="join">Подключиться к студии</button></div>
     </details>
     <nav id="nav" aria-label="Рабочее пространство"></nav>
     <button class="profile-shortcut" id="profile-shortcut" type="button" data-route="profile" aria-label="Личный кабинет">
@@ -28,7 +28,7 @@
     <section class="widget-strip" aria-label="Верхняя полоса виджетов">
       <div id="widget-items" class="widget-items"></div>
       <details id="widget-picker" class="widget-picker">
-        <summary class="button widget-picker-trigger"><span aria-hidden="true">＋</span> Виджет</summary>
+        <summary class="button widget-picker-trigger">Виджет</summary>
         <div class="widget-picker-panel">
           <div id="widget-options"></div>
           <p id="widget-message" class="widget-message" role="status" hidden></p>
@@ -41,8 +41,13 @@
       <div class="top-actions">
         <button class="button quiet studio-onboarding-profile" type="button" data-route="profile">Личный кабинет</button>
         <button class="button command-trigger" type="button" data-action="command" aria-label="Быстрый поиск" title="Быстрый поиск" aria-keyshortcuts="Control+k Meta+k"><span class="search-glyph" aria-hidden="true"></span></button>
+        <button id="bell" type="button" class="button command-trigger" hidden popovertarget="notifications" aria-label="Уведомления" title="Уведомления"></button>
+        <section id="notifications" popover aria-label="Уведомления">
+          <header><strong>Уведомления</strong><button class="text-btn" data-route="inbox">Все события</button></header>
+          <div data-recent></div>
+        </section>
         <span id="save-status" role="status"></span>
-        <button class="button primary" type="button" data-action="quick"><span aria-hidden="true">＋</span> Создать</button>
+        <button class="button primary" type="button" data-action="quick">Создать</button>
       </div>
     </header>
     <div id="studio-sync-note" class="studio-sync-note" role="status" hidden></div>

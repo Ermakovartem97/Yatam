@@ -139,6 +139,12 @@ export async function checkDesk(a,origin) {
   await go('[data-day-group=due]');
   await a.waitForSelector('[data-focus] .row-link[data-id=desk]');
   assert.equal(await a.$('[data-focus] .row-link[data-id=block]'),null);
+  assert.equal(await a.$('#nav [data-route=inbox]'),null);
+  await go('#bell');
+  await a.waitForSelector('#notifications:popover-open [data-mail-open][data-id=desk]');
+  await a.keyboard.press('Escape');
+  await a.waitForSelector('#notifications:popover-open',{hidden:true});
+  assert.equal(await a.evaluate(()=>location.hash),'#overview');
   const headingBox=()=>a.$eval('.page-head h1',el=>[el.offsetLeft,el.offsetTop,getComputedStyle(el).fontSize]);
   const overviewHeading=await headingBox();
   const gate=Promise.withResolvers();
@@ -159,7 +165,9 @@ export async function checkDesk(a,origin) {
   await a.setRequestInterception(false);
   a.off('request',pauseInbox);
   assert.equal(await a.$('[data-mailbox] .loading-stack'),null);
-  await go('[data-mail-open][data-id=desk]');
+  await go('#bell');
+  await go('#notifications [data-mail-open][data-id=desk]');
+  assert.equal(await a.$('#notifications:popover-open'),null);
   await go('[data-focus-day]:enabled');
   await a.waitForSelector('[data-focus-day][aria-pressed=true]');
   assert.equal(await a.$('.task-modal details'),null);
@@ -183,8 +191,11 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector(deployed);
   assert.equal((await a.$$('[data-focus] .release-line')).length,1);
   await a.setViewport({width:360,height:800});
-  await a.goto(url+'#inbox');
-  await a.waitForSelector('.mail-item[data-read=true]');
+  await go('#bell');
+  await a.waitForSelector('#notifications:popover-open .mail-item[data-read=true]');
+  assert.ok(await a.$eval('#notifications',el=>el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().left>=0));
+  await go('#notifications [data-route=inbox]');
+  await a.waitForSelector('main .mail-item[data-read=true]');
   await go('[data-mark]');
   await a.waitForSelector('.mail-item[data-read=false] [data-mark]:focus');
   await go('[data-filter-mail=new]');

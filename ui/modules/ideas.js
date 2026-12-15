@@ -41,7 +41,7 @@ function ideasPage(context,{id}) {
   const groups=Map.groupBy(items,ideaStage);
   const first=Object.keys(ideaSections).find(stage=>groups.has(stage));
   const chosen=items.find(idea=>idea.id===(id || viewState.selectedIdea)) || groups.get(first)?.[0];
-  return heading('Банк идей','',button('＋ Новая идея','idea-create','','primary')) +
+  return heading('Банк идей','',button('Новая идея','idea-create','','primary')) +
     `<div class="idea-split">
       <section class="idea-index" aria-label="Список идей"><label class="idea-search"><span class="sr-only">Поиск идей</span><input type="search" data-filter="ideaSearch" placeholder="Поиск идей" value="${esc(viewState.ideaSearch)}"></label>
       ${items.length ? Object.entries(ideaSections).filter(([id])=>groups.has(id)).map(([id,label])=>`<section class="idea-list-group" aria-labelledby="idea-group-${id}">
@@ -130,7 +130,7 @@ function customFieldRow(field) {
 
 function ideaDetails(idea) {
   return `<section class="idea-details" aria-label="Детали">
-    <header><h3>Детали</h3>${button('＋ Добавить поле','idea-field-add','','idea-add-field')}</header>
+    <header><h3>Детали</h3>${button('Добавить поле','idea-field-add','','idea-add-field')}</header>
     <label class="idea-property-row"><span>Для кого</span><input name="audience" maxlength="180" value="${esc(idea.audience)}" placeholder="Кому пригодится идея?"></label>
     <div class="idea-custom-list">${ideaFieldsFor(idea).map(customFieldRow).join('')}</div>
   </section>`;

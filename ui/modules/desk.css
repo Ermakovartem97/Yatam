@@ -167,3 +167,19 @@ dialog[data-assistant] { margin:auto; padding:20px; max-width:min(94vw,480px) }
 .day-assistant-body select { max-width:100% }
 .day-assistant-body textarea { min-height:112px; height:8rem }
 .day-assistant-body .day-answer:empty { display:none }
+
+#bell { position:relative }
+.top-actions:has(#notifications:popover-open) #bell { color:var(--purple); background:var(--hover) }
+#bell span:not(:empty) { position:absolute; top:-2px; right:-3px; border-radius:12px; min-width:16px; padding:0 4px; background:var(--purple); color:var(--bg); box-shadow:0 0 0 2px var(--bg); font-size:11px; line-height:16px; font-weight:700 }
+#notifications { position:fixed; margin:0; inset:var(--bell-top) auto auto; padding:0; width:min(392px,100vw - 16px); max-height:min(480px,100dvh - var(--bell-top) - 12px); overflow:auto; overscroll-behavior:contain; background:var(--raised); color:var(--ink); border:1px solid var(--line-strong); border-radius:14px; box-shadow:0 16px 52px #0005; text-align:left }
+#notifications header { position:sticky; top:0; z-index:1; background:var(--raised); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:1rem }
+#notifications .mail-item { padding:12px 16px 12px 34px; font-size:.9rem }
+#notifications .mail-item::before { top:19px; left:16px; width:7px; height:7px }
+#notifications .mail-item:is(:hover,:focus-within) { background:var(--hover) }
+#notifications .row-link { width:100%; line-height:1.45 }
+#notifications .meta { line-height:1.45 }
+#notifications .loading-stack { margin:16px }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-reduce-motion]) #notifications:popover-open { animation:bell-open 140ms ease-out }
+  @keyframes bell-open { from { opacity:0; transform:translateY(-4px) } }
+}

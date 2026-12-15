@@ -134,7 +134,7 @@ function tasksPage(_,current) {
     });
   }
   if (viewState.taskFilter && !lookup('projects',viewState.taskFilter)) viewState.taskFilter='';
-  return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('＋ Задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
+  return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('Новая задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
 }
 
 function ownerKey(task) {
@@ -178,7 +178,7 @@ function taskBoard(project) {
             ['hideCompleted','Скрыть завершённые'],['compactCards','Компактные карточки'],
             ['taskCardDescription','Описание'],['taskCardTags','Метки'],['taskCardDue','Срок'],
           ].map(([key,label])=>`<label class="board-completed"><input type="checkbox" data-filter="${key}" ${viewState[key]?'checked':''}> ${label}</label>`).join(''))}
-          ${viewState.taskView==='board' ? button('＋ Колонка','task-column') : ''}${boardLinks}
+          ${viewState.taskView==='board' ? button('Добавить колонку','task-column') : ''}${boardLinks}
         </div>
       </div>
       ${chips}
@@ -246,7 +246,7 @@ function taskLanes(visible,project) {
       <header class="task-lane-head"><span class="lane-mark" aria-hidden="true"></span><h2>${esc(column.title)}</h2><span class="lane-count" aria-label="Карточек: ${cards.length}">${cards.length}</span>
       <button type="button" class="board-icon" data-action="task-column" data-id="${esc(column.id)}" aria-label="Настроить колонку ${esc(column.title)}">⋯</button></header>
       <div class="task-lane-cards">${cards.map(t=>taskCard(t,project)).join('') || '<p class="lane-empty">Пока нет задач</p>'}</div>
-      <button type="button" class="lane-add" data-action="task" data-stage="${esc(column.id)}" data-project="${esc(project ?? viewState.taskFilter)}" aria-label="Добавить задачу в колонку ${esc(column.title)}">＋ Задача</button>
+      <button type="button" class="lane-add" data-action="task" data-stage="${esc(column.id)}" data-project="${esc(project ?? viewState.taskFilter)}" aria-label="Добавить задачу в колонку ${esc(column.title)}">Новая задача</button>
     </section>`;
   }).join('')}</div>`;
 }
@@ -641,7 +641,7 @@ export default {
   },
   count:()=>data.tasks.filter(task=>!isDone(task)).length,
   create:{label:'Задачу',action:'task',projectScoped:true},
-  projectSections:{tasks:{title:'Задачи',render:project=>taskBoard(project.id),create:{label:'＋ Задача',action:'task'}}},
+  projectSections:{tasks:{title:'Задачи',render:project=>taskBoard(project.id),create:{label:'Новая задача',action:'task'}}},
   search:()=>data.tasks.map(task=>resolvedRecord('tasks',task)).map(task=>({
     kind:'task',id:task.id,label:task.title,detail:'Задача',
     context:[taskKey(task),task.description,task.owner,task.pullRef?'PR #'+task.pullRef:'',task.commitRef,blocker(task)?.title,projectTitle(task.project),...tagsFor(task)].join(' '),
