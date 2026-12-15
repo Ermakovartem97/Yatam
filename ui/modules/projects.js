@@ -5,7 +5,6 @@ import { actual, amounts, journalAmount, metrics, monthControl, projectOperation
 import { contextFor } from '../core/navigation.js';
 import { isModuleEnabled, projectSections } from '../core/modules.js';
 import { resolvedRecord } from '../core/relations.js';
-import { recordLinksPanel } from '../core/relation-panel.js';
 import { mountGitHub, projectGitHub, refreshGitHub, saveGitHub, unlinkGitHub } from './project-github.js';
 import { githubRepository } from '../core/github-repository.js';
 import { canManageStudio, canWork } from '../core/studio-access.js';
@@ -78,8 +77,8 @@ function mapPage(project) {
     ${current.note ? `<p class="sub">${esc(current.note)}</p>`:''}
     ${/^https?:\/\//i.test(current.url) ? `<p class="sub"><a href="${esc(current.url)}" target="_blank" rel="noopener noreferrer">Открыть сервис</a></p>`:''}
     ${totals ? `<ul class="list service-detail">${[['Выручка','revenue'],['Расходы','costs'],['Выплаты','payout']].map(([label,key])=>
-      `<li class="list-row"><div>${label}</div><strong>${journalAmount(totals[key],key,{project:project.id,service:current.id})}</strong></li>`).join('')}</ul>` : ''}` : empty(financials?'Выбери сервис на карте, чтобы увидеть его связи и суммы за месяц.':'Выбери сервис на карте, чтобы увидеть его связи.');
-  return (financials ? `<div class="finance-filters">${monthControl()}</div>` + metrics(actual(viewState.chosenMonth,project.id),viewState.chosenMonth,project.id) : '') + `<div class="service-grid">${card('Связи проекта',
+      `<li class="list-row"><div>${label}</div><strong>${journalAmount(totals[key],key,{project:project.id,service:current.id})}</strong></li>`).join('')}</ul>` : ''}` : empty(financials?'Выбери сервис на карте, чтобы увидеть расходы за месяц.':'Выбери сервис на карте, чтобы посмотреть подробности.');
+  return (financials ? `<div class="finance-filters">${monthControl()}</div>` + metrics(actual(viewState.chosenMonth,project.id),viewState.chosenMonth,project.id) : '') + `<div class="service-grid">${card('Сервисы проекта',
     nodes.length ? `<div class="service-map" tabindex="0" role="region" aria-label="Карта сервисов проекта"><div class="service-root">
       <div class="service-node root-node"><span class="service-node-role">Проект</span><strong>${esc(project.name)}</strong></div>${branch('')}
     </div></div>` : empty('Добавь сервис, чтобы построить карту.'),
@@ -105,7 +104,6 @@ function projectPage(p, tab) {
   const section=(tab!=='start' || showStart ? sections[tab] : undefined) ?? sections.map;
   const extra=section.create ? button(section.create.label,section.create.action,`data-project="${esc(p.id)}"`,'quiet') : '';
   return heading(p.name,p.description,badge(stages[p.stage],'status '+(p.stage==='live'?'green':'amber'))+button('Изменить','project',`data-id="${p.id}"`)+extra)
-    + recordLinksPanel('projects',p.id)
     + (p.owner || p.due || p.next ? `<div class="filters">${p.owner ? `<span class="pill">${esc(p.owner)}</span>`:''}${p.due ? `<span class="pill">Контрольная точка · ${dueText(p.due)}</span>`:''}${p.next ? `<span class="meta">${esc(p.next)}</span>`:''}</div>`:'')
     + `<nav class="tabs" aria-label="Разделы проекта">${visibleSections.map(([id,entry])=>`<button class="tab ${section===entry?'active':''}" ${section===entry?'aria-current="page"':''} data-route="project/${esc(p.id)}/${id}">${esc(entry.title)}</button>`).join('')}</nav>`
     + (tab==='start' && showStart ? projectSetupScreen(p,{task,service,repository,tasksEnabled,canManage:canManageStudio()}) :
@@ -133,8 +131,7 @@ export { parentOptions, projectFields, projectOptions, projectTitle, roles, serv
 export default {
   id:'projects', title:'Проекты', icon:'▱', routes:['project'],
   records:{
-    collection:'projects',title:'name',route:record=>'project/'+record.id,fields:projectFields,
-    insert(state,record) { state.projects.push(record); },
+    collection:'projects',title:'name',fields:projectFields,
     validate:validateProject,
   },
   render(context,{page,id,tab}) {

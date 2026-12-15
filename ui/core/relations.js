@@ -3,10 +3,9 @@ import { enabledModules } from './modules.js';
 import { defaultLinkRules } from './relation-data.js';
 import { data } from './store.js';
 
-export const linksRules = (state=data) => state?.linkRules ?? defaultLinkRules;
-export const recordModule = id => modules.find(module=>module.id===id && module.records);
+const linksRules = (state=data) => state?.linkRules ?? defaultLinkRules;
+const recordModule = id => modules.find(module=>module.id===id && module.records);
 export const linkModules = () => enabledModules().filter(module=>module.records);
-const activeModule = id => linkModules().find(module=>module.id===id);
 const sameRecord = (record,module,id) => record.module===module && record.id===id;
 const recordsIn = (module,state) => module.records.list?.(state) ?? state[module.records.collection] ?? [];
 export function storedRecord(module,id,state=data) {
@@ -14,7 +13,7 @@ export function storedRecord(module,id,state=data) {
   return definition && recordsIn(definition,state).find(record=>record.id===id);
 }
 
-export function recordFields(module,state=data,source=false) {
+function recordFields(module,state=data,source=false) {
   const {fields,title,sourceFields}=module.records;
   return {...fields,...(source ? sourceFields?.(state) : {}),...(source || !title ? {} : {
     [title]:{...fields[title],required:true},
@@ -39,28 +38,15 @@ export function pruneRecordLinks(state) {
     storedRecord(from.module,from.id,state) && storedRecord(to.module,to.id,state));
 }
 
-export function relatedRecords(module,id,state=data) {
+function relatedRecords(module,id,state=data) {
   return (state?.recordLinks ?? []).filter(({from,to})=>sameRecord(from,module,id) || sameRecord(to,module,id))
     .map(link=>{
       const outgoing=sameRecord(link.from,module,id);
       const endpoint=outgoing ? link.to : link.from;
       const peer=recordModule(endpoint.module);
-      return {link,outgoing,endpoint,peer,record:storedRecord(endpoint.module,endpoint.id,state),
-        available:Boolean(activeModule(endpoint.module))};
+      return {link,outgoing,peer,record:storedRecord(endpoint.module,endpoint.id,state)};
     });
 }
-
-export function availableLinkRules(module,id,state=data) {
-  const source=activeModule(module);
-  const record=source && storedRecord(module,id,state);
-  if (!record) return [];
-  return configuredLinkRules(module,state).filter(rule=>
-    (source.records.canCreateRelated?.(record,rule,state) ?? true) &&
-    !relatedRecords(module,id,state).some(({link,outgoing,record})=>outgoing && link.rule===rule.id && record));
-}
-
-export const configuredLinkRules = (module,state=data) =>
-  linksRules(state).filter(rule=>rule.from===module && activeModule(rule.to)?.records.insert);
 
 function readField(module,record,key,state) {
   const fields=recordFields(module,state,true);
@@ -68,7 +54,7 @@ function readField(module,record,key,state) {
   return field ? field.read ? field.read(record) : record[key] : undefined;
 }
 
-export function mappedValues(source,record,target,rule,state=data) {
+function mappedValues(source,record,target,rule,state=data) {
   const values={};
   const targets=recordFields(target,state);
   for (const pair of rule.fields) {
@@ -118,7 +104,7 @@ export function lockLinkedFields(form,module,id) {
     control.value=value;
     control.readOnly=true;
     control.dataset.liveField='';
-    control.title='Значение берётся из связанной записи';
+    control.title='Это поле заполняется автоматически';
   }
 }
 

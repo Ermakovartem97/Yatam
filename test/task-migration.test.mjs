@@ -46,7 +46,9 @@ test('0019 · переход с 0018, повторный запуск и отк�
   await run("UPDATE studio_workspaces SET revision=8,payload=? WHERE studio_id='legacy'",JSON.stringify({...data,tasks:[]}));
   assert.equal((await rows("SELECT * FROM studio_tasks WHERE studio_id='legacy'")).length,0);
   await run("UPDATE studio_workspaces SET revision=9,payload=?,change_info=? WHERE studio_id='legacy'",JSON.stringify(data),'{"restored":7}');
-  assert.deepEqual(await rows('SELECT * FROM studio_task_comments'),before[2]);
+  // Reusing a task id must not bring back deleted discussions.
+  assert.deepEqual(await rows('SELECT * FROM studio_task_comments'),[]);
+  assert.deepEqual(await rows('SELECT * FROM studio_history'),before[1]);
   assert.deepEqual((await rows("SELECT * FROM studio_tasks WHERE studio_id='legacy' ORDER BY position")).map(row=>JSON.parse(row.payload)),data.tasks);
   await run("DELETE FROM studio_workspaces WHERE studio_id='legacy'");
   assert.deepEqual((await rows('SELECT studio_id FROM studio_tasks')).map(r=>r.studio_id),['archived']);

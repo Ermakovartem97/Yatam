@@ -11,7 +11,7 @@ const editorKinds={project:'projects',service:'projects',task:'tasks',transactio
 const editorForms={'flow-editor':'flows','skill-editor':'skills','document-editor':'documents','idea-editor':'ideas','idea-create':'ideas','model-form':'finance','column-form':'tasks'};
 const workModules=form=>form ? (form.dataset.linkModules?.split(' ') ??
   [editorForms[form.id] ?? editorKinds[form.dataset.kind] ?? form.dataset.module].filter(Boolean)) : [];
-const editor=form=>Boolean(form && (workModules(form).length || form.id==='link-rule-form'));
+const editor=form=>Boolean(form && workModules(form).length);
 const dirty=form=>Boolean(form?.hasAttribute('data-studio-draft') || form?.id==='idea-editor' && ideaDrafts.has(form.dataset.id));
 const disabled=ids=>ids.some(id=>studioAccess.hiddenModules.includes(id));
 
@@ -132,8 +132,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       const inline=inlineDraft();
       const blockedPage=Boolean(inline && (!canWork() || disabled([...routeModules(),...workModules(inline)])));
       const modal=openForm();
-      const blockedDialog=editor(modal) && (!canWork() || disabled(workModules(modal)) ||
-        modal.id==='link-rule-form' && !canManageStudio());
+      const blockedDialog=editor(modal) && (!canWork() || disabled(workModules(modal)));
       pauseForm(inline,blockedPage);
       if (editor(modal)) pauseForm(modal,blockedDialog);
       notices(blockedPage,blockedDialog);

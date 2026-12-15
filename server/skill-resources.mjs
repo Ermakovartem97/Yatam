@@ -1,6 +1,6 @@
 import { getStudioAccess } from './studio-access.mjs';
 import { repoGrants,repositorySnapshot } from './project-github.mjs';
-import { checksum } from '../ui/core/backup-format.js';
+import { checksum } from '../ui/core/transfer-format.js';
 import { json } from './http.mjs';
 import { visibleAgents } from './agents.mjs';
 

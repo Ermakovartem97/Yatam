@@ -28,7 +28,8 @@ export async function checkDocuments(a,b,origin) {
   assert.ok((await a.$eval(text,n=>n.value)).includes('[x]'));
   await go('[data-publish]');
   await go('dialog [data-apply]');
-  await a.waitForSelector('.doc-relations');
+  await a.waitForFunction(url=>location.href!==url && !!document.querySelector('[data-url]'),{},original);
+  assert.equal(await a.$('.doc-relations, [data-attach], .record-links'),null);
   assert.notEqual(a.url(),original);
   assert.equal(await a.$eval('#document-editor [name=folder]',n=>n.value),'');
   const shared=a.url();
@@ -54,17 +55,7 @@ export async function checkDocuments(a,b,origin) {
   await saved(3);
   assert.equal((await a.$$('.doc-history button')).length,3);
   assert.doesNotMatch(await a.$eval(text,n=>n.value),/Новая версия/);
-  for (const module of ['projects','tasks','ideas']) {
-    await go('.doc-relations summary');
-    const select='.doc-relations select';
-    const value=await a.$eval(select+' [data-module="'+module+'"]',n=>n.value);
-    await a.select(select,value);
-    await go('[data-attach]');
-    await a.waitForSelector('.doc-relations [data-record-open="'+module+'"]');
-  }
-  await go('.doc-relations [data-record-open="projects"]');
-  await go('[data-record-open="documents"]');
-  await saved(3);
+
   assert.equal(a.url(),shared);
   await a.setViewport({width:360,height:740});
   await a.$eval(title,n=>n.value='Название'.repeat(19));
@@ -72,5 +63,5 @@ export async function checkDocuments(a,b,origin) {
   await a.type('[data-doc-search]','Черновик второй');
   await a.waitForFunction(()=>document.querySelectorAll('.doc-row').length===1);
   assert.match(await a.$eval('.doc-row',n=>n.textContent),/План выпуска/);
-  console.log('Documents: private copy, preview, concurrent saves, restore, links and search passed.');
+  console.log('Documents: private copy, preview, concurrent saves, version restore and search passed.');
 }

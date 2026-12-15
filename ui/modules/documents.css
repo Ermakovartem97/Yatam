@@ -42,11 +42,8 @@
 .doc-review { max-height:80dvh; overflow:auto; overflow-wrap:anywhere }
 .doc-review h3 { margin-top:16px }
 .doc-saved { border-top:1px solid var(--line); padding-top:16px }
-.doc-saved .meta,.doc-history,.doc-relations { margin-top:12px }
+.doc-saved .meta,.doc-history { margin-top:12px }
 .doc-history time { margin-left:auto; color:var(--muted) }
-.doc-relations .text-btn { display:block; padding:8px 0; white-space:normal; text-align:left }
-.doc-relations .record-links .button { white-space:normal; text-align:left; min-width:0; overflow-wrap:anywhere }
-.doc-relations select { flex:1; min-width:120px }
 @media(max-width:800px) {
   .documents { grid-template-columns:minmax(0,1fr) }
   .doc-nav { border:0; border-bottom:1px solid var(--line); border-radius:12px 12px 0 0; padding:12px }

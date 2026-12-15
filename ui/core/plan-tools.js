@@ -1,5 +1,5 @@
 import { aiRequest } from './agents.js';
-import { linkModules, relatedRecords, resolvedRecord, storedRecord } from './relations.js';
+import { linkModules, resolvedRecord, storedRecord } from './relations.js';
 import { button, esc } from './ui.js';
 
 const labels={title:'Название',description:'Описание',priority:'Приоритет'};
@@ -16,27 +16,20 @@ export function fieldComparison(form,fields={},stale) {
       <span><strong>${labels[field]}</strong>
         <small>Сейчас</small><span>${esc(display(field,control.value))}</span>
         <small>Предложение</small><span>${esc(display(field,after))}</span>
-        ${linked?'<small>Поле управляется связанной записью</small>':''}
+        ${linked?'<small>Поле заполняется автоматически</small>':''}
       </span></label>`;
   }).join('');
 }
 
 function materials(form) {
   const items=[];
-  const seen=new Set();
-  function addRecord(module,id) {
-    const key=module.id+':'+id;
-    const record=storedRecord(module.id,id);
-    if (!record || seen.has(key)) return;
-    seen.add(key);
-    const values=resolvedRecord(module.id,record);
-    const text=[values[module.records.title],values.description].filter(v=>typeof v==='string' && v.trim()).join('\n');
-    if (text) items.push([module.title,text]);
-  }
   const projects=linkModules().find(m=>m.id==='projects');
-  if (projects && form.elements.project.value) addRecord(projects,form.elements.project.value);
-  for (const {available,peer,endpoint} of relatedRecords('tasks',form.dataset.id)) {
-    if (available && peer) addRecord(peer,endpoint.id);
+  const id=form.elements.project.value;
+  const project=projects && id && storedRecord('projects',id);
+  if (project) {
+    const {name,description}=resolvedRecord('projects',project);
+    const text=[name,description].filter(v=>typeof v==='string' && v.trim()).join('\n');
+    if (text) items.push([projects.title,text]);
   }
   const steps=[...form.querySelectorAll('[data-step-name]')].map(el=>el.value.trim()).filter(Boolean);
   if (steps.length) items.push(['Текущие подзадачи',steps.join('\n')]);
@@ -54,7 +47,7 @@ export function bindMaterials(panel,prompt) {
     if (body.hidden) return;
     const items=materials(panel.closest('form'));
     if (!items.length) {
-      body.textContent='У задачи пока нет связанных записей, подзадач или загруженных комментариев.';
+      body.textContent='У задачи пока нет материалов проекта, подзадач или загруженных комментариев.';
       return;
     }
     body.innerHTML=`<div class="plan-sources">${items.map(([name,text],i)=>`

@@ -1,5 +1,4 @@
 import { agentsPanel, bindAgents } from './agents.js';
-import { historyPanel, bindHistory } from './history.js';
 import { button, esc, options } from './ui.js';
 import { confirmStudioPurge, openStudioDirectory, roleNames, selectedStudioLink, studioEndpoint, updateDirectoryStudio } from './studio-directory.js';
 import { teamInvitationsPanel } from './invitations.js';
@@ -60,7 +59,7 @@ export function teamPanel() {
     <div class="actions">${button('Все студии','','data-studio-directory','quiet')}${button('Восстановить студию','','data-team-action="restore"','primary')}</div>
     ${studioAccess.role==='creator'?`<div class="studio-team-purge">${button('Удалить безвозвратно','','data-team-action="purge"','quiet danger')}</div>`:''}
     <p class="studio-team-message" role="status" hidden></p></section>`;
-  const tabs={members:'Участники',...(document.documentElement.dataset.hosting==='vercel'?{invite:'Приглашения'}:{}),agents:'Агенты',history:'История',studio:'Студия'};
+  const tabs={members:'Участники',...(document.documentElement.dataset.hosting==='vercel'?{invite:'Приглашения'}:{}),agents:'Агенты',studio:'Студия'};
   return `<div class="team-tabs" role="group" aria-label="Управление командой">${Object.entries(tabs).map(([id,label])=>
     `<button type="button" data-team-tab="${id}" aria-pressed="${id==='members'}">${label}</button>`).join('')}</div>
   <section class="studio-team-section" data-team-pane="studio" hidden><h2>Значок и название студии</h2><div class="studio-team-name">
@@ -68,29 +67,28 @@ export function teamPanel() {
     <label><span class="sr-only">Название студии</span><input type="text" data-team-name maxlength="80" value="${esc(studioAccess.name)}"></label>
     ${button('Сохранить','','data-team-action="rename"')}
   </div><p class="meta" id="studio-icon-help">Введи эмодзи или букву. Очисти поле, чтобы вернуть первую букву названия.</p></section><section class="studio-team-section" data-team-pane="members">
-    <div class="studio-team-heading"><h2>Участники студии</h2>${button('Ссылка на студию','','data-team-action="copy"')}</div>
+    <div class="studio-team-heading"><h2>Участники студии</h2><button type="button" class="team-copy" data-team-action="copy" title="Скопировать адрес студии для участников"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></svg>Скопировать адрес</button></div>
     <p class="meta">${document.documentElement.dataset.hosting==='vercel'
-      ? 'Выдай роль на email, с которым человек войдёт в Yatam. При входе через GitHub используется основной подтверждённый адрес.'
+      ? 'Укажи почту для входа в Yatam или основную подтверждённую почту GitHub.'
       : 'Выдай роль по email аккаунта. После входа эта студия появится в списке «По приглашению». Для текущего хостинга добавь тот же адрес в закрытый список доступа к сайту.'}</p>
     <div class="studio-team-add">
       <label>Email<input type="email" data-team-email maxlength="254" placeholder="name@example.com"></label>
       <label>Роль<select data-team-role>${options(assignable,'member')}</select></label>
-      ${button('Дать доступ','','data-team-action="grant"','primary')}
+      ${button('Дать доступ','','data-team-action="grant"','team-submit')}
     </div>
     <ul class="studio-member-list">${studioAccess.members.map(member=>`<li><div><strong>${esc(member.guest?member.name || 'Гость':member.email)}</strong>${member.self?'<small>Ты</small>':member.guest?'<small>По ссылке</small>':''}</div>
       ${member.self || member.role==='creator' ? `<span class="pill">${roleNames[member.role]}</span>` :
         `<select data-team-member="${esc(member.email)}" aria-label="Роль · ${esc(member.guest?member.name || 'Гость':member.email)}">${options(assignable,member.role)}</select>
          ${button('Убрать доступ','',`data-team-action="revoke" data-email="${esc(member.email)}"`,'quiet')}`}</li>`).join('')}</ul>
     <h3>Права доступа</h3><dl class="studio-role-guide">
-      <div><dt>Создатель</dt><dd>Полный доступ, включая удаление и восстановление студии.</dd></div>
-      <div><dt>Администратор</dt><dd>Работа с данными, управление людьми, разделами и настройками.</dd></div>
-      <div><dt>Участник</dt><dd>Работа с задачами, идеями, проектами и финансами.</dd></div>
-      <div><dt>Просмотр</dt><dd>Чтение данных и поиск.</dd></div>
+      <div><dt>Создатель</dt><dd>Полный доступ к студии и её настройкам.</dd></div>
+      <div><dt>Администратор</dt><dd>Управляет участниками, модулями и настройками.</dd></div>
+      <div><dt>Участник</dt><dd>Редактирует данные доступных разделов.</dd></div>
+      <div><dt>Просмотр</dt><dd>Читает данные и пользуется поиском.</dd></div>
     </dl>
   </section>
   ${document.documentElement.dataset.hosting==='vercel'?teamInvitationsPanel():''}
   ${agentsPanel()}
-  ${historyPanel()}
   ${studioAccess.role==='creator'?`<section class="studio-team-section archive-zone" data-team-pane="studio" hidden><h2>Архив</h2><p class="meta">Архивную студию можно восстановить из списка «Все студии».</p>
     ${button('Перенести в архив','','data-team-action="archive"','danger')}</section>`:''}
   <p class="studio-team-message" role="status" hidden></p>`;
@@ -107,7 +105,6 @@ export function bindStudioTeam(main,render) {
       if (!pane.hidden) pane.dispatchEvent(new Event('panel-open',{bubbles:true}));
     }
   });
-  bindHistory(main);
   bindAgents(main);
   let busy=false;
   async function save(change,control) {

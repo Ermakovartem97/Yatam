@@ -1,12 +1,10 @@
 import { bindDiscussion } from './skill-review.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { button,dialog,esc,firstRecord,heading, skeleton } from '../core/ui.js';
-import { data,persist,report } from '../core/store.js';
+import { report } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
 import { navigate,render } from '../core/navigation.js';
-import { linkModules,relatedRecords } from '../core/relations.js';
-import { recordLinksPanel } from '../core/relation-panel.js';
 import { bindEditor,editorBody,preview } from './document-editor.js';
 
 const date=value=>new Date(value).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
@@ -57,40 +55,6 @@ function welcome() {
   });
 }
 
-function links(id) {
-  const existing=relatedRecords('documents',id);
-  const panel=recordLinksPanel('documents',id);
-  if (!canWork()) return panel;
-  const choices=linkModules().filter(m=>m.id!=='documents' && Array.isArray(data[m.records.collection]))
-    .map(m=>`<optgroup label="${esc(m.title)}">${data[m.records.collection]
-      .filter(row=>!existing.some(e=>e.endpoint.module===m.id && e.endpoint.id===row.id))
-      .map(row=>`<option data-module="${esc(m.id)}" value="${esc(row.id)}">${esc(row[m.records.title])}</option>`).join('')}</optgroup>`).join('');
-  return `<div class="doc-relations">${panel}
-    <details><summary>Управление связями</summary>
-      ${choices.includes('<option')?`<div class="actions"><select aria-label="Связать с записью"><option value="">Выбери запись</option>${choices}</select>
-        <button type="button" class="button" data-attach>Связать</button></div>`:'<p class="meta">Нет доступных записей для связи.</p>'}
-      ${existing.map(({link,record,peer,available},i)=>available && record && link.rule==='document-reference'?
-        `<button type="button" class="text-btn" data-detach="${i}">Убрать связь · ${esc(record[peer.records.title])}</button>`:'').join('')}
-    </details></div>`;
-}
-
-function bindLinks(root,id) {
-  const existing=relatedRecords('documents',id);
-  const saveLink=async update=>{
-    if (await persist(update,'Связи обновлены',['documents'])) render();
-  };
-  const add=root.querySelector('[data-attach]');
-  if (add) add.onclick=()=>{
-    const option=root.querySelector('.doc-relations select').selectedOptions[0];
-    if (option.value) saveLink(state=>(state.recordLinks??=[]).push({rule:'document-reference',
-      from:{module:'documents',id},to:{module:option.dataset.module,id:option.value}}));
-  };
-  for (const control of root.querySelectorAll('[data-detach]')) control.onclick=()=>{
-    const pos=data.recordLinks.indexOf(existing[control.dataset.detach].link);
-    if (pos>=0) saveLink(state=>state.recordLinks.splice(pos,1));
-  };
-}
-
 function editor(doc,history) {
   const editable=canWork();
   const scope=doc.personal?'Только я':'Вся студия';
@@ -113,7 +77,7 @@ function editor(doc,history) {
     <button class="button quiet" data-export>Скачать .md</button>
     <button class="button quiet" data-url>Скопировать ссылку</button>
   </div>
-  ${doc.personal?'<p class="meta">Ссылка не открывает доступ другим людям.</p>':links(doc.id)}
+  ${doc.personal?'<p class="meta">Ссылка не открывает доступ другим людям.</p>':''}
   ${editable && !doc.personal && isModuleEnabled("skills")?'<details class="skill-review"><summary>Обсудить фрагмент с агентом</summary><section></section></details>':""}
   <details class="doc-history"><summary>История · ${history.length}</summary>${history.map(h=>
     `<button type="button" data-version="${h.version}"><b>v${h.version}</b> ${esc(h.author)} <time>${date(h.created)}</time></button>`).join('')}</details></div>`:''}`;
@@ -175,7 +139,6 @@ function bindDocument(root,doc) {
   }
   if (!doc.id) { fields.title.focus(); return; }
   bindDiscussion(root,doc);
-  bindLinks(root,doc.id);
   root.querySelector('[data-url]').onclick=async event=>{
     const button=event.currentTarget;
     try { await navigator.clipboard.writeText(location.href); button.textContent='Ссылка скопирована'; }
@@ -270,7 +233,7 @@ export default {
   loadIndex,
   search:()=>index.map(doc=>({kind:'route',id:route(doc.id),label:doc.title,detail:doc.personal?'Только я':'Документ студии',context:doc.folder})),
   records:{
-    title:'title',fields:{title:{label:'Название'}},route:doc=>route(doc.id),
+    title:'title',fields:{title:{label:'Название'}},
     list(state) {
       // References must survive pruning before the asynchronous index arrives.
       const records=new Map(index.filter(doc=>!doc.personal).map(doc=>[doc.id,doc]));

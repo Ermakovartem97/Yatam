@@ -1,5 +1,5 @@
 import { json } from './http.mjs';
-import { unpackedLimit, partBytes } from '../ui/core/backup-format.js';
+import { unpackedLimit, partBytes } from '../ui/core/transfer-format.js';
 
 const tooLarge=()=>json({message:'Файл или часть запроса слишком велики. Изменения не сохранены.'},413);
 const invalid=()=>json({message:'Передача прервалась. Отправь данные ещё раз.'},400);

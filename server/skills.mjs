@@ -1,6 +1,6 @@
 import { repoGrants } from './project-github.mjs';
 import { json } from './http.mjs';
-import { checksum } from '../ui/core/backup-format.js';
+import { checksum } from '../ui/core/transfer-format.js';
 import { studioPersonId,studioTaskAssignees,studioWriteAllowed,studioWriteParams,workspaceModulesAllowed } from './studio-access.mjs';
 import { connections } from './agents.mjs';
 import { savedKey } from './personal-connections.mjs';

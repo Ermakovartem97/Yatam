@@ -5,7 +5,6 @@ import { resourceServer } from './skill-resources.mjs';
 import { documents } from './documents.mjs';
 import { writeRecord } from './records.mjs';
 import { readPage, receive } from './transfer.mjs';
-import { downloadBackup, restoreBackup } from './backup.mjs';
 import { writeTask, invalidSubtasks } from './tasks.mjs';
 import { connect, connectClient, devices } from './connect.mjs';
 import { personalConnections } from './personal-connections.mjs';
@@ -14,7 +13,6 @@ import { changeStudioAccess, createStudio, getStudioAccess, initialStudioId, lis
   memberChangedStructure, normalizeStudioEmail, studioAccessResponse, studioManagers, studioTaskAssignees,
   studioWriteAllowed, studioWriteParams, workspaceModulesAllowed } from './studio-access.mjs';
 import { personalProfile } from './studio-profile.mjs';
-import { history } from './history.mjs';
 import { agents } from './agents.mjs';
 import { assistant } from './assistant.mjs';
 import { planJournal } from './plans.mjs';
@@ -49,8 +47,7 @@ export default {
         if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) {
           return json({ message: 'Запрос с другого сайта.' }, 403);
         }
-        if (url.pathname==='/api/studios' && url.searchParams.get('view')==='restore' &&
-            request.headers.get('Content-Type')==='application/octet-stream') return await restoreBackup(request,db,email,userId);
+        if (url.pathname==='/api/studios' && url.searchParams.get('view')==='restore') return json({message:'Функция отключена.'},410);
         if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
           return json({ message: 'Ожидался JSON.' }, 415);
         }
@@ -106,8 +103,7 @@ export default {
         if (view==='plan-journal' && request.method==='GET') return await planJournal(db,access,email,userId,url.searchParams.get('task'));
         if (view==='connect') return await connect(request,db,access,email,userId,initialCreator);
         if (view==='page' && request.method==='GET') return await readPage(db,studioId,url);
-        if (view==='backup') return await downloadBackup(request,db,access,email,initialCreator);
-        if (view==='history') return await history(request,db,access,email,initialCreator);
+        if (view==='backup' || view==='history') return json({message:'Функция отключена.'},410);
         if (view==='agent-people' && request.method==='GET' && access.role!=='viewer') {
           return json({people:await studioTaskAssignees(db,access,email,userId,false,true)});
         }
@@ -187,7 +183,7 @@ export default {
           const visible=await db.prepare(`SELECT count(*) AS total FROM studio_documents WHERE studio_id=?
             AND owner IS NULL AND version=1 AND id IN (SELECT value FROM json_each(?))`)
             .bind(studioId,JSON.stringify(ids)).first();
-          if (visible.total!==ids.length) return json({message:'Связи доступны только для документов студии.'},400);
+          if (visible.total!==ids.length) return json({message:'Для этого действия нужен общий документ студии.'},400);
         }
       }
       if (data.tasks.some(task=>task?.assigneeId)) {

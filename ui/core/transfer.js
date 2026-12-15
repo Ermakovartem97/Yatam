@@ -1,4 +1,4 @@
-import { partBytes, unpackedLimit } from './backup-format.js';
+import { partBytes, unpackedLimit } from './transfer-format.js';
 
 export function requestError(response,result) {
   const message=response.status===413?'Слишком большой объём передачи. Уменьши файл или размер одной записи.':

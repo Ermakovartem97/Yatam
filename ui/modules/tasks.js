@@ -11,7 +11,6 @@ import { viewState } from '../workspace/state.js';
 import { render } from '../core/navigation.js';
 import { canWork, lockStudioForm } from '../core/studio-access.js';
 import { lockLinkedFields, resolvedRecord } from '../core/relations.js';
-import { recordLinksPanel } from '../core/relation-panel.js';
 import { bindTaskDiscussion, bindTaskSubtasks, taskDiscussion, taskSubtasks } from './task-details.js';
 import { showTaskAvatars, taskAvatar, taskPeople } from './task-people.js';
 
@@ -301,7 +300,7 @@ async function bindAssigneeField(form) {
   if (owner.hasAttribute('data-live-field')) {
     select.disabled=true;
     status.hidden=false;
-    status.textContent='Исполнитель берётся из связанной записи.';
+    status.textContent='Исполнитель назначается автоматически.';
     return;
   }
   if (!canWork()) {
@@ -379,7 +378,7 @@ function openTaskDialog(task,project,stage) {
   const isEdit=Boolean(task.id);
   const type=taskTypeOf(task);
   const showAssistant=isEdit && canWork();
-  const tabs={main:'Задача',fields:'Поля и связи',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
+  const tabs={main:'Задача',fields:'Параметры',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
   dialog.innerHTML=`<form id="edit-form" class="task-modal" data-kind="task" data-id="${esc(task.id || '')}">
     <header class="task-modal-header">
       <div class="task-modal-context">
@@ -412,7 +411,6 @@ function openTaskDialog(task,project,stage) {
           ${field('Метки через запятую','tags',tagsFor(task).join(', '))}
         </div>
         ${linkFields(task,project)}
-        ${isEdit?recordLinksPanel('tasks',task.id):''}
       </section>
       ${showAssistant?assistantPanel('',true):''}
       ${isEdit?journalPanel:''}
@@ -635,10 +633,6 @@ export default {
       type:{label:'Тип',default:'task',choices:taskTypes},
       priority:{label:'Приоритет',default:'normal',choices:taskPriorities},
     },
-    insert(state,record) {
-      state.tasks.push({...record,number:state.nextTaskNumber++,stage:openColumn().id,tags:[]});
-    },
-    open(record) { openTaskDialog(lookup('tasks',record.id),record.project); },
   },
   count:()=>data.tasks.filter(task=>!isDone(task)).length,
   create:{label:'Задачу',action:'task',projectScoped:true},

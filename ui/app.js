@@ -9,7 +9,6 @@ import { bindStudioDirectory, loadStudioDirectory, selectedStudioId } from './co
 import { main } from './core/ui.js';
 import { demo } from './workspace/demo.js';
 import { assignTaskNumbers } from './modules/tasks.js';
-import { bindRecordLinks } from './core/relation-panel.js';
 import { prepareRecordLinks } from './core/relations.js';
 import { bindModuleSettings } from './core/module-settings.js';
 import { bindStudioSync, confirmDraftNavigation } from './core/studio-sync.js';
@@ -26,7 +25,6 @@ if (!await showHostedEntry()) {
   bindProfile({refresh:()=>{ render(); renderWidgets(); },renderRail:refreshRail});
   bindStudioTeam(main,refreshRail);
   bindModuleSettings(main,refreshRail);
-  bindRecordLinks();
   bindInvitations();
   await Promise.allSettled([loadStudioDirectory(),loadProfile(),loadInvitationInbox()]);
   bindStudioDirectory();

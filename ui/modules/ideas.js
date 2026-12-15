@@ -3,8 +3,7 @@ import { viewState } from '../workspace/state.js';
 import { data, lookup, persist, saving } from '../core/store.js';
 import { button, dialog, empty, esc, heading, firstRecord } from '../core/ui.js';
 import { navigate, render } from '../core/navigation.js';
-import { availableLinkRules, configuredLinkRules, formRecordValues, lockLinkedFields, resolvedRecord, storedRecord } from '../core/relations.js';
-import { recordLinksPanel } from '../core/relation-panel.js';
+import { formRecordValues, lockLinkedFields, resolvedRecord, storedRecord } from '../core/relations.js';
 import { isModuleEnabled } from '../core/modules.js';
 
 const workflow = {new:'Новая',testing:'На проверке',ready:'К запуску',converted:'Проект'};
@@ -36,7 +35,7 @@ function ideasPage(context,{id}) {
     `<div class="idea-split">
       <section class="idea-index" aria-label="Список идей"><label class="idea-search"><span class="sr-only">Поиск идей</span><input type="search" data-filter="ideaSearch" placeholder="Поиск идей" value="${esc(viewState.ideaSearch)}"></label>
       ${items.length ? Object.entries(ideaSections).filter(([id])=>groups.has(id)).map(([id,label])=>`<section class="idea-list-group" aria-labelledby="idea-group-${id}">
-        <h2 id="idea-group-${id}"><span class="idea-row-dot" data-stage="${id}" aria-hidden="true"></span>${id==='converted' && !isModuleEnabled('projects')?'Связанные идеи':label}<span class="idea-group-count">${groups.get(id).length}</span></h2>
+        <h2 id="idea-group-${id}"><span class="idea-row-dot" data-stage="${id}" aria-hidden="true"></span>${label}<span class="idea-group-count">${groups.get(id).length}</span></h2>
         ${groups.get(id).map(idea=>`<button class="idea-index-row" type="button" data-action="idea-select" data-id="${esc(idea.id)}" aria-pressed="${chosen.id===idea.id}"><strong>${esc(idea.title)}</strong>
           ${idea.audience || ideaDrafts.has(idea.id) ? `<small>${[idea.audience,ideaDrafts.has(idea.id)?'Черновик':''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</button>`).join('')}
       </section>`).join('') : empty(search?'По этому запросу ничего не нашлось.':'Здесь появятся ваши идеи.')}
@@ -52,19 +51,18 @@ function ideaWorkflow(idea,stage) {
   const active=paused ? previous : stage;
   const position=Object.keys(workflow).indexOf(active);
   const projects=isModuleEnabled('projects');
-  const projectRule=configuredLinkRules('ideas').find(rule=>rule.to==='projects');
   const hint = {
-    new:projectRule ? 'На этапе «К запуску» появится действие «'+projectRule.name+'».' : 'Нажми нужный этап.',
+    new:'Выбери этап, когда начнёшь проверку.',
     testing:'Запиши результат проверки, прежде чем запускать идею.',
-    ready:availableLinkRules('ideas',idea.id).length?'Доступные действия — в блоке «Связи».':'Идея готова к запуску.',
+    ready:'Идея готова к запуску.',
     later:`Вернётся на этап «${workflow[previous]}».`,
-    converted:projects?'Идея связана с проектом.':'Связь с проектом сохранена. Модуль «Проекты» выключен.',
+    converted:'Идея уже в проекте.',
   }[stage];
   const action=paused ? button('Вернуть в работу','idea-stage',`data-stage="${previous}"`,'quiet') : '';
   return `<section class="idea-flow" aria-labelledby="idea-flow-title">
     <div class="idea-flow-heading"><h3 id="idea-flow-title" ${paused?'tabindex="-1" data-idea-stage-focus':''}>${paused?'Отложена':'Этап идеи'}</h3>
       ${paused || linked ? '' : button('Отложить','idea-stage','data-stage="later"','idea-pause')}</div>
-    <ol class="idea-flow-steps" aria-label="Этапы идеи">${Object.entries(workflow).filter(([id])=>id!=='converted' || projects && (projectRule || linked)).map(([id,label],index)=>{
+    <ol class="idea-flow-steps" aria-label="Этапы идеи">${Object.entries(workflow).filter(([id])=>id!=='converted' || projects && linked).map(([id,label],index)=>{
       const state=id===active ? paused?'paused':'current' : index<position?'past':'next';
       const contents=`<span class="idea-step-dot" aria-hidden="true">${state==='past'?'✓':''}</span><span>${label}</span>`;
       return `<li data-state="${state}">${!paused && !linked && id!==active && id!=='converted'
@@ -86,7 +84,6 @@ function ideaCard(idea,stage) {
         <h2 class="sr-only">${esc(idea.title)}</h2>
         <label class="idea-editor-title"><span class="sr-only">Название идеи</span><input name="title" maxlength="180" value="${esc(values.title)}" required></label>
         ${ideaWorkflow(idea,stage)}
-        ${recordLinksPanel('ideas',idea.id)}
       </header>
       <div class="idea-editor-fields">
         <label class="idea-description">Описание<textarea name="description" rows="2" maxlength="1000" placeholder="Что ты хочешь сделать и зачем?">${esc(values.description)}</textarea></label>
@@ -220,7 +217,7 @@ export { customFieldRow, ideaDrafts, openIdeaCreate, readIdeaForm, refreshIdeaDr
 export default {
   id:'ideas', title:'Банк идей', icon:'✧', render:ideasPage,
   records:{
-    collection:'ideas', title:'title', route:record=>'ideas/'+record.id,
+    collection:'ideas', title:'title',
     fields:{
       title:{label:'Название',map:true},
       description:{label:'Описание',type:'textarea',map:true},
@@ -235,9 +232,6 @@ export default {
         label:'Своё поле · '+name,read:record=>ideaFieldsFor(record).find(field=>field.name===name)?.value,
       }]));
     },
-    insert(state,record) { state.ideas.push({...record,stage:'new'}); },
-    beforeLink:saveIdea,
-    canCreateRelated: (idea,rule)=>rule.to!=='projects' || ideaStage(idea)==='ready',
     migrate(record,state) {
       const project=record.project;
       delete record.project;

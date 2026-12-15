@@ -105,9 +105,10 @@ export function invitationScreen() {
 
 export function teamInvitationsPanel() {
   return `<section class="studio-team-section" data-invite-manager data-team-pane="invite" hidden><h2>Пригласить в студию</h2>
-      <div class="studio-invite-actions">
-        <label>Роль по ссылке<select data-invite-link-role>${options({member:roles.member,viewer:roles.viewer},'member')}</select></label>
-        ${button('Создать ссылку','','data-invite-create="link"','primary')}
+      <div class="studio-team-add studio-invite-actions">
+        <div><h3>Одноразовая ссылка</h3><p class="meta">Для одного человека на 7 дней</p></div>
+        <label>Роль<select data-invite-link-role>${options({member:roles.member,viewer:roles.viewer},'member')}</select></label>
+        ${button('Создать ссылку','','data-invite-create="link"','team-submit')}
       </div>
       <div class="studio-invite-message" data-invite-output hidden>
         <label>Текст приглашения<textarea rows="5" readonly data-invite-message></textarea></label>
@@ -116,7 +117,7 @@ export function teamInvitationsPanel() {
       <div class="studio-team-add studio-invite-github">
         <label>Ник GitHub<input type="text" data-invite-login maxlength="40" placeholder="@username" autocomplete="off"></label>
         <label>Роль<select data-invite-role>${options(roles,'member')}</select></label>
-        ${button('Пригласить по нику','','data-invite-create="github"')}
+        ${button('Пригласить','','data-invite-create="github"','team-submit')}
       </div>
       <p class="meta" data-invite-feedback role="status" hidden></p>
       <h3 class="studio-invite-list-title">Активные приглашения</h3>

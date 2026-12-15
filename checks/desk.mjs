@@ -15,6 +15,18 @@ export async function checkDesk(a,origin) {
   })).status);
   assert.equal(failed,502);
   await a.goto(origin+'/?studio=main#profile/team');
+  await a.waitForSelector('[data-team-action=grant]',{visible:true});
+  assert.equal(await a.$('[data-team-tab=history], [data-history], [data-backup], [data-archive], [data-link-edit]'),null);
+  for (const width of [1151,360]) {
+    await a.setViewport({width,height:840});
+    assert.ok(await a.evaluate(()=>{
+      const form=document.querySelector('[data-team-pane=members] .studio-team-add');
+      const fields=[...form.querySelectorAll('input,select,button')].map(n=>n.getBoundingClientRect());
+      return fields.every(r=>r.height>=40 && r.left>=0 && r.right<=innerWidth) &&
+        (innerWidth<600 || fields.every(r=>r.bottom===fields[0].bottom));
+    }), 'Team layout at '+width);
+  }
+  await a.setViewport({width:1320,height:840});
   await go('[data-team-tab=agents]');
   await a.waitForSelector('[data-usage-kind]',{visible:true});
   await a.select('[data-usage-kind]','errors');
