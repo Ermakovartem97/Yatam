@@ -160,8 +160,7 @@ async function mount(panel) {
       const target=r.events.review || r.events.error?form.querySelector('[data-assistant]'):
         r.events.mention || r.events.reply?form.querySelector('[data-task-discussion]'):null;
       if (target) {
-        if (target.matches('[data-assistant]')) form.querySelector('[data-task-tab=ai]').click();
-        target.scrollIntoView({block:'center'});
+        form.querySelector(target.matches('[data-assistant]')?'[data-task-tab=ai]':'[data-task-tab=discussion]').click();
       }
     });
     const read=button.hasAttribute('data-mail-open') || !r.read;

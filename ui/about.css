@@ -44,8 +44,6 @@
 .intro-faq details+details { border-top:1px solid var(--line) }
 .intro-faq summary { cursor:pointer; padding:16px 0; display:flex; gap:16px; justify-content:space-between; color:var(--ink); font-weight:550; list-style:none }
 .intro-faq summary::-webkit-details-marker { display:none }
-.intro-faq summary::after { content:'+'; color:var(--purple) }
-.intro-faq details[open] summary::after { content:'−' }
 .intro-faq details p { padding-bottom:16px; max-width:68ch; font-size:var(--text-reading) }
 @media(prefers-reduced-motion:no-preference) {
   .sample section:not([hidden]) { animation:sample-step 180ms ease-out }

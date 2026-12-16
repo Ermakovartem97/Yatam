@@ -674,14 +674,9 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
   max-width:100%; list-style:none; cursor:pointer; font-size:var(--text-body); font-weight:500; color:var(--subtle)
 }
 summary::-webkit-details-marker { display:none }
-:where(main, .hosted-link-entry, dialog) summary::after {
-  content:""; flex:none; width:12px; height:12px; color:var(--muted);
-  background:linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat,
-             linear-gradient(currentColor 0 0) center / 1.5px 100% no-repeat
-}
-:where(main, .hosted-link-entry, dialog) details[open] > summary::after,
-.hosted-link-entry[open] > summary::after { background-size:100% 1.5px,0 0 }
-:where(main, .hosted-link-entry, dialog) summary:hover { color:var(--purple) }
+:where(main, .hosted-link-entry, dialog) summary { color:var(--purple) }
+:where(main, .hosted-link-entry, dialog) summary:hover { text-decoration:underline; text-underline-offset:3px }
+
 select {
   appearance:none;
   padding-right: 28px;
@@ -747,8 +742,17 @@ dialog:has(.task-modal) { width: min(94vw,630px); max-width: none; overflow: hid
 .task-modal-header { min-width:0; display:grid; gap:8px; padding:12px 20px 0; border-bottom:1px solid var(--line); background:var(--surface) }
 .task-modal-context { display:flex; gap:8px; min-width:0; align-items:center }
 .task-modal-project { margin-right:auto; overflow:hidden; color:var(--muted); font-size:var(--text-label); white-space:nowrap; text-overflow:ellipsis }
-.task-modal-context :is([data-discuss],[data-focus-day]),.task-tabs button { flex:none; border:0; background:none; color:var(--muted); padding:4px; font-size:var(--text-label); min-height:32px }
+.task-modal-context [data-focus-day],.task-tabs button { flex:none; border:0; background:none; color:var(--muted); padding:4px; font-size:var(--text-label); min-height:32px }
 .task-modal-context button:hover,.task-tabs button:hover { color:var(--ink) }
+.task-modal .task-tabs { flex-wrap:wrap; justify-content:flex-start; column-gap:12px; row-gap:0 }
+[data-task-pane=discussion] .task-detail-section { border:0; padding:0 }
+.task-modal [data-assistant]:not([hidden]) { gap:12px }
+.task-modal:has([data-task-pane=ai]:not([hidden])) { height:min(90dvh,820px) }
+.task-modal:has(:is([data-task-pane=ai],[data-task-pane=discussion],[data-task-pane=journal]):not([hidden])) .task-modal-footer { display:none }
+.task-modal [data-assistant] textarea { font-weight:400; font-size:var(--text-body) }
+[data-assistant] :is([data-intent-help],[data-device-note]) { margin:0; line-height:1.55 }
+[data-assistant] [data-device-note] { color:var(--subtle) }
+[data-assistant] :is([data-instructions],[data-preview],.day-answer):empty { display:none }
 .task-tabs { display:flex; gap:12px; min-width:0; overflow-x:auto; scrollbar-width:thin }
 .task-tabs button { border-bottom:2px solid transparent; padding:8px 4px; font-weight:500 }
 .task-tabs button:focus-visible { outline-offset:-2px; border-radius:4px }
@@ -804,7 +808,9 @@ dialog:has(.task-modal) { width: min(94vw,630px); max-width: none; overflow: hid
   .task-modal-primary { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .task-assignee { grid-column: 1/-1 }
   .task-tabs { gap:4px; justify-content:space-between }
+  .task-modal .task-tabs { column-gap:4px; justify-content:space-between }
   .task-tabs button { font-size:var(--text-caption); padding-inline:2px }
+  .task-modal .task-tabs button { padding-inline:0 }
   .task-modal-context { gap:4px }
   .task-modal .task-modal-title { font-size:1.12rem }
   .task-modal-fields { grid-template-columns:minmax(0,1fr) }

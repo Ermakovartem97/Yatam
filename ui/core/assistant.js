@@ -10,13 +10,15 @@ window.addEventListener('pagehide',()=>tabKeys.clear());
 
 export function assistantPanel(extra='',task=false) {
   const body=`
-      <label>Кому поручить<select data-agent disabled></select></label>
-      <p class="meta agent-persona" data-instructions hidden></p>
       <div data-report class="day-answer" hidden></div>
       ${extra}
       ${task?'<div data-intent hidden role="group" aria-label="Результат поручения"><button type="button" aria-pressed="true">Ответ</button><button type="button" aria-pressed="false">План подзадач</button></div>':''}
+      ${task?'<p class="meta" data-intent-help aria-live="polite"></p>':''}
+      <label>Исполнитель<select data-agent disabled></select></label>
+      ${task?'<p class="meta" data-device-note hidden></p>':''}
+      <p class="meta agent-persona" data-instructions hidden></p>
+      <label>${task?'Что передать исполнителю':'Текст запроса'}<textarea maxlength="6000" rows="${task?4:6}" placeholder="Напиши, с чем помочь"></textarea></label>
       ${task?materialPicker:''}
-      <label>Текст запроса<textarea maxlength="6000" rows="6" placeholder="Напиши, с чем помочь"></textarea></label>
       <p class="meta" data-provider-note>Провайдер получит текст и инструкции агента. Убери секреты. Ответ увидишь только ты.</p>
       <div data-own-key hidden>
         <label data-key-field>Твой API-ключ<input type="password" data-provider-key autocomplete="off" maxlength="2048" placeholder="Ключ провайдера"></label>
@@ -58,7 +60,8 @@ export function bindAssistant(assistant,otherControls=[],form=null) {
       if (draft.value.trim() && !confirm('Заменить текущий черновик комментария?')) return;
       draft.value=text.slice(0,draft.maxLength);
       draft.dispatchEvent(new Event('input',{bubbles:true}));
-      form.querySelector('[data-discuss]').click();
+      form.querySelector('[data-task-tab=discussion]').click();
+      draft.focus();
     };
   }
   const send=panel.querySelector('[data-send]');

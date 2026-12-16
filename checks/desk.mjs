@@ -218,6 +218,15 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('dialog[open]',{hidden:true});
   await a.goto(url+'#overview');
   await a.waitForSelector('[data-pin=desk][aria-pressed=true]');
+  assert.ok(await a.$eval('[data-pin=desk]',pin=>{
+    const row=pin.closest('.list-row');
+    const position=()=>[row.querySelector('.row-link'),pin].map(el=>el.getBoundingClientRect().x).join();
+    const before=position();
+    pin.setAttribute('aria-pressed','false');
+    const after=position();
+    pin.setAttribute('aria-pressed','true');
+    return before===after;
+  }));
   assert.match(await a.$eval('[data-focus]',n=>n.textContent),/Согласовать текст/);
   assert.equal(await a.$eval('[data-focus] a[data-ref]',n=>n.href),'https://github.com/owner/repo/pull/17');
   await a.waitForSelector('[data-focus] [data-check=passed]');
@@ -239,12 +248,14 @@ export async function checkDesk(a,origin) {
   await go('[data-reset-mail]');
   assert.ok(await a.$('[data-filter-mail=all]:focus'));
   await go('[data-mail-open]');
+  await go('[data-task-tab=discussion]');
   await a.type('[data-comment-draft]','Мой черновик');
   await go('[data-task-tab=fields]');
-  await go('[data-discuss]');
+  await go('[data-task-tab=discussion]');
   assert.equal(await a.$eval('[data-comment-draft]',el=>el.value),'Мой черновик');
   await a.$eval('[data-comment-draft]',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
-  assert.ok(await a.$('[data-comment-draft]:focus'));
+  assert.ok(await a.$('[data-task-pane=discussion]:not([hidden])'));
+  await go('[data-task-tab=main]');
   assert.ok(await a.$eval('[data-task-assignee]',el=>el.offsetWidth>0));
   assert.ok(await a.$eval('[name=stage]',el=>el.offsetWidth>0));
   assert.ok(await a.$eval('.task-modal-body',el=>el.scrollWidth<=el.clientWidth+1));

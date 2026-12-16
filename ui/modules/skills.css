@@ -22,7 +22,24 @@
 .skill-stack :is(input:not([type=checkbox]),textarea,select),.skill-review :is(textarea,select) { width:100%; min-width:0 }
 .skill-stack label,.skill-review label { display:grid; min-width:0; gap:4px; grid-template-columns:minmax(0,1fr) }
 .skill-stack .skill-check { display:flex; gap:8px; align-items:flex-start; padding:4px; line-height:1.5 }
-.skill-check input { flex:none; margin-top:2px }
+.skill-check input[type=checkbox] { flex:none; margin:2px 0 0; width:16px; height:16px; min-height:0; accent-color:var(--purple) }
+.skill-layout:has(> form) { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:28px }
+.skill-layout > form.skill-pane { background:none; border:none; padding:4px 0; gap:16px }
+.skill-layout > form h2 { font-size:var(--text-title) }
+.skill-layout .entry-tabs { margin:0; justify-content:flex-start; gap:16px }
+.skill-layout [data-entry-pane] { gap:16px }
+.skill-layout :is([data-health],[data-persona]):empty { display:none }
+.skill-layout [type=submit] { justify-self:start; padding-inline:20px }
+.skill-layout [data-hint] { display:grid; gap:8px }
+.skill-layout [data-hint] strong { color:var(--ink); font-size:var(--text-reading) }
+.skill-layout [data-hint] span:last-child,.flow-summary + p { margin-top:8px; padding-top:12px; border-top:1px solid var(--line) }
+.editor-links,.flow-data { display:flex; gap:8px 16px; flex-wrap:wrap; margin:0; padding:0; min-width:0; border:0 }
+.flow-data legend { color:var(--subtle); font-size:var(--text-label); font-weight:500; margin-bottom:4px }
+.flow-summary { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px 16px; font-size:var(--text-label) }
+.flow-summary dt { color:var(--muted) }
+.flow-summary dd { margin:0 }
+.sample-data { max-height:180px; overflow:auto; font-size:var(--text-label); padding:0; margin:0; list-style:none }
+.sample-data li { display:grid; gap:4px; padding-block:8px; border-top:1px solid var(--line) }
 .skill-docs,.skill-prompt { overflow:auto; max-height:172px; padding:8px; background:var(--field); border-radius:8px; margin:8px 0 }
 .skill-prompt { max-height:45dvh; padding:16px }
 .skill-row,.skill-review article,.skill-stack details { padding:12px 0; border-top:1px solid var(--line) }
@@ -33,7 +50,7 @@
 .skill-stack [role=alert],.skill-review [role=alert] { color:var(--red) }
 .skill-stack .button { white-space:normal; height:auto; min-height:36px }
 @media(max-width:900px) {
-  .skill-layout { grid-template-columns:minmax(0,1fr) }
+  .skill-layout,.skill-layout:has(> form) { grid-template-columns:minmax(0,1fr); gap:20px }
   .skill-pane,.skill-intro { padding:16px }
 }
 

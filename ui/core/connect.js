@@ -13,7 +13,7 @@ export const connectPanel=`<div data-connect hidden>
     </div>
     <p class="meta" data-preview></p>
     <p class="meta" data-help></p>
-    <a data-setup href="#profile/connections" target="_blank" rel="noopener">Подключить компьютер</a>
+    <a data-setup href="#profile/connections" target="_blank" rel="noopener">Подключить компьютер без кода</a>
   </div>
   <div class="actions">
     ${button('Создать код','','data-create-code','primary')}
@@ -57,7 +57,7 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   const review=box.querySelector('[data-review]');
   const form=panel.closest('form');
   bindMaterials(panel,prompt);
-  const instruction='Составь план. Каждый шаг с критерием готовности напиши отдельной строкой с «- », до 180 символов. Если нужно, предложи изменения отдельными строками без маркеров: «Название: …», «Описание: …», «Приоритет: Высокий/Обычный/Низкий». Не дублируй текущие значения.';
+  const instruction='Составь план. Начинай каждый шаг с «- », укажи критерий готовности. До 180 символов на шаг. Если нужны правки, укажи их отдельно в формате «Название: …», «Описание: …», «Приоритет: Высокий/Обычный/Низкий».';
   let plan=false;
   const drafts=[prompt.value];
   function choosePlan(value) {
@@ -71,7 +71,8 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
   intent.children[1].onclick=()=>choosePlan(true);
 
   function showReview(row) {
-    intent.hidden=Boolean(row.id);
+    intent.hidden=panel.querySelector('[data-intent-help]').hidden=Boolean(row.id);
+    panel.querySelector('[data-device-note]').hidden=Boolean(row.id) || !local || !panel.querySelector('[data-device-note]').textContent;
     panel.querySelector('[data-materials]').hidden=Boolean(row.id);
     select.closest('label').hidden=Boolean(row.id);
     panel.toggleAttribute('data-job-active',Boolean(row.id));
@@ -148,10 +149,22 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     }));
   }
   function describe() {
+    panel.querySelector('[data-intent-help]').textContent=plan?
+      'Получишь список шагов. Выбери, какие добавить в задачу, и подтверди изменения.':
+      'Ответ появится здесь. Его можно перенести в черновик комментария.';
+    const device=devices.find(d=>d.id===computer.value);
+    const note=panel.querySelector('[data-device-note]');
+    note.textContent=!local?'':device?(Date.now()-device.seen>=120000?
+      'Компьютер не в сети. Открой Yatam Connect на компьютере и обнови статус.':
+      'Подтверди запуск и отправку ответа в Yatam Connect на компьютере.'):
+      'Для разового запуска создай код и введи его в терминале на компьютере.';
+    note.hidden=!local || Boolean(current.id);
     const linked=Boolean(computer.value);
     box.querySelector('[data-setup]').hidden=linked;
-    box.querySelector('[data-persona]').hidden=box.querySelector('[data-program]').hidden=!linked;
+    computer.closest('label').hidden=!devices.length;
+    box.querySelector('[data-persona]').hidden=!linked || !agents.length;
     const available=linked && devices.find(d=>d.id===computer.value)?.opencode;
+    box.querySelector('[data-program]').hidden=!available;
     if (!available) engine='codex';
     for (const program of programs) {
       program.hidden=program.dataset.engine==='opencode' && !available;
@@ -165,8 +178,8 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
     panel.querySelector('[data-send]').textContent=plan?'Поручить план':'Отправить запрос';
     create.textContent=linked?(plan?'Поручить план':'Передать на компьютер'):'Создать код';
     box.querySelector('[data-help]').textContent=linked?
-      (open?'Бесплатная модель · остаток неизвестен. После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Codex · твой лимит ChatGPT. Модель и остаток лимита определяет клиент. Подтверди запуск и отправку ответа на компьютере.'):
-      'Для работы без кодов подключи компьютер в профиле → Подключения. Для ручной передачи запусти npm run connect и введи код.';
+      (open?'Бесплатная модель · остаток неизвестен. После подтверждения OpenCode Zen передаст запрос и инструкции в DeepSeek. Данные могут использоваться для обучения. Убери секреты.':'Codex · твой лимит ChatGPT. Модель и остаток лимита определяет клиент.'):
+      'В папке Yatam запусти npm run connect. Код даёт доступ к запросу, держи его в секрете.';
   }
   computer.onchange=runner.onchange=describe;
   for (const program of programs) program.onclick=()=>{
@@ -281,12 +294,15 @@ export function bindConnect(panel,task,prompt,answer,copy,select) {
       const response=await fetch('/api/profile?view=devices',{cache:'no-store'});
       if (!response.ok) throw Error();
       devices=(await response.json()).devices;
-      box.querySelector('[data-refresh-code]').onclick=()=>update();
-      computer.innerHTML=options(Object.fromEntries([...devices.map(d=>[d.id,d.name+(Date.now()-d.seen<120000?' · На связи':' · Не в сети')]),['','Вручную · один код']]),computer.value || devices[0]?.id);
-      runner.innerHTML=options(Object.fromEntries([['','Без агента'],...agents.map(a=>[a.id,a.name])]),runner.value);
+      box.querySelector('[data-refresh-code]').onclick=()=>local && !current.id?choose(true,agents):update();
+      const selectedDevice=computer.options.length && (!computer.value || devices.some(d=>d.id===computer.value))
+        ?computer.value:devices[0]?.id;
+      computer.innerHTML=options(Object.fromEntries([...devices.map(d=>[d.id,d.name+(Date.now()-d.seen<120000?' · На связи':' · Не в сети')]),['','Вручную · один код']]),selectedDevice);
+      runner.innerHTML=options(Object.fromEntries([['','Без дополнительных инструкций'],...agents.map(a=>[a.id,a.name])]),runner.value);
       describe();
       await update(undefined,false,initial);
     } catch {
+      panel.querySelector('[data-device-note]').hidden=true;
       box.hidden=false;
       box.querySelector('[data-target]').hidden=create.hidden=cancel.hidden=clipboard.hidden=true;
       status.textContent='Не удалось загрузить компьютеры. Проверь связь и обнови статус.';

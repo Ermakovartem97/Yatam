@@ -21,6 +21,7 @@ export async function checkFlows(a,origin) {
   await a.keyboard.press('Tab');
   assert.equal(await a.evaluate(()=>document.activeElement.name),'weekday');
   await a.select('#flow-editor [name=project]','all');
+  assert.match(await a.$eval('[data-sample]',n=>n.textContent),/Все задачи студии/);
   await go('#flow-editor [name=share]');
   await go('#flow-editor [type=submit]');
   await a.waitForSelector('[data-enable]',{timeout:5000});
@@ -39,6 +40,7 @@ export async function checkFlows(a,origin) {
   await a.$eval('#flow-editor [name=task]',n=>{n.options[1].textContent='Очень длинное название задачи '.repeat(8);});
   await a.select('#flow-editor [name=task]',id);
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('.flow-space').scrollWidth<=document.querySelector('.flow-space').clientWidth+1));
+  await go('#flow-editor [data-entry-tab=extra]');
   await a.select('#flow-editor [name=steps]','1');
   await go('#flow-editor [type=submit]');
   await go('[data-enable]');

@@ -3,7 +3,7 @@ import { studioAccess } from '../core/studio-access.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data } from '../core/store.js';
 import { navigate,render } from '../core/navigation.js';
-import { esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
 
 const templates={
   week:['Итоги недели','Задачи, которые создали, изменили или обсудили за семь дней.'],
@@ -77,29 +77,38 @@ function editor(trigger,result) {
   const select=(name,label,values,value,placeholder)=>`<label>${label}<select name="${name}" required>${options(values,value,placeholder)}</select></label>`;
   const agents=Object.fromEntries(result.agents.map(a=>[a.id,a.name+' · '+a.provider+' / '+a.model]));
   const projects=isModuleEnabled('projects')?data.projects:[];
-  return `${routeLink('Автоматизация','flows')}
+  return `${routeLink('Все сценарии','flows')}
     <div class="skill-layout"><form id="flow-editor" class="skill-pane skill-stack">
-      <h2>${templates[trigger][0]}</h2><p class="meta">${templates[trigger][1]} Первые 40 задач, без описаний и текста переписки.</p>
+      <h2>${templates[trigger][0]}</h2>
+      <p class="meta">${templates[trigger][1]}</p>
+      ${entryTabs('Условия','Исполнители и лимиты')}
+      <section class="skill-stack" data-entry-pane="main">
       ${once?select('task','Открытая задача',Object.fromEntries(available.map(t=>[t.id,t.title])),null,'Выбери задачу'):
-        select('project','Источник',{all:'Все задачи студии',...Object.fromEntries(projects.map(p=>[p.id,p.name]))},null,'Выбери источник')+
+        select('project','Какие задачи проверять',{all:'Все задачи студии',...Object.fromEntries(projects.map(p=>[p.id,p.name]))},null,'Выбери проект или всю студию')+
         select('weekday','Расписание',days,trigger==='week'?'5':'-1')}
-      <p class="meta">${result.cron?'Проверка · '+zone:'Запуск при открытой студии. Без браузера нужен CRON_SECRET. Окно расписания · '+zone}</p>
-      <label class="skill-check"><input type="checkbox" name="dates">Включить сроки</label>
-      <label class="skill-check"><input type="checkbox" name="counts">Включить число комментариев</label>
-      <h3>Исполнители</h3>
-      ${select('first','01 · Анализ',{local:'Встроенный аналитик',...agents},'local')}
-      ${select('steps','Лимит шагов',{1:'Один · только анализ',2:'Два · анализ и редактура'},'2')}
-      <div class="skill-stack" data-second>${select('second','02 · Редактура',{local:'Встроенный редактор',...agents},'local')}
-      <label class="skill-check"><input type="checkbox" name="share" required>Передать редактору только результат анализа</label></div>
+      <p class="meta">${once?'Один запуск после события.':zone+'.'} ${result.cron?'':'Для запуска оставь студию открытой.'}</p>
+      ${select('output','Что подготовить',{...(docs?{document:'Черновик документа'}:{}),task:'Черновик задачи'})}
+      <fieldset class="flow-data"><legend>Дополнительно</legend>
+        <label class="skill-check"><input type="checkbox" name="dates">Сроки</label>
+        <label class="skill-check"><input type="checkbox" name="counts">Число комментариев</label>
+      </fieldset>
+      <p class="meta">${once?'Только выбранная задача':'Первые 40 задач'}. Описания и текст переписки не передаются.</p>
+      </section>
+      <section class="skill-stack" data-entry-pane="extra" hidden>
+      ${select('first','Кто анализирует',{local:'Встроенный аналитик',...agents},'local')}
+      ${select('steps','Обработка',{1:'Только анализ',2:'Анализ и редактура'},'2')}
+      <div class="skill-stack" data-second>${select('second','Кто редактирует',{local:'Встроенный редактор',...agents},'local')}
+      </div>
       <div class="meta">${routeLink('Агенты студии и разрешение запусков API','profile/team')}</div>
-      <label>Время на цепочку, с<input type="number" name="seconds" value="30" min="1" max="45" required></label>
+      <label>Время на все шаги, с<input type="number" name="seconds" value="30" min="1" max="45" required></label>
       <div class="skill-stack" data-paid hidden>
         ${result.automatic?'':'<p class="meta">Включи запуски по расписанию в настройках команды перед активацией.</p>'}
         <label>Максимум API-запросов за запуск<input name="calls" type="number" value="2" min="1" max="2" required></label>
         <label>Порог расходов за запуск, USD<input name="usd" type="number" min="0.001" max="100" step="0.001" value="0.10" required></label>
         <p class="meta">Цена известна после ответа. Последний запрос может превысить порог. При неизвестной цене сценарий встанет на паузу.</p>
       </div>
-      ${select('output','Результат',{...(docs?{document:'Черновик документа'}:{}),task:'Черновик задачи'})}
+      </section>
+      <label class="skill-check" data-consent><input type="checkbox" name="share" required>Разрешаю передать редактору только результат анализа</label>
       <button class="button primary" type="submit">Пробный запуск</button>
     </form>
     <section class="skill-pane skill-stack" data-sample aria-live="polite"></section></div>`;
@@ -107,16 +116,28 @@ function editor(trigger,result) {
 
 function configure(panel,trigger,result,report) {
   const form=panel.querySelector('form'),fields=form.elements;
+  bindEntryTabs(form);
   const requestId=crypto.randomUUID();
   const sample=panel.querySelector('[data-sample]');
   const multi=()=>fields.steps.value==='2';
   const paid=()=>fields.first.value!=='local' || multi() && fields.second.value!=='local';
   function reset() {
-    form.querySelector('[data-second]').hidden=fields.share.disabled=!multi();
+    form.querySelector('[data-second]').hidden=form.querySelector('[data-consent]').hidden=fields.share.disabled=!multi();
     form.querySelector('[data-paid]').hidden=fields.calls.disabled=fields.usd.disabled=!paid();
     fields.calls.max=fields.steps.value;
     if (Number(fields.calls.value)>Number(fields.steps.value)) fields.calls.value=fields.steps.value;
-    sample.innerHTML=`<h3>Проба без расходов</h3><p class="meta">Встроенная обработка покажет выбранные данные и пример результата. Запросы к моделям не отправляются.</p>`;
+    const choice=field=>esc(field.selectedOptions[0]?.textContent || '');
+    const source=fields.project || fields.task;
+    sample.innerHTML=`<h3>Как сработает сценарий</h3>
+      <dl class="flow-summary">
+        <dt>Когда</dt><dd>${fields.weekday?choice(fields.weekday):trigger==='reply'?'После комментария':'После завершения подзадач'}</dd>
+        <dt>Задачи</dt><dd>${source.value?choice(source):'Пока не выбраны'}</dd>
+        <dt>Анализ</dt><dd>${choice(fields.first)}</dd>
+        ${multi()?'<dt>Редактура</dt><dd>'+choice(fields.second)+'</dd>':''}
+        <dt>Результат</dt><dd>${choice(fields.output)}</dd>
+      </dl>
+      <p class="meta">Пробный запуск бесплатный. Увидишь пример без обращения к ИИ. Сценарий включается отдельно.</p>
+      ${paid()?'<p class="meta">После включения возможны расходы студии. Проверь лимиты перед запуском.</p>':''}`;
     form.querySelector('[type=submit]').classList.add('primary');
   }
   reset();
@@ -127,7 +148,7 @@ function configure(panel,trigger,result,report) {
     const body={trigger,project:fields.project?.value==='all'?null:fields.project?.value,task:fields.task?.value,
       weekday:Number(fields.weekday?.value ?? -1),counts:fields.counts.checked,dates:fields.dates.checked,
       steps:Number(fields.steps.value),team:[fields.first.value,...(multi()?[fields.second.value]:[])],
-      share:fields.share.checked,output:fields.output.value,seconds:Number(fields.seconds.value),
+      share:multi() && fields.share.checked,output:fields.output.value,seconds:Number(fields.seconds.value),
       calls:paid()?Number(fields.calls.value):0,usd:paid()?Number(fields.usd.value):0};
     form.inert=true;
     try {
@@ -135,7 +156,7 @@ function configure(panel,trigger,result,report) {
       form.querySelector('[type=submit]').classList.remove('primary');
       sample.innerHTML=`<h3>${sequence(c)}</h3><div>${charges(c)}</div>
         <p class="meta">${next?'Следующее окно с '+date(next):'Один раз после события'} · ${c.seconds} с</p>
-        <details><summary>Данные для анализа · ${rows.length}</summary><pre>${esc(JSON.stringify(rows,null,2))}</pre></details>
+        <strong>Данные для анализа · ${rows.length}</strong><ul class="sample-data">${rows.map(r=>`<li>${esc(r.title)}<span class="meta">${esc(r.stage)} · ${r.closed?'Завершена':'Открыта'}${r.due?' · до '+esc(r.due):''}${r.comments!=null?' · комментариев '+esc(r.comments):''}</span></li>`).join('') || '<li>Подходящих задач пока нет</li>'}</ul>
         <strong>Пример без API</strong><pre>${esc(text)}</pre>
         <p class="meta">Запуск автоматически при открытой студии или по расписанию сервера. Состав задач обновляется. ${paid()?'Данные уйдут выбранным провайдерам без повторного подтверждения.':''}</p>
         <button class="button primary" data-enable>Включить сценарий</button>`;

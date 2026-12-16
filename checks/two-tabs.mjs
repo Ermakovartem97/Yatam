@@ -243,6 +243,8 @@ try {
   assert.ok(await a.$eval('dialog [data-connect]',el=>el.scrollWidth<=el.clientWidth && el.clientWidth<390));
   await a.setViewport({width:1280,height:900});
   await reach(a,'dialog [data-intent] button:last-child','Space');
+  assert.match(await a.$eval('dialog [data-intent-help]',el=>el.textContent),/список шагов/);
+  assert.equal(await a.$eval('dialog .task-modal-footer',el=>el.offsetHeight),0);
   await reach(a,'dialog [data-create-code]','Enter');
   await a.waitForFunction(()=>document.querySelector('dialog [data-state]').textContent.includes('OpenCode'));
   const picked=await post('connect-client',{action:'poll',secret,id:device.id,opencode:true});

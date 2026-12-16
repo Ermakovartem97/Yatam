@@ -25,6 +25,8 @@ export async function checkSkills(a,origin) {
   assert.equal(await a.evaluate(()=>document.activeElement.name),'instruction');
   const id=await a.$eval('select[name=agent]',n=>Array.from(n.options).find(o=>o.text==='Лея').value);
   await a.select('select[name=agent]',id);
+  await go('#skill-editor [data-entry-tab=extra]');
+  assert.equal(await a.$('#skill-editor summary'),null);
   await go('input[value="'+doc.id+'"]');
   await go('input[name=suggest]');
   await go('#skill-editor [type=submit]');
@@ -42,7 +44,6 @@ export async function checkSkills(a,origin) {
   await a.waitForFunction(()=>document.querySelector('[data-skill-history]').textContent.includes('Принято 1'),{timeout:5000});
   await a.type('#skill-editor [name=instruction]',' Обновлено');
   await go('#skill-editor [type=submit]');
-  await go('.skill-pane details:has([data-skill-restore]) summary');
   a.once('dialog',d=>d.message().startsWith('Создать версию с текстом')?d.accept():d.dismiss());
   await go('[data-skill-restore]');
   await a.waitForFunction(()=>document.querySelector('#skill-editor h2')?.textContent.endsWith('v3'),{timeout:5000});

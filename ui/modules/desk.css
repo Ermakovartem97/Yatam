@@ -13,12 +13,18 @@
 .mail-item[data-tone=review] .meta { color:var(--purple) }
 .mail-item[data-tone=error][data-read=false]::before { background:var(--red) }
 .mail-item[data-read=true] .row-link { color:var(--muted) }
-.day-pin { padding:4px 8px; background:var(--field); border:1px solid var(--line); border-radius:8px; font-size:var(--text-label); color:var(--subtle) }
+.day-pin { flex:none; padding:4px 8px; background:none; border:none; border-radius:8px; color:var(--subtle) }
 .day-pin svg { display:block }
 .day-pin[aria-pressed=true] svg { fill:currentColor }
-[data-focus] .list-row:has(.day-pin[aria-pressed=true]) { background:linear-gradient(90deg,var(--lav),transparent); border-radius:8px; padding-inline:8px }
+.daily-grid .home-list .list-row { padding-block:10px; gap:8px }
+.daily-grid .home-list .day-pin { order:1 }
+@container (max-width:420px) {
+  .daily-grid .home-list .list-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px }
+  .daily-grid .home-list .list-row>div { grid-column:2 }
+  .daily-grid .home-list .list-row>.badge { grid-column:2/-1; justify-self:start }
+  .daily-grid .home-list .day-pin { grid-area:1/3 }
+}
 .day-pin:hover { background:var(--hover) }
-.day-pin { flex:none; font-size:1.1rem; border:none; background:none }
 .day-pin[aria-pressed=true],[data-focus-day][aria-pressed=true],.task-signals>span { color:var(--amber) }
 .task-signals { gap:4px; margin:4px 0; font-size:var(--text-caption); min-width:0 }
 .task-signals>* { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 8px; border-radius:6px; background:var(--field) }
@@ -114,7 +120,7 @@ button.widget-tile { color:var(--subtle) }
   .daily-grid .list-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 8px }
   .daily-grid .list-row>div { grid-column:2 }
   .daily-grid .list-row>.badge { grid-column:2/-1; justify-self:start; white-space:normal }
-  .daily-grid .list-row .day-pin { grid-column:3 }
+  .daily-grid .list-row .day-pin { grid-area:1/3 }
 }
 
 .attention-jump { padding:8px 12px; color:var(--purple); background:var(--field); border:1px solid var(--line-strong); border-radius:8px; font-size:var(--text-label) }

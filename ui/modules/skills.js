@@ -1,6 +1,6 @@
 import { aiRequest } from '../core/agents.js';
 import { personalCatalog } from '../core/connections.js';
-import { esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
 import { navigate,render } from '../core/navigation.js';
 import { canWork } from '../core/studio-access.js';
 import { previewRun } from './skill-review.js';
@@ -39,10 +39,10 @@ function history(results) {
   const versions=[...new Set(results.map(r=>r.version))];
   return versions.map(v=>{
     const rows=results.filter(r=>r.version===v);
-    return `<details open><summary>v${v} · Принято ${rows.filter(r=>r.accepted).length} из ${rows.length}</summary>
+    return `<section><h4>v${v} · Принято ${rows.filter(r=>r.accepted).length} из ${rows.length}</h4>
       ${rows.map(r=>`<div class="skill-row"><div>${esc(r.agent)} · ${esc(r.model)}
       <p class="meta">${r.review?'Правка':r.total?'Совпадения '+r.score+'/'+r.total:'Без критериев'} · ${(r.duration/1000).toFixed(2)} с · ${r.cost==null?'Цена неизвестна':r.cost+' USD'}</p></div>
-      ${r.accepted?'✓ Принято':r.review?'В документе':`<button class="button quiet" data-accept="${esc(r.id)}">Принять</button>`}</div>`).join('')}</details>`;
+      ${r.accepted?'Принято':r.review?'В документе':`<button class="button quiet" data-accept="${esc(r.id)}">Принять</button>`}</div>`).join('')}</section>`;
   }).join('');
 }
 
@@ -52,27 +52,32 @@ function editor(s,data,agents,saved) {
   return `${routeLink('Все навыки','skills')}
     <div class="skill-layout"><form id="skill-editor" class="skill-pane skill-stack">
       <h2>${s.version?'Мой навык · v'+s.version:'Новый навык'}</h2>
+      ${entryTabs('Инструкция','Материалы')}
+      <section class="skill-stack" data-entry-pane="main">
       <label>Название<input name="name" required maxlength="60" value="${esc(s.name)}"></label>
       <label>Инструкция<textarea name="instruction" required maxlength="2400" rows="5" placeholder="Что сделать и в каком виде вернуть результат">${esc(s.instruction)}</textarea></label>
-      <label>Агент и его персона<select name="agent" required>${options(Object.fromEntries(agents.map(a=>[a.id,a.name])),s.agent,'Выбери агента')}</select></label>
+      <label>Агент<select name="agent" required>${options(Object.fromEntries(agents.map(a=>[a.id,a.name])),s.agent,'Выбери агента')}</select></label>
       <div class="meta" data-persona></div>
-      <div>${routeLink('Настроить агентов','profile/agents')} · ${routeLink('Подключения','profile/connections')}</div>
-      <label>Источник расходов<select name="provider">${options(Object.fromEntries(saved.map(a=>[a.provider,'Мой ключ · '+a.provider])),s.provider,'Подключение агента')}</select></label>
+      <div class="editor-links">${routeLink('Мои агенты','profile/agents')}${routeLink('Подключения','profile/connections')}</div>
+      <label ${saved.length || s.provider?'':'hidden'}>Оплата запросов<select name="provider">${options(Object.fromEntries(saved.map(a=>[a.provider,'Мой ключ · '+a.provider])),s.provider,'Подключение агента')}</select></label>
       <label hidden>Модель<select name="model"></select></label>
       <p class="meta" data-health></p>
-      <details open><summary>Источники MCP · только чтение</summary>
+      </section>
+      <section class="skill-stack" data-entry-pane="extra" hidden>
+      <h3>Документы студии</h3>
       <div class="skill-docs">${data.documents.map(d=>`<label class="skill-check"><input type="checkbox" name="sources" value="${d.id}" ${s.sources?.includes(d.id)?'checked':''}>${esc(d.title)} · v${d.version}</label>`).join('') ||
-      (data.documentsEnabled?routeLink('Открой документы и опубликуй копию для студии','documents'):'Документы отключены. Сохранение сбросит выбор источников.')}</div>
-      <p class="meta">До пяти документов студии. В пробу попадут первые 3 200 символов каждого.</p>
+      (data.documentsEnabled?routeLink('Выбрать документ для публикации','documents'):'Документы отключены. Сохранение сбросит выбор источников.')}</div>
+      <p class="meta">Только чтение. До пяти документов, по 3 200 символов из каждого.</p>
       <label>GitHub и Vercel<select name="github">${options(Object.fromEntries(data.repositories.map(g=>[g.key,g.repository])),s.sources?.find(x=>x.startsWith('github:')),'Без репозитория')}</select></label>
-      <p class="meta">${data.repositories.length?'Последние коммиты, PR и статус сборки. Проверь текст до отправки.':'Разреши чтение MCP в проекте на вкладке GitHub.'}</p></details>
+      <p class="meta">${data.repositories.length?'Последние коммиты, PR и статус сборки. Проверь текст до отправки.':'Разреши чтение MCP в проекте на вкладке GitHub.'}</p>
       <label class="skill-check"><input type="checkbox" name="suggest" ${s.suggest?'checked':''}>Предлагать правки выделенного текста по @упоминанию</label>
-      <button class="button primary" type="submit">${s.version?'Сохранить версию':'Сохранить и проверить'}</button>
+      </section>
+      <button class="button primary" type="submit" ${agents.length?'':'disabled'}>${s.version?'Сохранить версию':'Сохранить навык'}</button>
       <p role="alert" hidden></p>
     </form>
     <div class="skill-stack">
-      <section class="skill-pane skill-stack"><h3>Проба навыка</h3>
-      <p class="meta" data-hint>Сохрани навык, чтобы проверить подключение и увидеть запрос до отправки.</p>
+      <section class="skill-pane skill-stack"><h3>Проверка навыка</h3>
+      <p class="meta" data-hint></p>
       <div class="skill-stack" data-test hidden>
         <label>Пример<select data-example>${options(examples,presets.find(p=>p.name===s.name)?.id)}</select></label>
         <label>Тестовая задача<textarea data-question rows="3" maxlength="1800"></textarea></label>
@@ -83,8 +88,8 @@ function editor(s,data,agents,saved) {
         <p class="meta">Команде достанутся только название и инструкция.</p>
       </div></section>
       ${s.version?`<section class="skill-pane skill-stack"><h3>Результаты</h3><div data-skill-history>${history(data.results.filter(r=>r.skill===s.id))}</div></section>
-      ${versions.length>1?`<section class="skill-pane"><h3>Версии инструкции</h3>${versions.slice(1).map(v=>`<details><summary>v${v.version}</summary><pre>${esc(v.instruction)}</pre>
-        <button class="button" data-skill-restore="${v.version}">Вернуть только текст</button></details>`).join('')}</section>`:''}`:''}
+      ${versions.length>1?`<section class="skill-pane"><h3>Версии инструкции</h3>${versions.slice(1).map(v=>`<section><h4>v${v.version}</h4><pre>${esc(v.instruction)}</pre>
+        <button class="button" data-skill-restore="${v.version}">Вернуть только текст</button></section>`).join('')}</section>`:''}`:''}
     </div></div>`;
 }
 
@@ -101,12 +106,13 @@ async function mount(panel,id) {
   panel.innerHTML=editor(s,data,agents,saved);
   const get=selector=>panel.querySelector(selector);
   const form=get('form'),{agent,provider,model}=form.elements;
+  bindEntryTabs(form);
   if (s.provider && !saved.some(x=>x.provider===s.provider)) {
     provider.add(new Option('Отключено · '+s.provider,s.provider,true,true));
   }
   function health() {
     const a=agents.find(a=>a.id===agent.value);
-    get('[data-persona]').textContent=a?.persona || 'Выбери активного агента или создай своего в профиле.';
+    get('[data-persona]').textContent=a?.persona || (agents.length?'':'Чтобы сохранить навык, создай или включи агента в профиле.');
     const payment=provider.value || (a?.personal?a.connection:'');
     const config=payment?saved.find(c=>c.provider===payment):catalog.connections.find(c=>c.alias===a?.connection);
     get('[data-health]').textContent=!a?'':!config?'Подключение недоступно. Проверь ключ.':
@@ -133,7 +139,17 @@ async function mount(panel,id) {
     for (const btn of panel.querySelectorAll('[data-skill-restore]')) btn.disabled=value;
   }
   dirty(!current);
-  form.oninput=()=>dirty(true);
+  function hint() {
+    const hint=get('[data-hint]');
+    const docs=form.querySelectorAll('[name=sources]:checked').length;
+    const source=[docs?'Документов — '+docs:'',form.elements.github.value?'GitHub и Vercel':''].filter(Boolean).join(', ');
+    hint.innerHTML='<strong>'+esc(form.elements.name.value.trim() || 'Новый навык')+'</strong>'+
+      '<span>'+esc(agent.value?agent.selectedOptions[0].textContent:'Агент не выбран')+'</span>'+
+      '<span>'+esc(source || 'Без дополнительных материалов')+'</span>'+
+      '<span>После сохранения можно проверить запрос на примере. Отправка агенту потребует подтверждения.</span>';
+  }
+  hint();
+  form.oninput=()=>{dirty(true);hint();};
   form.onsubmit=async event=>{
     event.preventDefault();
     if (get('[type=submit]').hidden || form.inert || form.hasAttribute('data-studio-paused')) return;

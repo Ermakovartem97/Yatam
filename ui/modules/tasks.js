@@ -366,13 +366,7 @@ function bindTaskSections(form) {
     const panel=event.target.closest('[data-task-pane]');
     if (panel?.hidden) show(panel.dataset.taskPane);
   },true);
-  const jump=form.querySelector('[data-discuss]');
-  if (jump) jump.onclick=()=>{
-    show('main');
-    const discussion=form.querySelector('[data-task-discussion]');
-    discussion.querySelector('textarea')?.focus({preventScroll:true});
-    discussion.scrollIntoView({block:'center'});
-  };
+
 }
 
 function openTaskDialog(task,project,stage) {
@@ -380,13 +374,13 @@ function openTaskDialog(task,project,stage) {
   const isEdit=Boolean(task.id);
   const type=taskTypeOf(task);
   const showAssistant=isEdit && canWork();
-  const tabs={main:'Задача',fields:isEdit?'Параметры':'Параметры и подзадачи',...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
+  const tabs={main:'Задача',fields:isEdit?'Параметры':'Параметры и подзадачи',...(isEdit?{discussion:'Обсуждение'}:{}),...(showAssistant?{ai:'Помощник'}:{}),...(isEdit?{journal:'Журнал'}:{})};
   dialog.innerHTML=`<form id="edit-form" class="task-modal" data-kind="task" data-id="${esc(task.id || '')}">
     <header class="task-modal-header">
       <div class="task-modal-context">
         <h2 class="sr-only" id="dialog-title">${isEdit?esc(task.title):'Новая задача'}</h2>
         ${ticket(task)}<span class="task-modal-project">${esc(projectTitle(project))}</span>
-        ${isEdit?'<button type="button" data-focus-day disabled>На сегодня</button><button type="button" data-discuss>Обсуждение</button>':''}
+        ${isEdit?'<button type="button" data-focus-day disabled>На сегодня</button>':''}
         <button type="button" class="task-modal-close" data-action="close" aria-label="Закрыть задачу">×</button>
       </div>
       <textarea class="task-modal-title" aria-label="Название" rows="1" name="title" maxlength="180" required placeholder="Что нужно сделать?" ${isEdit?'':'autofocus'}>${esc(task.title)}</textarea>
@@ -403,8 +397,8 @@ function openTaskDialog(task,project,stage) {
           ${field('Срок','due',task.due || '',{type:'date'})}
         </div>
         ${isEdit?taskSubtasks(task):''}
-        ${isEdit?taskDiscussion():''}
       </section>
+      ${isEdit?`<section data-task-pane="discussion" hidden>${taskDiscussion()}</section>`:''}
       <section data-task-pane="fields" hidden>
         <div class="task-modal-fields">
           ${field('Проект','project',project,{choices:projectOptions(),placeholder:'Общее по студии'})}
