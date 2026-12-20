@@ -77,6 +77,9 @@ export async function checkCollaboration(browser,origin) {
       assert.equal(await probe.$eval(title,e=>e.value),'План '+((winner+1)%pages.length));
     };
     await probe.waitForSelector('.studio-dialog-note',{visible:true});
+    await probe.waitForSelector('.studio-dialog-note [data-copy-draft]:enabled',{visible:true});
+    assert.ok(await probe.$('.task-modal-footer button[type=submit]:disabled'));
+    assert.match(await probe.$eval('.studio-dialog-note',el=>el.textContent),/открой задачу заново/);
     assert.ok(await probe.$eval('.task-modal-close',el=>{
       const r=el.getBoundingClientRect();
       return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;

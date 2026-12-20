@@ -171,6 +171,8 @@ async function persist(change, message='Изменения сохранены', 
     report(error);
     if (error.current) {
       const match=t=>t.id===error.current.id;
+      if (error.code==='workspace_conflict' && editor?.dataset.kind==='task' && editor.dataset.id===error.current.id)
+        editor.dataset.taskConflict='';
       compareTask(data.tasks.find(match),payload.tasks.find(match),error.current);
     }
     if (error.status===403 || error.status===409 || error.status===410) {
@@ -180,7 +182,7 @@ async function persist(change, message='Изменения сохранены', 
   } finally {
     saving = false;
     if (editor) editor.inert=false;
-    submitters.forEach(button=>button.disabled=false);
+    submitters.forEach(button=>button.disabled=button.matches('[data-task-conflict] .task-modal-footer button[type="submit"]'));
   }
 }
 

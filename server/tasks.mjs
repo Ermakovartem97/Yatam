@@ -64,7 +64,7 @@ export async function writeTask(db,access,email,userId,creator,input,publication
       FROM studio_workspaces w LEFT JOIN studio_tasks t ON t.studio_id=w.studio_id AND t.task_id=?
       LEFT JOIN studio_tasks a ON a.studio_id=w.studio_id AND a.task_id=? WHERE w.studio_id=?`)
       .bind(typeof task.project==='string'?task.project:null,typeof task.project==='string'?task.project:null,task.id,task.id,task.id,before,studio).first();
-    if (!create && row?.revision>revision) return json({code:'workspace_conflict',current:JSON.parse(row.payload),message:'Задачу уже изменили. Сравни версии перед сохранением.'},409);
+    if (!create && row?.revision>revision) return json({code:'workspace_conflict',current:JSON.parse(row.payload),message:'Задачу уже изменили. Твои правки остались в черновике.'},409);
     if (!row || row.current<revision || (row.expected!==null && row.expected!==row.total) ||
         (create ? row.payload!==null : !row.payload) ||
         (move && before!==null && row.anchor===null) || (remove && row.linked)) return conflict();

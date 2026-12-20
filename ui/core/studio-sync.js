@@ -80,7 +80,9 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     const note=existing ?? document.createElement('div');
     note.className='studio-dialog-note';
     note.setAttribute('role','status');
-    const text=blockedDialog?pausedText:conflictText;
+    const text=blockedDialog?pausedText:form.hasAttribute('data-task-conflict')
+      ? 'Скопируй черновик, закрой карточку и открой задачу заново после обновления доски.'
+      : conflictText;
     if (note.dataset.message!==text) {
       note.dataset.message=text;
       note.innerHTML=`<span>${text}</span>${copyButton()}`;
@@ -178,7 +180,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
   document.addEventListener('submit',event=>{
-    if (event.target.matches('[data-studio-paused]')) { event.preventDefault(); event.stopImmediatePropagation(); }
+    if (event.target.matches('[data-studio-paused],[data-task-conflict]')) { event.preventDefault(); event.stopImmediatePropagation(); }
   },true);
   document.addEventListener('click',async event=>{
     const copy=event.target.closest('[data-copy-draft]');
