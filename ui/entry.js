@@ -6,5 +6,6 @@ const workspace=params.has('studio') ? import('./app.js') : null;
 const {showHostedEntry}=await import('./core/hosted-entry.js');
 if (!await showHostedEntry(await session)) {
   const {startWorkspace}=await (workspace ?? import('./app.js'));
+  document.documentElement.classList.remove('hosted-login');
   await startWorkspace();
 }
