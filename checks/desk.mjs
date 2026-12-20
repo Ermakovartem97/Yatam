@@ -288,7 +288,8 @@ export async function checkDesk(a,origin) {
   await a.goto(url+'#profile/settings');
   await a.waitForSelector('#profile-settings',{visible:true});
   await go('[data-profile-panel=appearance]');
-  assert.equal(new URL(a.url()).hash,'#profile/appearance');
+  await a.waitForSelector('#profile-appearance',{visible:true});
+  assert.equal(await a.evaluate(()=>location.hash),'#profile/appearance');
   await a.reload();
   await a.waitForSelector('#profile-appearance',{visible:true});
   await a.goBack();
