@@ -928,7 +928,7 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .studio-sync-note .button,.studio-dialog-note .button { min-height: 28px }
 .hosted-login :is(.sidebar,.topbar,.widget-strip) { display:none }
 .hosted-login .workspace { margin:0; width:100%; min-height:100dvh; display:grid; place-items:center; padding:28px; background:radial-gradient(ellipse at 30% 20%,#252238 0%,#181920 55%,#16171c 100%) }
-.hosted-login #main { width:min(100%,960px); padding:0 }
+.hosted-login #main { width:min(100%,960px); padding:0; align-self:stretch; margin-block:0; align-content:center }
 .auth-layout { display:grid; grid-template-columns:1.13fr 1fr; min-height:520px; overflow:hidden; border:1px solid #474259; border-radius:22px; background:#1f2028; box-shadow:0 24px 80px #0f101399 }
 .auth-studio { position:relative; isolation:isolate; display:grid; align-content:start; gap:clamp(22px,3vw,34px); min-width:0; overflow:hidden; padding:clamp(24px,4vw,47px); background:radial-gradient(ellipse at 97% 84%,#edbbf4,transparent 58%),linear-gradient(145deg,#ede9ff,#c5beff 62%,#d1c5ff); color:#26213d }
 .auth-brand { display:flex; align-items:center; gap:9px; font-size:1.12rem; font-weight:700; letter-spacing:-.03em }
