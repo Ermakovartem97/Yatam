@@ -22,9 +22,11 @@ async function listing(ctx,doc) {
   const studio=access.id;
   const docs=!access.hiddenModules.includes('documents');
   const rows=async(sql,...args)=>(await db.prepare(sql).bind(studio,...args).all()).results;
-  const versions=await rows(`SELECT id,version,name,instruction,agent,sources,suggest,created,provider,model FROM skill_versions
-    WHERE studio_id=? AND owner=? ORDER BY created DESC,version DESC`,userId);
-  const repositories=await repoGrants(ctx);
+  const [versions,repositories]=await Promise.all([
+    rows(`SELECT id,version,name,instruction,agent,sources,suggest,created,provider,model FROM skill_versions
+      WHERE studio_id=? AND owner=? ORDER BY created DESC,version DESC`,userId),
+    repoGrants(ctx),
+  ]);
   const items=versions.map(row=>({...row,sources:JSON.parse(row.sources).filter(id=>uuid(id)?docs:repositories.some(g=>g.key===id))}));
   if (doc) {
     if (!docs || !uuid(doc)) return stale();
@@ -38,11 +40,13 @@ async function listing(ctx,doc) {
       FROM skill_results WHERE studio_id=? AND document=? ORDER BY started DESC LIMIT 50`,doc);
     return json({skills,discussion});
   }
-  const templates=await rows('SELECT id,name,instruction FROM skill_templates WHERE studio_id=? ORDER BY rowid DESC');
-  const results=await rows(`SELECT id,skill,version,agent,model,started,duration,cost,score,total,accepted,document IS NOT NULL AS review
-    FROM skill_results WHERE studio_id=? AND owner=? ORDER BY started DESC LIMIT 100`,userId);
-  const documents=docs?await rows(`SELECT id,title,max(version) AS version FROM studio_documents
-    WHERE studio_id=? AND owner IS NULL GROUP BY id ORDER BY title`):[];
+  const [templates,results,documents]=await Promise.all([
+    rows('SELECT id,name,instruction FROM skill_templates WHERE studio_id=? ORDER BY rowid DESC'),
+    rows(`SELECT id,skill,version,agent,model,started,duration,cost,score,total,accepted,document IS NOT NULL AS review
+      FROM skill_results WHERE studio_id=? AND owner=? ORDER BY started DESC LIMIT 100`,userId),
+    docs?rows(`SELECT id,title,max(version) AS version FROM studio_documents
+      WHERE studio_id=? AND owner IS NULL GROUP BY id ORDER BY title`):[],
+  ]);
   return json({versions:items,templates,results,documents,repositories:repositories.map(({key,repository})=>({key,repository})),documentsEnabled:docs});
 }
 

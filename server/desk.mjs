@@ -34,7 +34,27 @@ export async function desk({db,email,userId,access},request,url) {
     grouped.set(key,row);
   }
   if (tasks) {
-    const workspace=await db.prepare("SELECT row_mode,json_extract(payload,'$.taskColumns') AS columns,CASE WHEN row_mode=0 THEN json_extract(payload,'$.tasks') END AS legacy FROM studio_workspaces WHERE studio_id=?").bind(studio).first();
+    const [workspace,comments,jobs,errors,drafts]=await Promise.all([
+      db.prepare("SELECT row_mode,json_extract(payload,'$.taskColumns') AS columns,CASE WHEN row_mode=0 THEN json_extract(payload,'$.tasks') END AS legacy FROM studio_workspaces WHERE studio_id=?").bind(studio).first(),
+      db.prepare(`WITH involved AS (SELECT task_id,min(sequence) AS first_post FROM studio_task_comments
+        WHERE studio_id=? AND author_id=? GROUP BY task_id)
+        SELECT c.task_id, m.person IS NOT NULL AS mention, i.task_id IS NOT NULL AS involved,
+          max(c.sequence) AS seq,c.created_at FROM studio_task_comments c
+        LEFT JOIN comment_mentions m ON m.sequence=c.sequence AND m.person=?
+        LEFT JOIN involved i ON i.task_id=c.task_id WHERE c.studio_id=? AND c.author_id<>?
+        AND (i.task_id IS NULL OR c.sequence>i.first_post OR m.person IS NOT NULL)
+        GROUP BY c.task_id,mention ORDER BY seq`).bind(studio,self,self,studio,self).all(),
+      db.prepare(`SELECT id,task_id,state,finished_at FROM studio_connect
+        WHERE studio_id=? AND user_id=? AND state IN ('done','error','unknown') AND expires_at>?`).bind(studio,userId,Date.now()).all(),
+      db.prepare(`SELECT task_ref,id,max(started) AS at FROM ai_runs
+        WHERE studio_id=? AND payer IN (?,?) AND task_ref IS NOT NULL AND (scheduled=0 OR ?=1) AND started>? GROUP BY task_ref
+        HAVING outcome IS NOT NULL AND outcome<>'done'`)
+        .bind(studio,self,['creator','admin'].includes(access.role)?'studio':self,Number(enabled('flows')),Date.now()-30*86400000).all(),
+      enabled('flows') && access.role==='creator' ? db.prepare(`SELECT r.id,r.started,r.status,json_extract(f.config,'$.trigger') AS trigger,
+          json_extract(f.config,'$.output') AS output FROM flow_runs r JOIN flows f ON f.id=r.flow
+          WHERE f.studio=? AND f.owner=? AND r.published=0 AND (r.status='draft' OR r.status='review' AND f.current_run=r.id)
+          ORDER BY r.started DESC LIMIT 50`).bind(studio,email).all() : null,
+    ]);
     const done=new Set(JSON.parse(workspace?.columns || 'null')?.filter(c=>c.done).map(c=>c.id) ?? ['done']);
     const list=workspace?.row_mode?(await db.prepare(`SELECT task_id AS id,json_extract(payload,'$.stage') AS stage,
       json_extract(payload,'$.assigneeId') AS assigneeId,json_extract(payload,'$.due') AS due FROM studio_tasks WHERE studio_id=?`).bind(studio).all()).results:
@@ -48,31 +68,13 @@ export async function desk({db,email,userId,access},request,url) {
       taskEvent(t.id,'assigned',self);
       if (date(t.due) && t.due<=day) taskEvent(t.id,'due',t.due+'-'+day);
     }
-    const comments=await db.prepare(`WITH involved AS (SELECT task_id,min(sequence) AS first_post FROM studio_task_comments
-      WHERE studio_id=? AND author_id=? GROUP BY task_id)
-      SELECT c.task_id, m.person IS NOT NULL AS mention, i.task_id IS NOT NULL AS involved,
-        max(c.sequence) AS seq,c.created_at FROM studio_task_comments c
-      LEFT JOIN comment_mentions m ON m.sequence=c.sequence AND m.person=?
-      LEFT JOIN involved i ON i.task_id=c.task_id WHERE c.studio_id=? AND c.author_id<>?
-      AND (i.task_id IS NULL OR c.sequence>i.first_post OR m.person IS NOT NULL)
-      GROUP BY c.task_id,mention ORDER BY seq`).bind(studio,self,self,studio,self).all();
     for (const r of comments.results) {
       if (r.mention || r.involved || byId.get(r.task_id)?.assigneeId===self)
         taskEvent(r.task_id,r.mention?'mention':'reply',r.seq,r.created_at);
     }
-    const jobs=await db.prepare(`SELECT id,task_id,state,finished_at FROM studio_connect
-      WHERE studio_id=? AND user_id=? AND state IN ('done','error','unknown') AND expires_at>?`).bind(studio,userId,Date.now()).all();
     for (const r of jobs.results) taskEvent(r.task_id,r.state==='done'?'review':'error',r.id,r.finished_at);
-    const errors=await db.prepare(`SELECT task_ref,id,max(started) AS at FROM ai_runs
-      WHERE studio_id=? AND payer IN (?,?) AND task_ref IS NOT NULL AND (scheduled=0 OR ?=1) AND started>? GROUP BY task_ref
-      HAVING outcome IS NOT NULL AND outcome<>'done'`)
-      .bind(studio,self,['creator','admin'].includes(access.role)?'studio':self,Number(enabled('flows')),Date.now()-30*86400000).all();
     for (const r of errors.results) taskEvent(r.task_ref,'error',r.id,r.at);
-    if (enabled('flows') && access.role==='creator') {
-      const drafts=await db.prepare(`SELECT r.id,r.started,r.status,json_extract(f.config,'$.trigger') AS trigger,
-        json_extract(f.config,'$.output') AS output FROM flow_runs r JOIN flows f ON f.id=r.flow
-        WHERE f.studio=? AND f.owner=? AND r.published=0 AND (r.status='draft' OR r.status='review' AND f.current_run=r.id)
-        ORDER BY r.started DESC LIMIT 50`).bind(studio,email).all();
+    if (drafts) {
       for (const r of drafts.results) if (r.output!=='document' || enabled('documents'))
         add('flow/'+r.id,r.status==='draft'?'review':'error',r.id,r.started,{route:'flows/'+r.id,trigger:r.trigger});
     }

@@ -215,14 +215,17 @@ export async function flows(ctx,request) {
   const policy=await db.prepare('SELECT ai_auto FROM studios WHERE id=?').bind(studio).first();
   if (request.method==='GET') {
     await expire(db,studio,Date.now());
-    const {results}=await db.prepare(`SELECT f.id,f.config,f.state,f.started,f.note,f.next,r.status,r.body,r.calls,r.cost,
-      r.published,r.id AS run FROM flows f LEFT JOIN flow_runs r ON r.id=f.current_run
-      WHERE f.studio=? AND f.owner=? ORDER BY f.created DESC`).bind(studio,email).all();
-    const pending=await db.prepare(`SELECT r.id,r.body,f.config,r.started FROM flow_runs r JOIN flows f ON f.id=r.flow
-      WHERE f.studio=? AND f.owner=? AND r.id<>f.current_run AND r.status='draft' AND r.published=0
-      ORDER BY r.started DESC LIMIT 50`).bind(studio,email).all();
+    const [{results},pending,agents]=await Promise.all([
+      db.prepare(`SELECT f.id,f.config,f.state,f.started,f.note,f.next,r.status,r.body,r.calls,r.cost,
+        r.published,r.id AS run FROM flows f LEFT JOIN flow_runs r ON r.id=f.current_run
+        WHERE f.studio=? AND f.owner=? ORDER BY f.created DESC`).bind(studio,email).all(),
+      db.prepare(`SELECT r.id,r.body,f.config,r.started FROM flow_runs r JOIN flows f ON f.id=r.flow
+        WHERE f.studio=? AND f.owner=? AND r.id<>f.current_run AND r.status='draft' AND r.published=0
+        ORDER BY r.started DESC LIMIT 50`).bind(studio,email).all(),
+      team(db,env,studio),
+    ]);
     return json({cron:!!env.cronReady,automatic:!!policy.ai_auto,
-      agents:(await team(db,env,studio)).map(({id,name,api})=>({id,name,provider:api.provider,model:api.model})),
+      agents:agents.map(({id,name,api})=>({id,name,provider:api.provider,model:api.model})),
       items:results.map(r=>({...r,config:JSON.parse(r.config)})),
       drafts:pending.results.map(r=>({...r,config:JSON.parse(r.config)}))});
   }

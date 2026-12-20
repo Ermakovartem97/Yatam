@@ -225,11 +225,13 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     channel?.postMessage('changed');
   });
   if (channel) channel.onmessage=()=>void check();
-  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) void check(); });
-  window.addEventListener('focus',()=>void check());
+  // Returning to a tab often fires both events. Only writes need a queued recheck.
+  const refreshIfIdle=()=>{ if (!document.hidden && !busy) void check(); };
+  document.addEventListener('visibilitychange',refreshIfIdle);
+  window.addEventListener('focus',refreshIfIdle);
   window.addEventListener('offline',offline);
   window.addEventListener('online',()=>void check());
-  setInterval(()=>{ if (!document.hidden) void check(); },5000);
+  setInterval(refreshIfIdle,5000);
 }
 
 export function confirmDraftNavigation(event) {

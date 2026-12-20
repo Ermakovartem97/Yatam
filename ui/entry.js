@@ -5,7 +5,13 @@ const params=new URLSearchParams(location.search);
 const workspace=params.has('studio') ? import('./app.js') : null;
 const {showHostedEntry}=await import('./core/hosted-entry.js');
 if (!await showHostedEntry(await session)) {
-  const {startWorkspace}=await (workspace ?? import('./app.js'));
+  // Directory and invitations are already dependencies of the sign-in screen.
+  const app=workspace ?? import('./app.js');
+  const {loadStudioDirectory}=await import('./core/studio-directory.js');
+  const {loadInvitationInbox}=await import('./core/invitations.js');
+  const directory=loadStudioDirectory();
+  const invitations=loadInvitationInbox();
+  const {startWorkspace}=await app;
   document.documentElement.classList.remove('hosted-login');
-  await startWorkspace();
+  await startWorkspace(directory,invitations);
 }

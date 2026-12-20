@@ -8,12 +8,14 @@ export async function checkNetwork(browser,origin) {
   const page=await context.newPage();
   page.setDefaultTimeout(6500);
   let mode='',puts=0,pages=0;
+  const firstPage=Promise.withResolvers(),allowAccess=Promise.withResolvers();
   const delayed=Promise.withResolvers(),release=Promise.withResolvers();
   await page.setRequestInterception(true);
   page.on('request',async request=>{
     const url=new URL(request.url());
     if (!url.pathname.startsWith('/api/')) return request.continue();
     const workspaceRequest=url.pathname==='/api/workspace';
+    if (url.pathname==='/api/access' && url.searchParams.has('sync')) await allowAccess.promise;
     const saving=workspaceRequest && request.method()==='PUT';
     if (saving) puts++;
     if (workspaceRequest && url.searchParams.get('view')==='page') pages++;
@@ -30,13 +32,22 @@ export async function checkNetwork(browser,origin) {
       mode=mode==='lostOnce'?'':'offline';
       return request.abort('connectionreset');
     }
-    return request.respond({status:response.status,contentType:response.headers.get('content-type'),body:Buffer.from(await response.arrayBuffer())});
+    await request.respond({status:response.status,contentType:response.headers.get('content-type'),body:Buffer.from(await response.arrayBuffer())});
+    if (workspaceRequest && url.searchParams.get('view')==='page') firstPage.resolve();
   });
   const click=async selector=>(await page.waitForSelector(selector,{visible:true})).click();
   const read=async()=> (await (await workspace()).json()).data;
   try {
     assert.ok((await write(empty(),0,['tasks'])).ok);
     await page.goto(origin+'/?studio=main#tasks');
+    // Data may arrive before permissions, but must never render before them.
+    let pageTimeout;
+    try {
+      await Promise.race([firstPage.promise,new Promise((_,reject)=>{
+        pageTimeout=setTimeout(()=>reject(Error('Workspace read waited for access')),5000);
+      })]);
+      assert.equal(await page.$('.first-record [data-action=task]'),null);
+    } finally { clearTimeout(pageTimeout); allowAccess.resolve(); }
     await page.waitForSelector('.first-record [data-action=task]');
     mode='offline';
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));

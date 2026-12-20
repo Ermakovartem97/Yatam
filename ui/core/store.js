@@ -195,10 +195,11 @@ export function configureWorkspace(seed,prepare) {
   prepareData=prepare;
 }
 
-export async function syncWorkspace(canApply=()=>true) {
+export async function syncWorkspace(canApply=()=>true,accessReady) {
   if (saving) return;
   const started=revision;
   const workspace=await request('GET');
+  if (accessReady) await accessReady;
   if (workspace.unchanged || saving || revision!==started || !canApply()) return false;
   revision=workspace.revision;
   storedData=workspace.data;
