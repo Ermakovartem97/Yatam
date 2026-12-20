@@ -9,7 +9,7 @@ const types={assigned:'Назначения',mention:'Упоминания',repl
 const flows={week:'Итоги недели',silent:'Задачи без ответа',reply:'Новый ответ',steps:'Подзадачи завершены'};
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
 const request=(body,suffix='')=>aiRequest('desk&day='+today()+suffix,body);
-export const priorities=async()=> (await request(undefined,'&focus=1')).focus;
+export const priorities=async (withInbox=false)=> (await (withInbox?events():request(undefined,'&focus=1'))).focus;
 export const setFocus=(key,active)=>request({kind:'focus',key,stamp:active?today():''});
 let filter='all';
 const filters={

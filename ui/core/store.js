@@ -50,7 +50,7 @@ async function request(method,body,view='') {
   };
   if (method==='PUT') return read(endpoint);
   for (let attempt=0;attempt<3;attempt++) {
-    const base=await read(endpoint+'&view=page'+(data?'&since='+revision:''));
+    const base=await read(endpoint+'&view=page&compact=1'+(data?'&since='+revision:''));
     if (!base.paged) return base;
     const tasks=[];
     try {

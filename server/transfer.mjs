@@ -49,15 +49,25 @@ export async function readPage(db,id,url) {
   const params=url.searchParams;
   if (!params.has('offset')) {
     const since=params.get('since');
+    // Compact boards fit in one response. Keep large payloads on the revision-pinned paging path.
+    const compact=params.get('compact')==='1';
     const row=await db.prepare(`SELECT revision,task_counter,
       CASE WHEN CAST(revision AS TEXT)<>? THEN
-        CASE WHEN row_mode=1 OR json_array_length(payload,'$.tasks')=(SELECT count(*) FROM studio_tasks WHERE studio_id=?)
-          THEN json_remove(payload,'$.tasks') ELSE payload END END AS base
-      FROM workspace_modules WHERE studio_id=?`).bind(since ?? '',id,id).first();
+        CASE WHEN ? AND row_mode=0 AND length(CAST(payload AS BLOB))<=1500000 THEN payload
+          WHEN row_mode=1 OR json_array_length(payload,'$.tasks')=(SELECT count(*) FROM studio_tasks WHERE studio_id=?)
+          THEN json_remove(payload,'$.tasks') ELSE payload END END AS base,
+      CASE WHEN ? AND row_mode=1 AND CAST(revision AS TEXT)<>? THEN
+        CASE WHEN length(CAST(json_remove(payload,'$.tasks') AS BLOB)) +
+          (SELECT coalesce(sum(length(CAST(payload AS BLOB))+1),0) FROM studio_tasks WHERE studio_id=w.studio_id) <= 1500000
+        THEN (SELECT json_group_array(json(item)) FROM
+          (SELECT t.payload AS item FROM studio_tasks t WHERE t.studio_id=w.studio_id ORDER BY position))
+        END END AS cards
+      FROM workspace_modules w WHERE studio_id=?`).bind(since ?? '',Number(compact),id,Number(compact),since ?? '',id).first();
     const revision=row?.revision ?? 0;
     if (since===String(revision)) return json({revision,unchanged:true});
     if (!row) return json({revision,data:null});
     const data=JSON.parse(row.base);
+    if (!Object.hasOwn(data,'tasks') && row.cards!==null) data.tasks=JSON.parse(row.cards);
     if (row.task_counter!==null) data.nextTaskNumber=row.task_counter;
     return json({revision,data,paged:!Object.hasOwn(data,'tasks')});
   }

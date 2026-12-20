@@ -7,6 +7,7 @@ import { assistantPanel, bindAssistant } from '../core/assistant.js';
 import { data, lookup, persist, report, saving } from '../core/store.js';
 import { badge, button, dialog, dueText, empty, esc, field, firstRecord, heading, localToday, main, options, uid } from '../core/ui.js';
 import { projectOptions, projectTitle } from './projects.js';
+import { batchObserver, boardBatches } from '../workspace/board-position.js';
 import { viewState } from '../workspace/state.js';
 import { render } from '../core/navigation.js';
 import { canWork, lockStudioForm } from '../core/studio-access.js';
@@ -201,10 +202,12 @@ function ownerFilterButton(value,label,mark='') {
 
 function taskScope(project) {
   const selection=project ?? viewState.taskFilter;
-  return (selection ? data.tasks.filter(t=>t.project===selection) : data.tasks).map(task=>resolvedRecord('tasks',task));
+  const tasks=selection ? data.tasks.filter(t=>t.project===selection) : data.tasks;
+  return data.recordLinks?.length ? tasks.map(task=>resolvedRecord('tasks',task)) : tasks;
 }
 
 function taskResults(scoped,project) {
+  batchObserver.disconnect();
   if (scoped.some(task=>task.assigneeId)) {
     taskPeople().then(people=>{
       showTaskAvatars(main,people);
@@ -232,14 +235,53 @@ function taskResults(scoped,project) {
   return viewState.taskView==='list' ? taskTable(visible,project) : taskLanes(visible,project);
 }
 
+// Keep search and counts over the full dataset, but only build DOM for batches in reach.
+function taskBatch(items,key,renderItem,table=false) {
+  const size=80;
+  const batches=boardBatches();
+  const filters=JSON.stringify([viewState.taskSearch,viewState.taskFilter,viewState.taskOwner,
+    viewState.taskType,viewState.taskPriority,viewState.taskTag,viewState.hideCompleted]);
+  const prior=batches.get(key);
+  let end=prior?.filters===filters?prior.end:size;
+  const initial=items.slice(0,end).map(renderItem).join('');
+  if (end>=items.length) return initial;
+  const id=uid();
+  const more=`<button type="button" class="text-btn" data-more-tasks="${id}" data-task-card-next="${esc(items[end].id)}">Показать остальные · ${items.length-end}</button>`;
+  queueMicrotask(()=>{
+    const button=main.querySelector(`[data-more-tasks="${id}"]`);
+    if (!button) return;
+    const marker=table?button.closest('tr'):button;
+    marker.addEventListener('load-batch',()=>append(false));
+    function append(all) {
+      batchObserver.unobserve(marker);
+      const start=end;
+      end=all?items.length:Math.min(end+size,items.length);
+      batches.set(key,{filters,end});
+      const previous=marker.previousElementSibling;
+      marker.insertAdjacentHTML('beforebegin',items.slice(start,end).map(renderItem).join(''));
+      const container=marker.parentElement;
+      checkRefs(container);
+      if (container.querySelector('[data-task-person]')) taskPeople().then(people=>showTaskAvatars(container,people)).catch(()=>{});
+      if (all) previous.nextElementSibling.querySelector('[data-action="task"]')?.focus();
+      if (end===items.length) return marker.remove();
+      button.textContent='Показать остальные · '+(items.length-end);
+      button.dataset.taskCardNext=items[end].id;
+      batchObserver.observe(marker);
+    }
+    button.onclick=()=>append(true);
+    batchObserver.observe(marker);
+  });
+  return initial+(table?`<tr><td colspan="6">${more}</td></tr>`:more);
+}
+
 function taskTable(visible,project) {
   if (!visible.length) return `<section class="card">${empty('По этим условиям задач нет.')}</section>`;
   const labels=columnChoices();
   return `<div class="table-scroll task-table-wrap"><table class="task-table"><thead><tr><th>Задача</th>${project===undefined?'<th>Проект</th>':''}<th>Статус</th><th>Исполнитель</th><th>Приоритет</th><th>Срок</th></tr></thead>
-    <tbody>${visible.map(task=>`<tr><td>${ticket(task)} <button class="row-link" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>${taskSignals(task)}</td>
+    <tbody>${taskBatch(visible,'list',task=>`<tr><td>${ticket(task)} <button class="row-link" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>${taskSignals(task)}</td>
     ${project===undefined?`<td>${esc(projectTitle(task.project))}</td>`:''}
     <td>${badge(labels[task.stage],isDone(task)?'green':'')}</td><td><span class="board-owner">${taskAvatar(task.owner || '',task.assigneeId)}<span>${esc(task.owner || 'Без исполнителя')}</span></span></td>
-    <td>${taskPriorities[taskPriorityOf(task)]}</td><td>${task.due ? dueText(task.due) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    <td>${taskPriorities[taskPriorityOf(task)]}</td><td>${task.due ? dueText(task.due) : '—'}</td></tr>`,true)}</tbody></table></div>`;
 }
 
 function taskLanes(visible,project) {
@@ -248,7 +290,7 @@ function taskLanes(visible,project) {
     return `<section class="task-lane" data-column="${esc(column.id)}" data-complete="${column.done}" aria-label="${esc(column.title)}">
       <header class="task-lane-head"><span class="lane-mark" aria-hidden="true"></span><h2>${esc(column.title)}</h2><span class="lane-count" aria-label="Карточек: ${cards.length}">${cards.length}</span>
       <button type="button" class="board-icon" data-action="task-column" data-id="${esc(column.id)}" aria-label="Настроить колонку ${esc(column.title)}">⋯</button></header>
-      <div class="task-lane-cards">${cards.map(t=>taskCard(t,project)).join('') || '<p class="lane-empty">Пока нет задач</p>'}</div>
+      <div class="task-lane-cards">${taskBatch(cards,'lane:'+column.id,t=>taskCard(t,project)) || '<p class="lane-empty">Пока нет задач</p>'}</div>
       <button type="button" class="lane-add" data-action="task" data-stage="${esc(column.id)}" data-project="${esc(project ?? viewState.taskFilter)}" aria-label="Добавить задачу в колонку ${esc(column.title)}">Новая задача</button>
     </section>`;
   }).join('')}</div>`;
@@ -552,7 +594,7 @@ function dropLocation(event) {
   const above=event.clientY < position.top+position.height/2;
   return {
     lane,
-    before:(above ? card : card.nextElementSibling)?.dataset.taskCard ?? null,
+    before:above ? card.dataset.taskCard : card.nextElementSibling?.dataset.taskCard ?? card.nextElementSibling?.dataset.taskCardNext ?? null,
     element:card,className:above ? 'drop-before' : 'drop-after',
   };
 }

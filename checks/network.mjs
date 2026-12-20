@@ -7,7 +7,7 @@ export async function checkNetwork(browser,origin) {
   const context=await browser.createBrowserContext();
   const page=await context.newPage();
   page.setDefaultTimeout(6500);
-  let mode='',puts=0;
+  let mode='',puts=0,pages=0;
   const delayed=Promise.withResolvers(),release=Promise.withResolvers();
   await page.setRequestInterception(true);
   page.on('request',async request=>{
@@ -16,7 +16,8 @@ export async function checkNetwork(browser,origin) {
     const workspaceRequest=url.pathname==='/api/workspace';
     const saving=workspaceRequest && request.method()==='PUT';
     if (saving) puts++;
-    if (workspaceRequest && mode==='offline') return request.abort('internetdisconnected');
+    if (workspaceRequest && url.searchParams.get('view')==='page') pages++;
+    if ((workspaceRequest || url.pathname==='/api/access') && mode==='offline') return request.abort('internetdisconnected');
     if (saving && mode==='unavailable') return request.respond({status:503,contentType:'application/json',
       body:JSON.stringify({message:'Временная ошибка'})});
     if (saving && mode==='delay') {
@@ -43,6 +44,7 @@ export async function checkNetwork(browser,origin) {
     mode='';
     await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     await page.waitForSelector('#studio-sync-note',{hidden:true});
+    assert.equal(pages,1,'unchanged workspace should not be fetched again');
     await click('.first-record [data-action=task]');
     const title='#edit-form textarea[name=title]',submit='#edit-form button[type=submit]:enabled';
     await page.waitForSelector(title);

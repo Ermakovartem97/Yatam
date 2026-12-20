@@ -93,7 +93,7 @@ export async function bindDay(root) {
     compose();
   }
   [pins,self]=await Promise.all([
-    priorities().catch(()=>[]),
+    priorities(Boolean(root.querySelector('[data-attention]'))).catch(()=>[]),
     taskPeople().then(people=>people.find(person=>person.self)?.id).catch(()=>undefined)
   ]);
   if (!panel.isConnected) return;

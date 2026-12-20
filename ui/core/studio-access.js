@@ -8,6 +8,7 @@ const assignable={admin:roleNames.admin,member:roleNames.member,viewer:roleNames
 export let studioAccess={role:null,archived:false,hiddenModules:[],moduleOrder:[],members:[]};
 export const canManageStudio = () => ['creator','admin'].includes(studioAccess.role);
 export const canWork = () => Boolean(studioAccess.role && studioAccess.role!=='viewer' && !studioAccess.archived);
+export let workspaceRevision;
 let accessRequest=0;
 let accessWrites=0;
 
@@ -16,7 +17,7 @@ export async function requestAccess(change) {
   const sequence=++accessRequest;
   if (change) accessWrites++;
   try {
-    const response=await fetch(studioEndpoint('/api/access'),{signal:AbortSignal.timeout(30000),cache:'no-store',...(change ? {
+    const response=await fetch(studioEndpoint('/api/access')+(change?'':'&sync=1'),{signal:AbortSignal.timeout(30000),cache:'no-store',...(change ? {
       method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(change),
     } : {})});
     let result=await response.json().catch(()=>null);
@@ -25,6 +26,8 @@ export async function requestAccess(change) {
     else if (!response.ok) throw new Error(result.message || 'Не удалось проверить доступ к студии.');
     if (change) document.dispatchEvent(new Event('studio-committed'));
     if (sequence!==accessRequest) return false;
+    workspaceRevision=result.workspaceRevision;
+    delete result.workspaceRevision;
     const next={members:[],hiddenModules:[],moduleOrder:[],...result};
     const role=next.role ?? 'none';
     const root=document.documentElement;

@@ -64,7 +64,8 @@ export default {
         return await createStudio(db,email,value);
       }
       const studioId=url.searchParams.get('studio') ?? initialStudioId;
-      const access=await getStudioAccess(db,studioId,email,initialCreator);
+      const sync=url.pathname==='/api/access' && request.method==='GET' && url.searchParams.has('sync');
+      const access=await getStudioAccess(db,studioId,email,initialCreator,sync);
       if (url.pathname === '/api/access') {
         if (request.method==='GET' && url.searchParams.get('view')==='task-assignees') {
           if (!access.role || access.archived || access.hiddenModules.includes('tasks')) {

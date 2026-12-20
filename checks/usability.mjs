@@ -131,10 +131,17 @@ export async function checkLargeBoard(browser,origin) {
     assert.ok((await put('/api/studios',{id,name:'Большая доска'})).ok);
     assert.ok((await put('/api/workspace?studio='+id,{revision:0,scope:['tasks'],
       data:{tasks,projects:[],ideas:[],transactions:[],services:[],models:{},nextTaskNumber:10001,demo:false}})).ok);
+    let pages=0;
+    page.on('request',req=>{
+      const params=new URL(req.url()).searchParams;
+      if (params.get('view')==='page' && !params.has('since')) pages++;
+    });
     const start=performance.now();
     await page.goto(origin+'/?studio='+id+'#tasks');
-    await page.waitForSelector('[data-task-card="load9999"]');
+    await page.waitForSelector('[data-task-card="load0"]');
+    assert.ok(await page.evaluate(()=>document.querySelectorAll('[data-task-card]').length<=160));
     const ready=performance.now();
+    assert.equal(pages,1);
     await page.keyboard.down('Control');
     await page.keyboard.press('k');
     await page.keyboard.up('Control');
@@ -145,7 +152,17 @@ export async function checkLargeBoard(browser,origin) {
     await page.keyboard.press('ArrowDown');
     assert.equal(await page.$eval('#command-query',n=>n.getAttribute('aria-activedescendant')),'command-result-1');
     await page.keyboard.press('Escape');
-    const search=performance.now();
+    const globalSearch=performance.now();
+    await page.click('[data-action=task-view][data-id=list]');
+    await page.waitForSelector('.task-table [data-more-tasks]');
+    assert.equal(await page.$$eval('.task-table [data-action=task]',rows=>rows.length),80);
+    await page.$eval('.task-table [data-more-tasks]',el=>el.scrollIntoView());
+    await page.waitForFunction(()=>document.querySelectorAll('.task-table [data-action=task]').length>80);
+    await page.click('[data-action=task-view][data-id=board]');
+    await page.$eval('[data-task-card="load159"]',el=>el.scrollIntoView({block:'center'}));
+    await page.waitForSelector('[data-task-card="load161"]');
+    await page.focus('[data-column=todo] [data-more-tasks]');
+    await page.keyboard.press('Enter');
     const last='[data-task-card="load9999"] .board-task-title';
     await page.focus(last);
     await page.waitForFunction(selector=>{
@@ -153,13 +170,14 @@ export async function checkLargeBoard(browser,origin) {
       const rect=el.getBoundingClientRect();
       return document.activeElement===el && el.contains(document.elementFromPoint(rect.x+8,rect.y+8));
     },{},last);
+    const search=performance.now();
     await page.focus('[data-filter=taskSearch]');
     await page.keyboard.sendCharacter('Карточка 10000');
     await page.waitForFunction(()=>document.querySelectorAll('[data-task-card]').length===1);
     await page.click('[data-task-card="load9999"] .board-task-title');
     await page.waitForSelector('dialog textarea[name=title]');
     assert.equal(await page.$eval('dialog textarea[name=title]',e=>e.value),'Карточка 10000');
-    console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-search)+' ms, global search and keyboard '+Math.round(search-ready)+' ms');
+    console.log('10k board: load '+Math.round(ready-start)+' ms, search and open '+Math.round(performance.now()-search)+' ms, global search and keyboard '+Math.round(globalSearch-ready)+' ms');
   } finally { await page.close(); }
 }
 

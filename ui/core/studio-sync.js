@@ -1,7 +1,7 @@
 import { aiRequest } from './agents.js';
 import { $, button, dialog, main } from './ui.js';
-import { canManageStudio, canWork, requestAccess, studioAccess } from './studio-access.js';
-import { clearWorkspace, data, saving, syncWorkspace } from './store.js';
+import { canManageStudio, canWork, requestAccess, studioAccess, workspaceRevision } from './studio-access.js';
+import { clearWorkspace, data, revision, saving, syncWorkspace } from './store.js';
 import { findModule } from './modules.js';
 import { modules } from '../workspace/modules.js';
 import { ideaDrafts } from '../modules/ideas.js';
@@ -144,7 +144,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       notices(blockedPage,blockedDialog);
       redraw ||= visibilityChanged || privilegesChanged;
       if (holdRender()) return;
-      const fresh=await syncWorkspace(()=>!holdRender());
+      const fresh=(!data || conflict || workspaceRevision!==revision) && await syncWorkspace(()=>!holdRender());
       if (fresh) conflict=false;
       if (fresh || disconnected) {
         disconnected=false;

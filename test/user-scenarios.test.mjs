@@ -734,6 +734,9 @@ test('Независимые карточки · параллельные сох
   assert.deepEqual(responses.map(r=>r.status),[200,200]);
   const merged=(await Promise.all(responses.map(r=>r.json()))).find(r=>r.revision===3);
   assert.deepEqual(merged.data,{...initial,tasks:updates});
+  const compact=await (await call('/api/workspace?studio=main&view=page&compact=1')).json();
+  assert.deepEqual(compact.data,merged.data);
+  assert.equal(compact.paged,false);
   assert.deepEqual(await get(),merged.data);
   const concurrent=await Promise.all(['A1','A2'].map(title=>save({...a,title},3)));
   assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
@@ -821,6 +824,7 @@ test('Студия больше 4,5 МБ · части, страницы одн�
   assert.equal((await call(target,'owner',{})).status,200);
   assert.equal((await call(target,'owner',{})).status,400);
   const head=await (await call(page)).json();
+  assert.deepEqual(await (await call(page+'&compact=1')).json(),head);
   assert.ok(head.paged && !head.data.tasks);
   const all=[];
   for (;;) {

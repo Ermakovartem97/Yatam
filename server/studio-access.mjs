@@ -27,8 +27,9 @@ async function createStudio(db,email,value) {
   return registered ? json({studio:registered}) : json({message:'Не удалось создать студию. Открой форму заново.'},409);
 }
 
-async function getStudioAccess(db,id,email,initialCreator) {
+async function getStudioAccess(db,id,email,initialCreator,withRevision=false) {
   const row=await db.prepare(`SELECT s.id, s.name, s.icon, s.archived, s.hidden_modules, s.module_order, COALESCE(s.creator_email, ?) AS creator, m.role,
+    ${withRevision?'(SELECT revision FROM workspace_modules WHERE studio_id=s.id) AS workspace_revision,':''}
     EXISTS(SELECT 1 FROM flows f WHERE f.studio=s.id AND f.state='on' AND (
       f.next<=unixepoch()*1000 OR f.next IS NULL AND (
         (json_extract(f.config,'$.trigger')='reply' AND EXISTS(
@@ -42,7 +43,7 @@ async function getStudioAccess(db,id,email,initialCreator) {
   if (!row) return {role:null};
   const role=row.creator===email ? 'creator' : row.role;
   if (!role) return {role:null};
-  return {id:row.id,name:row.name,...(row.icon?{icon:row.icon}:{}),role,creator:row.creator,...(role==='creator' && row.due?{flowDue:true}:{}),archived:Boolean(row.archived),
+  return {id:row.id,name:row.name,...(withRevision && role && !row.archived?{workspaceRevision:row.workspace_revision ?? 0}:{}),...(row.icon?{icon:row.icon}:{}),role,creator:row.creator,...(role==='creator' && row.due?{flowDue:true}:{}),archived:Boolean(row.archived),
     hiddenModules:JSON.parse(row.hidden_modules),moduleOrder:JSON.parse(row.module_order)};
 }
 

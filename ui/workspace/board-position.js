@@ -10,7 +10,19 @@ document.addEventListener('focusin',event=>{
   if (event.target.closest('main') && displayed) displayed.search=event.target.matches(searchSelector);
 });
 
+export function boardBatches() {
+  return displayed ? (displayed.batches ??= new Map()) : new Map();
+}
+
+export const batchObserver=new IntersectionObserver(entries=>{
+  for (const {target,isIntersecting} of entries) {
+    if (isIntersecting && target.isConnected && !target.contains(document.activeElement))
+      target.dispatchEvent(new Event('load-batch'));
+  }
+},{rootMargin:'500px'});
+
 export function changeBoard(route,available) {
+  batchObserver.disconnect();
   const previous=document.querySelector('#task-results');
   const search=document.querySelector(searchSelector);
   if (displayed && previous) {
