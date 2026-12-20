@@ -17,10 +17,10 @@ const studioHome = modules => selectedStudioId && canManageStudio() && isEmptySt
 
 export function route() {
   if (studioAccess.archived && studioAccess.role==='creator') return {page:'profile'};
-  const [page,id,requested] = location.hash.slice(1).split('/');
+  const [page,id,requested,projectId] = location.hash.slice(1).split('/');
   if (page==='module-settings') return {page:'profile',id:'modules'};
   const tab=page==='project' && requested ? (Object.hasOwn(projectSections(),requested)?requested:'map') : undefined;
-  return {page:page || studioHome(enabledModules()),id,tab,fromSetup:page==='profile' && requested==='setup'};
+  return {page:page || studioHome(enabledModules()),id,tab,projectId,fromSetup:page==='profile' && requested==='setup'};
 }
 
 export function contextFor(module) {
@@ -89,6 +89,8 @@ export function render() {
   const profileActive=current.page==='profile';
   const directory=!profileActive && (['start','invite'].includes(current.page) || !selectedStudioId);
   const setup=current.page==='setup' && Boolean(selectedStudioId && data && canManageStudio());
+  const setupProject=current.fromSetup && current.projectId && enabled.some(item=>item.id==='projects')
+    ? data?.projects.find(p=>p.id===current.projectId) : undefined;
   const active=data && !profileActive ? module ? enabled.includes(module) ? module : undefined : enabled[0] : undefined;
   const mapScroll=$('.service-map')?.scrollLeft || 0;
   const restoreBoard=changeBoard(current,data && enabled.some(item=>item.id==='tasks') && !studioAccess.archived);
@@ -102,7 +104,7 @@ export function render() {
     <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Yatam</button>`:
     `<span class="crumb-root">${esc(studioAccess.name || currentStudio()?.name || 'Студия')}</span><span class="crumb-separator" aria-hidden="true">/</span><strong>${esc(title)}</strong>`;
   main.innerHTML=current.page==='invite' ? invitationScreen()
-    : profileActive ? profilePage(enabled,current.id,current.fromSetup)
+    : profileActive ? profilePage(enabled,current.id,current.fromSetup,setupProject)
     : !selectedStudioId || current.page==='start' ? studioStartScreen()
     : !studioAccess.role ? heading('Доступ к студии закрыт',studioAccess.error || 'Попроси создателя добавить email твоего аккаунта.',
       button('Все студии','','data-studio-directory','quiet'))
@@ -140,11 +142,9 @@ export function render() {
   main.querySelectorAll('form').forEach(lockStudioForm);
   if (current.page==='start' && current.id==='join') $('#studio-invite-link')?.focus();
   if (current.id==='team' && current.fromSetup) {
-    const invites=main.querySelector('[data-invite-manager]');
-    if (invites && !invites.open) {
-      invites.open=true;
-      invites.querySelector('summary')?.focus();
-    }
+    const inviteTab=main.querySelector('[data-team-tab="invite"]');
+    inviteTab?.click();
+    main.querySelector(inviteTab?'[data-invite-link-role]':'[data-team-email]')?.focus();
   }
   const serviceMap=$('.service-map');
   if (serviceMap) serviceMap.scrollLeft=mapScroll;

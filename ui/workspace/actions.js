@@ -311,7 +311,7 @@ document.addEventListener('submit',async event=>{
       form.elements.title.reportValidity();
       return;
     }
-    const id=uid();
+    const id=form.dataset.createId ??= uid();
     if (await persist(state=>{ state.ideas.push({...values,id,stage:'new'}); },'Идея записана')) {
       dialog.close();
       showIdea(id);
@@ -356,7 +356,7 @@ document.addEventListener('submit',async event=>{
     if (values.url && !/^https?:\/\//i.test(values.url)) { report(new Error('Ссылка должна начинаться с https:// или http://.')); return; }
     values.project=project;
   }
-  const key=collections[kind], recordId=id || uid();
+  const key=collections[kind], recordId=id || (form.dataset.createId ??= uid());
   const ok=await persist(state=>{
     const existing = state[key].find(x=>x.id===id);
     if (kind==='task' && !existing) values.number=state.nextTaskNumber++;
@@ -370,7 +370,7 @@ document.addEventListener('submit',async event=>{
   },form.plan?'План принят · подзадачи добавлены':undefined,[],null,form.plan?.review);
   if (ok) {
     dialog.close();
-    if (kind==='project' && !id && route().page!=='setup') go('project/'+recordId);
+    if (kind==='project' && !id) go('project/'+recordId);
     else {
       if (kind==='service') viewState.selectedService=recordId;
       render();

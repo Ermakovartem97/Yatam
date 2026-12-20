@@ -50,7 +50,9 @@ export async function documents(request,url,db,access,email,userId,creator) {
   const input=await request.json().catch(()=>null);
   if (!input || !Number.isSafeInteger(input.version) || input.version<0) return invalid();
   const next=input.version+1;
-  const id=next===1?crypto.randomUUID():input.id;
+  const uuidV4=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  if (input.clientId!==undefined && (next!==1 || typeof input.clientId!=='string' || !uuidV4.test(input.clientId))) return invalid();
+  const id=next===1?(input.clientId ?? crypto.randomUUID()):input.id;
   if (!validId(id)) return missing();
   const current=next===1?null:await read(id,null);
   if (next>1 && !current) return missing();
@@ -72,5 +74,13 @@ export async function documents(request,url,db,access,email,userId,creator) {
     AND COALESCE((SELECT max(version) FROM studio_documents WHERE studio_id=? AND id=?),0)=?`)
     .bind(access.id,id,next,personal?userId:null,doc.title.trim(),doc.folder,doc.body,author.name,Date.now(),
       ...studioWriteParams(access,email,creator),access.id,0,'["documents"]',access.id,id,input.version).run();
-  return result.meta.changes?json({id,version:next}):conflict();
+  if (result.meta.changes) return json({id,version:next});
+  // A retry must never overwrite a later version or expose a private document.
+  if (input.clientId) {
+    const saved=await read(id,null);
+    if (saved?.version===1 && Boolean(saved.personal)===personal && saved.author===author.name &&
+        saved.title===doc.title.trim() && saved.folder===doc.folder && saved.body===doc.body)
+      return json({id,version:1});
+  }
+  return conflict();
 }

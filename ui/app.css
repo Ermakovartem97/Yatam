@@ -1065,6 +1065,9 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 .studio-setup-footer { display:flex; justify-content:flex-end; margin-top:12px }
 .profile-setup-back { margin-bottom:10px }
 .project-setup { margin-top:12px }
+.project-setup .studio-welcome-hero .button.primary { margin-top:16px; white-space:normal; background:#26213d; border-color:transparent; color:#fff }
+.project-setup .studio-welcome-hero .button.primary:hover { background:#4e446c }
+.project-setup .studio-welcome-hero .button:focus-visible { outline:2px solid #26213d; outline-offset:3px }
 .project-setup .studio-welcome-hero { padding:clamp(23px,3.8vw,40px) }
 .project-setup .studio-welcome-hero h2 { margin:0 0 8px; font-size:clamp(1.7rem,4vw,2.85rem); line-height:1.04; letter-spacing:-.05em }
 .profile-github-name { display:flex; justify-content:flex-end; padding: 0 18px 8px }

@@ -1,4 +1,7 @@
 import { checkLargeBoard, checkUsability, checkWelcome, reach } from './usability.mjs';
+import { checkNetwork } from './network.mjs';
+import { checkCollaboration } from './collaboration.mjs';
+import { checkOnboarding } from './onboarding.mjs';
 import { checkDesk } from './desk.mjs';
 import { checkFlows } from './flows.mjs';
 import { checkSkills } from './skills.mjs';
@@ -54,6 +57,9 @@ try {
   const seed=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data:state})});
   assert.equal(seed.status,200);
   await checkWelcome(browser,origin);
+  await checkOnboarding(browser,origin);
+  await checkCollaboration(browser,origin);
+  await checkNetwork(browser,origin);
   await checkShell(browser,origin);
   await checkUsability(browser,origin);
   await checkLargeBoard(browser,origin);

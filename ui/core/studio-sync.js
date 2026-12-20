@@ -54,7 +54,8 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
   if (!studioId) return;
   const banner=$('#studio-sync-note');
   const channel=typeof BroadcastChannel==='function' ? new BroadcastChannel('studio:'+studioId) : null;
-  let checkingFlows=false;
+  let checkingFlows=false, disconnected=!navigator.onLine;
+  const connectionText='Не удалось обновить студию. Данные могут устареть. Повторим проверку автоматически.';
   let busy=false, again=false, redraw=false, conflict=false;
   const inlineDraft=()=>[...main.querySelectorAll('form')].find(form=>editor(form) && dirty(form));
   const personalDraft=()=>main.querySelector('#personal-profile[data-studio-draft]');
@@ -64,7 +65,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
 
   function notices(blockedPage,blockedDialog) {
     const copy=inlineDraft();
-    const message=blockedPage?pausedText:conflict?conflictText:'';
+    const message=blockedPage?pausedText:conflict?conflictText:disconnected?connectionText:'';
     banner.toggleAttribute('data-workspace-conflict',conflict);
     banner.hidden=!message;
     if (banner.dataset.message!==message || Boolean(banner.querySelector('button'))!==Boolean(message && copy)) {
@@ -84,7 +85,11 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       note.dataset.message=text;
       note.innerHTML=`<span>${text}</span>${copyButton()}`;
     }
-    if (!existing) form.prepend(note);
+    if (!existing) {
+      const body=form.querySelector('.task-modal-body') ?? form;
+      body.prepend(note);
+      if (body!==form) body.scrollTop=0;
+    }
   }
 
   async function check() {
@@ -94,6 +99,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     try {
       const previous=studioAccess;
       const changed=await requestAccess();
+      if (disconnected && navigator.onLine && holdRender()) disconnected=false;
       const accessLost=!studioAccess.role || studioAccess.archived;
       if (!accessLost && studioAccess.flowDue && !checkingFlows && !document.hidden) {
         checkingFlows=true;
@@ -139,17 +145,28 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
       redraw ||= visibilityChanged || privilegesChanged;
       if (holdRender()) return;
       const fresh=await syncWorkspace(()=>!holdRender());
-      if (fresh) { conflict=false; notices(false,false); }
+      if (fresh) conflict=false;
+      if (fresh || disconnected) {
+        disconnected=false;
+        notices(false,false);
+      }
       if ((fresh || redraw) && !holdRender()) {
         redraw=false;
         render();
         if (fresh || visibilityChanged || privilegesChanged) renderWidgets();
       }
-    } catch { /* Recheck when the network returns, without replacing an open editor. */ }
+    } catch (error) {
+      if (error instanceof TypeError || error.name==='TimeoutError' || error.status>=500 || error.network) offline();
+    }
     finally {
       busy=false;
       if (again) { again=false; void check(); }
     }
+  }
+
+  function offline() {
+    disconnected=true;
+    notices(paused.has(inlineDraft()),paused.has(openForm()));
   }
 
   function mark(event) {
@@ -181,11 +198,23 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
     } catch { copy.textContent='Выдели и скопируй текст в полях'; }
   });
   window.addEventListener('beforeunload',event=>{
-    const protect=conflict || document.querySelector('[data-studio-paused],#document-editor[data-studio-draft],#skill-editor[data-studio-draft],#flow-editor[data-studio-draft]');
+    const protect=saving || conflict || dialog.querySelector('[data-unconfirmed]') || document.querySelector('[data-studio-paused],#document-editor[data-studio-draft],#skill-editor[data-studio-draft],#flow-editor[data-studio-draft]');
     if (!protect || !(inlineDraft() || dirty(openForm()))) return;
     event.preventDefault();
     event.returnValue='';
   });
+  function guardDraft(event) {
+    if (saving) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    const form=openForm();
+    if (!dirty(form) || (!conflict && !paused.has(form) && !form.hasAttribute('data-unconfirmed'))) return;
+    if (window.confirm('Изменения не сохранены. Закрыть карточку и потерять черновик?')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  dialog.addEventListener('cancel',guardDraft);
+  dialog.addEventListener('click',event=>{
+    if (event.target.closest('[data-action="close"]')) guardDraft(event);
+  },true);
   dialog.addEventListener('close',()=>{ if (redraw || conflict) void check(); });
   document.addEventListener('studio-write-rejected',event=>{
     if (event.detail==='workspace_conflict') conflict=true;
@@ -198,6 +227,7 @@ export function bindStudioSync(studioId,{render,refreshRail,renderWidgets}) {
   if (channel) channel.onmessage=()=>void check();
   document.addEventListener('visibilitychange',()=>{ if (!document.hidden) void check(); });
   window.addEventListener('focus',()=>void check());
+  window.addEventListener('offline',offline);
   window.addEventListener('online',()=>void check());
   setInterval(()=>{ if (!document.hidden) void check(); },5000);
 }

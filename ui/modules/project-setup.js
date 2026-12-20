@@ -10,8 +10,9 @@ export function projectSetupScreen(project,{task,repository,service,tasksEnabled
     : canManage ? button('Настроить модули','','data-route="profile/modules"') : '';
   return `<section class="studio-welcome studio-setup project-setup">
     <header class="studio-welcome-hero">
-      <h2>Начни работу над проектом</h2>
-      <p>Поставь первую задачу, привяжи код и собери карту сервисов.</p>
+      <h2>${task && tasksEnabled?'Задача на доске':'Начни работу над проектом'}</h2>
+      <p>${task && tasksEnabled && canManage?'Приглашённый коллега получит доступ ко всей студии.':'GitHub и сервисы можно подключить позже.'}</p>
+      ${task && tasksEnabled && canManage ? button('Пригласить коллегу в студию','',`data-route="profile/team/setup/${esc(project.id)}"`,'primary') : ''}
     </header>
     <div class="studio-welcome-grid studio-setup-grid">
       ${setupStep('✓',

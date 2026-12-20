@@ -7,7 +7,7 @@ export function requestError(response,result) {
 }
 
 export async function upload(endpoint,body,type='application/json') {
-  const send=(url,body)=>fetch(url,{method:'PUT',cache:'no-store',headers:{'Content-Type':type},body});
+  const send=(url,body)=>fetch(url,{method:'PUT',signal:AbortSignal.timeout(60000),cache:'no-store',headers:{'Content-Type':type},body});
   const file=body instanceof Blob?body:new Blob([body]);
   if (file.size<=partBytes) return send(endpoint,body);
   if (file.size>unpackedLimit) throw new Error('Для одной передачи доступно до 120 МБ.');

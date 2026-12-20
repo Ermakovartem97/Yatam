@@ -102,7 +102,7 @@ function openTaskImport() {
       const text=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());
       const people=await taskPeople();
       if (source!==file.files[0]) return;
-      tasks=parseTasks(text,{columns:columns(),projects:data.projects,people,types:taskTypes,priorities:taskPriorities});
+      tasks=parseTasks(text,{columns:columns(),projects:data.projects,people,types:taskTypes,priorities:taskPriorities}).map(task=>({...task,id:uid()}));
       preview.textContent='Новых задач · '+tasks.length+'\n'+tasks.slice(0,5).map(t=>t.title+' · '+columnChoices()[t.stage]).join('\n')+
         '\nСуществующие задачи останутся. Повторный импорт создаст дубликаты.';
       submit.textContent='Добавить · '+tasks.length;
@@ -114,7 +114,7 @@ function openTaskImport() {
     if (submit.disabled || !tasks.length || !canWork()) return;
     file.disabled=true;
     const ok=await persist(state=>{
-      for (const task of tasks) state.tasks.push({...task,id:uid(),number:state.nextTaskNumber++});
+      for (const task of tasks) state.tasks.push({...task,number:state.nextTaskNumber++});
     },'Добавлено задач · '+tasks.length,['tasks']);
     file.disabled=false;
     if (ok) { if (form.isConnected) dialog.close(); render(); }
@@ -482,7 +482,7 @@ function openColumnDialog(id, removing=false) {
 }
 
 async function saveColumn(form) {
-  const id=form.dataset.id || uid();
+  const id=form.dataset.id || (form.dataset.createId ??= uid());
   const values=new FormData(form);
   const remaining=columns().filter(column=>column.id!==id);
   const removing=form.dataset.remove==='true';

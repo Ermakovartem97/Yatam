@@ -1242,6 +1242,28 @@ test('Предложение не может перезаписать поле �
   assert.equal((await (await workspace()).json()).revision,1);
 });
 
+test('Документы · повтор после обрыва не создаёт вторую копию и не меняет новую версию',async t=>{
+  const {call}=await setup(t);
+  const api='/api/workspace?studio=main&view=documents';
+  for (const personal of [true,false]) {
+    const draft={version:0,clientId:randomUUID(),title:'Бриф',folder:'',body:'Первая версия',personal};
+    const save=(value=draft,user='member')=>call(api,user,value);
+    const [a,b]=await Promise.all([save(),save()]);
+    assert.equal(a.status,200);
+    assert.equal(b.status,200);
+    const {id}=await a.json();
+    assert.deepEqual(await b.json(),{id,version:1});
+    assert.equal((await save({...draft,body:'Иной текст'})).status,409);
+    assert.equal((await save({...draft,personal:!personal})).status,409);
+    if (personal) assert.equal((await save(draft,'admin')).status,409);
+    assert.ok((await save({id,version:1,title:draft.title,folder:'',body:'Новая версия'})).ok);
+    assert.equal((await save()).status,409);
+    const result=await (await call(api+'&id='+id,'member')).json();
+    assert.equal(result.history.length,2);
+    assert.equal(result.document.body,'Новая версия');
+  }
+});
+
 test('Документы · личные версии, поиск, ссылки и права',async t=>{
   const {call,access,write,workspace,db}=await setup(t);
   const api='/api/workspace?studio=main&view=documents';

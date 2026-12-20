@@ -11,8 +11,8 @@ export const project={id:'project',name:'Сайт',stage:'development'};
 export const task={id:'task',title:'Проверить форму',project:'project',stage:'todo',number:1,owner:'Марина'};
 export const idea={id:'idea',title:'Форма заявки',description:'Собрать обратную связь',stage:'new'};
 
-export async function setup(t,{members=[],...options}={}) {
-  const client=createClient({url:'file::memory:'});
+export async function setup(t,{members=[],localFile,...options}={}) {
+  const client=createClient({url:localFile?'file:'+localFile:'file::memory:'});
   t.after(()=>client.close());
   await migrate(client);
   const db=workerDatabase(client);
@@ -37,5 +37,5 @@ export async function setup(t,{members=[],...options}={}) {
   const write=(data,revision=0,scope=['projects'],who='owner',studio='main')=>
     call('/api/workspace?studio='+studio,who,{data,revision,scope});
   const access=(body,who='owner',studio='main')=>call('/api/access?studio='+studio,who,body);
-  return {db,call,workspace,write,access};
+  return {db,call,workspace,write,access,reconnect:()=>client.reconnect()};
 }

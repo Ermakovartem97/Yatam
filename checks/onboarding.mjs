@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { setup } from './fixture.mjs';
+
+export async function checkOnboarding(browser,origin) {
+  for (const width of [320,1280]) {
+    const cleanup=[];
+    const {call}=await setup({after:fn=>cleanup.push(fn)});
+    const context=await browser.createBrowserContext();
+    const createPage=async identity=>{
+      const page=await context.newPage();
+      await page.setViewport({width,height:800});
+      page.setDefaultTimeout(5000);
+      let user=identity;
+      await page.setRequestInterception(true);
+      page.on('request',async request=>{
+        const url=new URL(request.url());
+        if (!url.pathname.startsWith('/api/')) return request.continue();
+        // Substitute only the external OAuth round trip. Studio data and invitations use the hosted handler.
+        if (url.pathname==='/api/auth/login') {
+          user='stranger';
+          return request.respond({status:302,headers:{location:origin+'/'}});
+        }
+        const response=await call(url.pathname+url.search,user,request.postData()?JSON.parse(request.postData()):undefined,request.method());
+        return request.respond({status:response.status,contentType:response.headers.get('content-type'),body:Buffer.from(await response.arrayBuffer())});
+      });
+      return page;
+    };
+    const owner=await createPage('anonymous');
+    const activate=async (page,selector)=>{
+      const el=await page.waitForSelector(selector,{visible:true});
+      await el.focus();
+      await page.keyboard.press('Enter');
+    };
+    try {
+      await owner.goto(origin);
+      await activate(owner,'.start');
+      await activate(owner,'.auth-github');
+      const field=await owner.waitForSelector('#studio-create-inline input',{visible:true});
+      await field.type('Мастерская северного дизайна');
+      await owner.keyboard.press('Enter');
+      await activate(owner,'.studio-setup [data-action=project]');
+      await owner.waitForSelector('#edit-form [name=name]',{visible:true});
+      await owner.type('#edit-form [name=name]','Запуск сайта мастерской');
+      await activate(owner,'#edit-form button[type=submit]:enabled');
+      await activate(owner,'.project-setup [data-action=task]');
+      await owner.waitForSelector('#edit-form textarea[name=title]',{visible:true});
+      await owner.type('#edit-form textarea[name=title]','Согласовать макет');
+      await activate(owner,'#edit-form button[type=submit]:enabled');
+      const invite='.project-setup [data-route^="profile/team/setup"]';
+      await owner.waitForSelector(invite,{visible:true});
+      assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await owner.reload();
+      await activate(owner,invite);
+      await owner.waitForSelector('[data-invite-link-role]:focus');
+      await activate(owner,'[data-invite-create=link]');
+      await owner.waitForSelector('[data-invite-copy]:focus');
+      const link=await owner.$eval('[data-invite-message]',el=>el.value.split('\n').find(line=>line.startsWith(location.origin+'/#invite/')));
+      assert.ok(link);
+      assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await activate(owner,'.profile-setup-back');
+      await owner.waitForSelector(invite,{visible:true});
+      const colleague=await createPage('member');
+      await colleague.goto(link);
+      await activate(colleague,'[data-invite-accept]');
+      await activate(colleague,'#nav [data-route=tasks]');
+      await colleague.waitForSelector('.board-task-title',{visible:true});
+      assert.equal(await colleague.$eval('.board-task-title',e=>e.textContent),'Согласовать макет');
+      assert.match(await colleague.$eval('.board-task',e=>e.innerText),/Запуск сайта мастерской/);
+      console.log('Onboarding and colleague access passed at '+width+'px');
+    } finally {
+      await context.close();
+      cleanup.forEach(fn=>fn());
+    }
+  }
+}

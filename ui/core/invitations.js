@@ -106,7 +106,7 @@ export function invitationScreen() {
 export function teamInvitationsPanel() {
   return `<section class="studio-team-section" data-invite-manager data-team-pane="invite" hidden><h2>Пригласить в студию</h2>
       <div class="studio-team-add studio-invite-actions">
-        <div><h3>Одноразовая ссылка</h3><p class="meta">Для одного человека на 7 дней</p></div>
+        <div><h3>Одноразовая ссылка</h3><p class="meta">Ссылка действует 7 дней для одного человека. Доступ к студии сохранится после входа.</p></div>
         <label>Роль<select data-invite-link-role>${options({member:roles.member,viewer:roles.viewer},'member')}</select></label>
         ${button('Создать ссылку','','data-invite-create="link"','team-submit')}
       </div>
@@ -194,6 +194,7 @@ export function bindInvitations() {
           ].join('\n\n');
           output.dataset.inviteId=result.id;
           output.hidden=false;
+          output.querySelector('[data-invite-copy]').focus();
           feedback(control,'Скопируй сообщение и отправь тому, кого приглашаешь.');
         } else {
           loginField.value='';

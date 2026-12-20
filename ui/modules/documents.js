@@ -15,7 +15,7 @@ let index=[];
 
 async function request(query='',body) {
   const response=await fetch(studioEndpoint('/api/workspace')+'&view=documents'+query,{
-    cache:'no-store',...(body?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),
+    signal:AbortSignal.timeout(30000),cache:'no-store',...(body?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),
   });
   const result=await response.json().catch(()=>null);
   if (!response.ok || !result) throw Object.assign(Error(result?.message || 'Документы недоступны.'),{status:response.status});
@@ -96,13 +96,18 @@ function bindDocument(root,doc) {
     submit.disabled=false;
     if (saved) saved.hidden=true;
   }
-  async function save(payload) {
+  const createIds=new Map();
+  async function save(payload,operation='save') {
     if (!root.isConnected || form.hasAttribute('data-studio-paused') || form.inert) return;
     form.inert=true;
     if (saved) saved.hidden=true;
     status.textContent='Сохраняю…';
     alert.hidden=true;
     try {
+      if (payload.version===0) {
+        if (!createIds.has(operation)) createIds.set(operation,crypto.randomUUID());
+        payload.clientId=createIds.get(operation);
+      }
       const result=await request('',payload);
       if (!root.isConnected) return;
       delete form.dataset.studioDraft;
@@ -112,7 +117,7 @@ function bindDocument(root,doc) {
       form.inert=false;
       status.textContent='Не сохранено';
       alert.hidden=false;
-      alert.textContent=error.message;
+      alert.textContent=error.status?error.message:'Нет ответа от сервера. Текст остался в редакторе. Повтори сохранение после подключения.';
       if (error.status===409) form.querySelector('[data-conflict]').hidden=false;
       if (!form.hasAttribute('data-studio-draft') && saved) saved.hidden=false;
     }
@@ -132,7 +137,7 @@ function bindDocument(root,doc) {
         form.requestSubmit();
       }
     };
-    form.querySelector('[data-copy]').onclick=()=>save({...values(),version:0,personal:true});
+    form.querySelector('[data-copy]').onclick=()=>save({...values(),version:0,personal:true},'copy');
     form.querySelector('[data-refresh]').onclick=()=>{
       if (confirm('Заменить несохранённый текст последней версией?')) render();
     };
@@ -163,7 +168,7 @@ function bindDocument(root,doc) {
     if (apply) dialog.querySelector('[data-apply]').onclick=()=>{
       dialog.close();
       save(publish?{title:doc.title,body:doc.body,folder:'',personal:false,version:0}:
-        {id:doc.id,version:doc.version,restore:version.version});
+        {id:doc.id,version:doc.version,restore:version.version},publish?'publish':'restore');
     };
     dialog.showModal();
   }

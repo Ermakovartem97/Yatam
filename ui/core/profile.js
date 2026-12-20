@@ -89,11 +89,12 @@ function startPageOptions(modules,selected) {
   return options(pages,selected,'Первый доступный раздел');
 }
 
-export function profilePage(modules,requestedPanel,fromSetup) {
+export function profilePage(modules,requestedPanel,fromSetup,setupProject) {
   const signOut=document.documentElement.dataset.hosting==='vercel' ?
     `<form action="/api/auth/logout" method="post" data-sign-out><button class="button quiet" type="submit">Выйти</button></form>` : '';
   const header=`<header class="profile-header"><div class="actions"><h1>Личный кабинет</h1>${studioAccess.role?`<span class="pill">${roleNames[studioAccess.role]}</span>`:''}</div>${signOut}</header>`;
-  const back=fromSetup?'<button type="button" class="text-btn profile-setup-back" data-route="setup">К настройке студии</button>':
+  const back=setupProject?`<button type="button" class="text-btn profile-setup-back" data-route="project/${esc(setupProject.id)}/start">К проекту</button>`:
+    fromSetup?'<button type="button" class="text-btn profile-setup-back" data-route="setup">К настройке студии</button>':
     !selectedStudioId?'<button type="button" class="text-btn profile-setup-back" data-studio-directory>Все студии</button>':'';
   if (!ready) return `<section class="profile-screen">${back}${header}<section class="card profile-unavailable"><p>Не удалось загрузить личный кабинет.</p><button class="button" type="button" id="profile-retry">Повторить</button><p class="profile-error" role="alert" hidden></p></section></section>`;
   const appearance=appearanceFor(profile);
@@ -202,8 +203,8 @@ function setPhoto(form,photo) {
 }
 
 function showProfilePanel(form,panel) {
-  const setup=location.hash.endsWith('/setup');
-  const hash='#profile'+(panel==='details' && !setup?'':'/'+panel)+(setup?'/setup':'');
+  const setup=location.hash.match(/\/setup(?:\/[^/]+)?$/)?.[0] || '';
+  const hash='#profile'+(panel==='details' && !setup?'':'/'+panel)+setup;
   if (location.hash!==hash) history.pushState(null,'',hash);
   const connections=form.querySelector('#profile-connections');
   if (panel==='connections') void loadConnections(connections);

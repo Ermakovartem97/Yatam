@@ -37,11 +37,15 @@ function report(error) {
 async function request(method,body,view='') {
   const endpoint=studioEndpoint('/api/workspace')+view;
   const read=async url=>{
-    const response=await (method==='PUT'?upload(url,JSON.stringify(body)):fetch(url,{cache:'no-store'}))
-      .catch(error=>{ if (error instanceof TypeError) throw Error('Нет связи со студией. Проверь подключение.'); throw error; });
+    const response=await (method==='PUT'?upload(url,JSON.stringify(body)):fetch(url,{cache:'no-store',signal:AbortSignal.timeout(30000)}))
+      .catch(error=>{
+        if (error instanceof TypeError || error.name==='TimeoutError')
+          throw Object.assign(Error('Нет ответа от студии. Проверь соединение и повтори попытку.'),{network:true});
+        throw error;
+      });
     const result=await response.json().catch(()=>null);
     if (!response.ok) throw requestError(response,result);
-    if (!Number.isSafeInteger(result?.revision)) throw Error('Не удалось подтвердить состояние студии.');
+    if (!Number.isSafeInteger(result?.revision)) throw Object.assign(Error('Не удалось подтвердить состояние студии.'),{network:true});
     return result;
   };
   if (method==='PUT') return read(endpoint);
@@ -95,6 +99,24 @@ function compareTask(original,draft,current) {
   message.scrollIntoView({block:'nearest'});
 }
 
+// A failed response can follow a committed write. Only confirm a matching server snapshot.
+async function confirmWrite(error,task,record,payload) {
+  if (error.status && error.status<500 && error.code!=='workspace_conflict') throw error;
+  const snapshot=await request('GET').catch(()=>null);
+  const latest=snapshot?.data;
+  if (!latest || snapshot.revision<=revision) throw error;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if (task && ['create','update'].includes(task.action)) {
+    const saved=latest.tasks.find(t=>t.id===task.task.id);
+    // Concurrent creates can receive different ticket numbers.
+    if (saved && same(saved,task.action==='create'?{...task.task,number:saved.number}:task.task)) return snapshot;
+  } else if (record && record.action!=='delete') {
+    const saved=record.kind==='models'?latest.models[record.id]:latest[record.kind].find(r=>r.id===record.id);
+    if (same(saved,record.value)) return snapshot;
+  } else if (same(latest,payload)) return snapshot;
+  throw error;
+}
+
 async function persist(change, message='Изменения сохранены', required=[],moveId=null,review=null) {
   if (!canWork()) { report(new Error('У тебя доступ только на просмотр.')); return false; }
   if (saving || !data) return false;
@@ -109,6 +131,8 @@ async function persist(change, message='Изменения сохранены', 
     else delete payload[key];
   }
   saving = true;
+  const editor=dialog.open && dialog.querySelector('form:not([inert])');
+  if (editor) editor.inert=true;
   status.textContent = 'Сохранение…';
   const submitters=[...document.querySelectorAll('button[type="submit"]:not(:disabled)')];
   submitters.forEach(button=>button.disabled=true);
@@ -119,14 +143,19 @@ async function persist(change, message='Изменения сохранены', 
     const full=()=>request('PUT',{revision,scope,keepTasks:Boolean(keepTasks),data:keepTasks?{...payload,tasks:undefined}:payload});
     let result;
     if (review && !task) throw Error('Сохрани остальные изменения отдельно и повторно проверь план.');
-    if (task) result=await request('PUT',{revision,...task,review},'&view=task');
-    else if (record) {
-      try { result=await request('PUT',{revision,...record},'&view=record'); }
-      catch (error) {
+    const write=()=>{
+      if (task) return request('PUT',{revision,...task,review},'&view=task');
+      if (!record) return full();
+      return request('PUT',{revision,...record},'&view=record').catch(error=>{
         if (error.code!=='document_required') throw error;
-        result=await full();
-      }
-    } else result=await full();
+        return full();
+      });
+    };
+    try { result=await write(); }
+    catch (error) {
+      if (review) throw error;
+      result=await confirmWrite(error,task,record,payload);
+    }
     if (!studioAccess.role || studioAccess.archived) return false;
     revision = result.revision;
     storedData=result.data ?? structuredClone(payload);
@@ -138,6 +167,7 @@ async function persist(change, message='Изменения сохранены', 
     return true;
   } catch (error) {
     status.textContent = 'Ошибка сохранения';
+    if (editor && (error.network || error.status>=500 || !error.status)) editor.dataset.unconfirmed='';
     report(error);
     if (error.current) {
       const match=t=>t.id===error.current.id;
@@ -149,6 +179,7 @@ async function persist(change, message='Изменения сохранены', 
     return false;
   } finally {
     saving = false;
+    if (editor) editor.inert=false;
     submitters.forEach(button=>button.disabled=false);
   }
 }

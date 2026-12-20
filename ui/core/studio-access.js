@@ -16,7 +16,7 @@ export async function requestAccess(change) {
   const sequence=++accessRequest;
   if (change) accessWrites++;
   try {
-    const response=await fetch(studioEndpoint('/api/access'),{cache:'no-store',...(change ? {
+    const response=await fetch(studioEndpoint('/api/access'),{signal:AbortSignal.timeout(30000),cache:'no-store',...(change ? {
       method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(change),
     } : {})});
     let result=await response.json().catch(()=>null);

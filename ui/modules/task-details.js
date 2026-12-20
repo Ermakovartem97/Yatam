@@ -29,7 +29,7 @@ export function readTaskSubtasks(form) {
     id:row.dataset.taskStep,title:row.querySelector('[data-step-name]').value.trim(),done:row.querySelector('[data-step-done]').checked,
   }));
   const title=form.querySelector('[data-step-draft]')?.value.trim();
-  if (title && steps.length<maxSteps) steps.push({id:uid(),title,done:false});
+  if (title && steps.length<maxSteps) steps.push({id:form.dataset.pendingStepId ??= uid(),title,done:false});
   return steps;
 }
 
@@ -113,7 +113,7 @@ export function bindTaskDiscussion(form,dialog) {
     if (send) send.disabled=posting || !canPost || !canWork() || form.hasAttribute('data-studio-paused') || !draft.value.trim();
   };
   const request=async (suffix='',body)=>{
-    const response=await fetch(endpoint+suffix,{cache:'no-store',signal:controller.signal,
+    const response=await fetch(endpoint+suffix,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]),
       ...(body?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
     const result=await response.json();
     if (!response.ok) throw Object.assign(new Error(result.message),{status:response.status});
