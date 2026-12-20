@@ -12,14 +12,13 @@ import { assignTaskNumbers } from './modules/tasks.js';
 import { prepareRecordLinks } from './core/relations.js';
 import { bindModuleSettings } from './core/module-settings.js';
 import { bindStudioSync, confirmDraftNavigation } from './core/studio-sync.js';
-import { showHostedEntry } from './core/hosted-entry.js';
 import { bindInvitations, loadInvitationInbox } from './core/invitations.js';
 
 import './workspace/actions.js';
 
 import './core/command.js';
 
-if (!await showHostedEntry()) {
+export async function startWorkspace() {
   document.querySelector('.skip-main').onclick=()=>main.focus();
   bindRail();
   bindProfile({refresh:()=>{ render(); renderWidgets(); },renderRail:refreshRail});

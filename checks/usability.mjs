@@ -184,11 +184,12 @@ export async function checkLargeBoard(browser,origin) {
 export async function checkWelcome(browser,origin) {
   const page=await browser.newPage();
   page.setDefaultTimeout(7500);
-  let authenticated=false;
+  let authenticated=false,workspaceLoads=0;
   let directory;
   await page.setRequestInterception(true);
   page.on('request',req=>{
     const url=new URL(req.url());
+    if (url.pathname==='/app.js') workspaceLoads++;
     if (directory && url.pathname==='/api/studios') return req.respond({status:200,contentType:'application/json',body:JSON.stringify({studios:directory})});
     if (url.pathname==='/api/auth/session') return req.respond({status:200,contentType:'application/json',
       body:JSON.stringify({provider:'github',authenticated,ready:true,emailLogin:true})});
@@ -199,6 +200,7 @@ export async function checkWelcome(browser,origin) {
   try {
     await page.goto(origin+'/');
     await page.waitForSelector('.sample');
+    assert.equal(workspaceLoads,0,'public welcome should not load the workspace');
     for (const width of [1151,360]) {
       await page.setViewport({width,height:width===1151?1261:800});
       assert.equal((await page.$$('a[href="/?login=1"]')).length,1);

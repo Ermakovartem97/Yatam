@@ -10,7 +10,7 @@ const savedProfile={name:'Марина',role:'Дизайнер',bio:'',accent:'v
 
 const scenarios=[
   ['01. Открыть локальную Студию и загрузить интерфейс',async()=>{
-    for (const path of ['/','/app.js','/app.css','/core/navigation.js']) {
+    for (const path of ['/','/entry.js','/app.js','/app.css','/favicon.svg','/core/navigation.js']) {
       const request=new Request(origin+path,{headers:{'oai-authenticated-user-id':'local'}});
       const response=await localWorker.fetch(request,{});
       assert.equal(response.status,200,path);

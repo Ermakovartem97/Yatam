@@ -96,9 +96,7 @@ function bindEmailForm(form) {
   });
 }
 
-export async function showHostedEntry() {
-  const response=await fetch('/api/auth/session',{cache:'no-store'}).catch(()=>null);
-  const access=await response?.json().catch(()=>null);
+export async function showHostedEntry(access) {
   if (access?.provider!=='github') return false;
   document.documentElement.dataset.hosting='vercel';
   document.documentElement.toggleAttribute('data-guest-session',Boolean(access.guest));

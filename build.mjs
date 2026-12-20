@@ -4,7 +4,7 @@ const files=await readdir('ui',{recursive:true,withFileTypes:true});
 const assets=Object.fromEntries(await Promise.all(files.flatMap(entry=>{
   if (!entry.isFile()) return [];
   const file=(entry.parentPath+'/'+entry.name).replaceAll('\\','/');
-  const mime=file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'';
+  const mime=file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'';
   return mime?[readFile(file,'utf8').then(content=>[file==='ui/index.html'?'/':file.slice(2),[mime,content]])]:[];
 })));
 
