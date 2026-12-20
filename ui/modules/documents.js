@@ -1,6 +1,6 @@
 import { bindDiscussion } from './skill-review.js';
 import { isModuleEnabled } from '../core/modules.js';
-import { button,dialog,esc,firstRecord,heading, skeleton } from '../core/ui.js';
+import { button,dialog,esc,firstRecord,heading, skeleton, loadError } from '../core/ui.js';
 import { report } from '../core/store.js';
 import { canWork } from '../core/studio-access.js';
 import { studioEndpoint } from '../core/studio-directory.js';
@@ -224,7 +224,7 @@ async function mount(root,id) {
       discussion.scrollIntoView({block:'center'});
     }
   } catch (error) {
-    panel.innerHTML=`<p role="alert">${esc(error.message)}</p>`;
+    loadError(panel,'документы',error,render);
   }
 }
 

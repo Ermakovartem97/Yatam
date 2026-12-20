@@ -1,6 +1,6 @@
 import { aiRequest } from '../core/agents.js';
 import { personalCatalog } from '../core/connections.js';
-import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton, loadError } from '../core/ui.js';
 import { navigate,render } from '../core/navigation.js';
 import { canWork } from '../core/studio-access.js';
 import { previewRun } from './skill-review.js';
@@ -248,6 +248,6 @@ export default {
   },
   afterRender(root,current) {
     const panel=root.querySelector('.skill-space:not(.flow-space)');
-    if (panel && canWork()) mount(panel,current.id).catch(e=>{panel.textContent=e.message;});
+    if (panel && canWork()) mount(panel,current.id).catch(error=>loadError(panel,'навыки',error,render));
   }
 };

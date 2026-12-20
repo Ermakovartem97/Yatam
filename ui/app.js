@@ -57,7 +57,7 @@ export async function startWorkspace(directory,invitations) {
   window.addEventListener('hashchange',async event=>{
     if (!confirmDraftNavigation(event)) return;
     if (location.hash.startsWith('#invite/')) await loadInvitationInbox();
-    render();
+    render({resetScroll:true});
   });
   render();
 }

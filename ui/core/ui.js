@@ -56,6 +56,15 @@ export function firstRecord({title,description,label,action,example,controls,sam
   </section>`;
 }
 
+export function loadError(panel,subject,error,retry) {
+  if (!panel.isConnected) return;
+  const message=error instanceof TypeError || error.name==='TimeoutError'
+    ? 'Проверь подключение к интернету.' : error.message;
+  panel.innerHTML=`<div class="load-error"><p role="alert">Не удалось открыть ${esc(subject)}. ${esc(message)}</p>
+    <button class="button" type="button" data-load-retry>Повторить</button></div>`;
+  panel.querySelector('[data-load-retry]').onclick=()=>retry();
+}
+
 export function skeleton(label,rows=3) {
   return `<div class="loading-stack" role="status"><span class="sr-only">${esc(label)}</span>${'<i></i>'.repeat(rows)}</div>`;
 }

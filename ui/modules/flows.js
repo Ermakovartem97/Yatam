@@ -3,7 +3,7 @@ import { studioAccess } from '../core/studio-access.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data } from '../core/store.js';
 import { navigate,render } from '../core/navigation.js';
-import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton, loadError } from '../core/ui.js';
 
 const templates={
   week:['Итоги недели','Задачи, которые создали, изменили или обсудили за семь дней.'],
@@ -245,6 +245,6 @@ export default {
   },
   afterRender(root,current) {
     const panel=root.querySelector('.flow-space');
-    if (panel && ready()) mount(panel,current.id).catch(e=>{panel.textContent=e.message;});
+    if (panel && ready()) mount(panel,current.id).catch(error=>loadError(panel,'автоматизацию',error,render));
   }
 };

@@ -82,6 +82,13 @@ function row(r,compact=false) {
     ${compact?'':`<button class="text-btn" data-mark>${r.read?'В новые':'Пометить прочитанным'}</button>`}</article>`;
 }
 
+function dismissSettings(event) {
+  const settings=document.querySelector('.mail-head details[open]');
+  if (settings && !settings.contains(event.target)) settings.open=false;
+}
+document.addEventListener('pointerdown',dismissSettings);
+document.addEventListener('focusin',dismissSettings);
+
 async function mount(panel) {
   const token=Symbol(),origin=studio;
   panel.pending=token;
@@ -98,12 +105,23 @@ async function mount(panel) {
   const {items,muted}=result;
   const recent=panel.hasAttribute('data-recent');
   const compact=recent || panel.hasAttribute('data-attention');
+  const keepSettings=panel.querySelector('.mail-head details[open]');
   if (compact) panel.innerHTML='<div data-mails></div>';
   else panel.innerHTML=`<div class="mail-head"><div class="day-switch">${Object.entries(filters).map(([id,[title]])=>
     `<button data-filter-mail="${id}">${title}<span></span></button>`).join('')}</div>
     <details><summary>Настроить</summary><div>${Object.entries(types).map(([id,title])=>
       `<label class="skill-check"><input type="checkbox" data-mute="${id}" ${muted.includes(id)?'':'checked'}>${title}</label>`).join('')}</div></details></div>
     <div data-mails></div>`;
+  const settings=panel.querySelector('.mail-head details');
+  if (settings) {
+    settings.open=Boolean(keepSettings);
+    panel.onkeydown=event=>{
+      if (event.key!=='Escape' || !settings.open) return;
+      event.preventDefault();
+      settings.open=false;
+      settings.querySelector('summary').focus();
+    };
+  }
   function show() {
     const matches=(r,id)=>id==='all' || (id==='new'?!r.read:Object.hasOwn(r.events,id));
     count(items);
@@ -153,7 +171,7 @@ async function mount(panel) {
       panel.querySelector('[data-filter-mail=all]').focus();
       return;
     }
-    if (button.dataset.filterMail) { filter=button.dataset.filterMail; show(); return; }
+    if (button.dataset.filterMail) { settings.open=false; filter=button.dataset.filterMail; show(); return; }
     const r=items.find(r=>r.key===button.closest('[data-key]')?.dataset.key);
     if (!r || !button.matches('[data-mark],[data-mail-open]')) return;
     if (r.task && button.hasAttribute('data-mail-open')) setTimeout(()=>{
@@ -195,8 +213,7 @@ async function mount(panel) {
       await request({kind:'mute',key:input.dataset.mute,stamp:input.checked?'':'1'});
       pending=null;
       await mount(panel);
-      panel.querySelector('details').open=true;
-      panel.querySelector('[data-mute="'+input.dataset.mute+'"]').focus();
+      panel.querySelector('details[open] [data-mute="'+input.dataset.mute+'"]')?.focus();
     } catch (error) { input.checked=!input.checked; input.disabled=false; report(error); }
   };
 }

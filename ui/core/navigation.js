@@ -82,7 +82,18 @@ export function refreshRail() {
   }
 }
 
-export function render() {
+function revealActiveTab() {
+  const tab=main.querySelector('.profile-nav-button[aria-pressed=true], :scope > .tabs [aria-current=page]');
+  if (!tab) return;
+  const strip=tab.parentElement;
+  if (strip.scrollWidth<=strip.clientWidth) return;
+  const left=tab.getBoundingClientRect().left-strip.getBoundingClientRect().left;
+  if (left<0 || left+tab.offsetWidth>strip.clientWidth)
+    strip.scrollLeft+=left-(strip.clientWidth-tab.offsetWidth)/2;
+}
+window.addEventListener('resize',revealActiveTab);
+
+export function render({resetScroll=false}={}) {
   const current=route();
   const enabled=enabledModules();
   const module=findModule(current.page);
@@ -102,6 +113,8 @@ export function render() {
   }
   const restoreBoard=changeBoard(current,data && enabled.some(item=>item.id==='tasks') && !studioAccess.archived);
 
+  // changeBoard has captured the outgoing board position. It restores the destination after layout.
+  if (resetScroll) window.scrollTo({top:0,behavior:'instant'});
   refreshRail();
   if (setup && !location.hash) history.replaceState(null,'','#setup');
   document.documentElement.classList.toggle('studio-onboarding',directory);
@@ -109,7 +122,7 @@ export function render() {
     active?.routeTitle?.(current) || module?.title || active?.title || 'Пространство';
   $('#crumb').innerHTML=directory?`<button class="studio-onboarding-brand" type="button" data-studio-directory>
     <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Yatam</button>`:
-    `<span class="crumb-root">${esc(studioAccess.name || currentStudio()?.name || 'Студия')}</span><span class="crumb-separator" aria-hidden="true">/</span><strong>${esc(title)}</strong>`;
+    `<span class="crumb-root">${esc(studioAccess.name || currentStudio()?.name || 'Студия')}</span><span class="crumb-separator" aria-hidden="true">/</span><strong title="${esc(title)}">${esc(title)}</strong>`;
   main.innerHTML=current.page==='invite' ? invitationScreen()
     : profileActive ? profilePage(enabled,current.id,current.fromSetup,setupProject)
     : !selectedStudioId || current.page==='start' ? studioStartScreen()
@@ -141,9 +154,7 @@ export function render() {
     }
   }
 
-  const activeTab=main.querySelector('.profile-nav-button[aria-pressed=true]');
-  if (activeTab && activeTab.parentElement.scrollWidth>activeTab.parentElement.clientWidth)
-    activeTab.parentElement.scrollLeft=activeTab.offsetLeft-activeTab.parentElement.offsetLeft-12;
+  revealActiveTab();
   const connections=main.querySelector('#profile-connections:not([hidden])');
   if (connections) void loadConnections(connections);
   main.querySelector('#profile-agents:not([hidden]) [data-agents]')?.dispatchEvent(new Event('panel-open',{bubbles:true}));

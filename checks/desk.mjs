@@ -264,6 +264,13 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('dialog '+deployed);
   await go('.task-modal-close');
   await go('.mail-head summary');
+  await a.keyboard.press('Escape');
+  await a.waitForSelector('.mail-head details:not([open]) summary:focus');
+  await go('.mail-head summary');
+  await go('[data-filter-mail=error]');
+  assert.equal(await a.$('.mail-head details[open]'),null);
+  await go('[data-filter-mail=all]');
+  await go('.mail-head summary');
   await go('[data-mute=assigned]');
   await a.waitForSelector('[data-mute=assigned]:not(:checked):enabled');
   await go('[data-mute=due]');

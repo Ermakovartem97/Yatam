@@ -78,7 +78,11 @@ strong, b { font-weight:600 }
 #rail-toggle { display: grid; place-items: center; flex: none; width: 32px; height: 32px; background: transparent; border: 0; border-radius: 8px; color: var(--muted) }
 #rail-toggle:hover { color: var(--ink); background: var(--hover) }
 .studio-onboarding #rail-toggle { display: none }
-#crumb { margin-right: auto }
+#crumb { min-width:0; margin-right:auto }
+#crumb .crumb-root, #crumb strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#crumb .crumb-root { flex-shrink:2 }
+.topbar .top-actions { flex:none }
+.topbar [data-action=quick] { white-space:nowrap }
 @media(min-width:651px) {
   body.compact-menu { --rail-width:62px }
   .compact-menu :is(.brand-name,.studio-switcher-copy,.studio-switcher-arrow,.profile-shortcut-copy,.nav-label,.nav-btn small,.rail-group),
@@ -171,6 +175,8 @@ main { max-width: 1450px; padding: 25px 25px 40px; margin: auto }
 .page-head > .actions > .primary:hover { background:var(--lav) }
 .page-head > div,.profile-header > div { min-width:0; overflow-wrap:anywhere }
 .page-head h1,.profile-header h1 { font-size:clamp(1.45rem,2.3vw,1.75rem); line-height:1.25; letter-spacing:-.035em }
+.load-error { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding-block:16px; overflow-wrap:anywhere }
+.load-error p { margin:0 }
 .loading-stack { display:grid; gap:12px; padding-block:8px; min-width:0 }
 .loading-stack i {
   display:block; height:36px; border-radius:8px; background:var(--raised);
@@ -559,7 +565,7 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .board-due { flex: none; padding: 2px 4px; border-radius: 4px; background: var(--field); color: var(--subtle); font-size:var(--text-caption); white-space: nowrap }
 .compact-cards .board-task { padding: 8px; gap: 4px }
 [data-live-field] { border-style: dashed; color: var(--muted) }
-.journal-amount { display: inline-block; padding: 0; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: .18em; white-space: nowrap }
+.journal-amount { display:inline-block; min-height:32px; min-width:32px; padding:0; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: .18em; white-space: nowrap }
 .journal-amount:hover { text-decoration-style: solid; text-decoration-color: currentColor }
 .finance-toolbar + .kpis { margin:12px 0 }
 .profile-screen { max-width: 918px; margin: 11px auto 0 }
@@ -888,6 +894,12 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
   .profile-nav-button { flex:none; white-space:nowrap; min-height:40px }
   .profile-nav-button:focus-visible { outline-offset:-2px }
   .workspace:has(> main[data-page]:not([data-page=overview])) .widget-strip { display:none }
+  #crumb strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal }
+  main[data-page=project] > .tabs { position:relative; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; gap:4px; margin-bottom:12px }
+  main[data-page=project] > .tabs .tab { flex:none; white-space:nowrap; outline-offset:-2px }
+  .journal-amount, .board-task-title, .home-workspace .row-link, .mail-item .row-link { min-height:40px; min-width:40px }
+  .board-task-title { width:100% }
+  .home-workspace .list-row { padding-block:4px }
   main[data-title-in-bar] { padding-top:8px }
   main[data-title-in-bar] > .page-head h1,
   main[data-title-in-bar] .profile-header h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }

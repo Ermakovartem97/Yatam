@@ -11,11 +11,16 @@ export async function checkShell(browser,origin) {
   const {studio}=await create.json();
   const access=await (await fetch(origin+'/api/access?studio=main')).json();
   const url=origin+'/?studio=main#tasks';
+  let failView;
   let role='creator',theme='standard',hiddenModules=[];
   // Simulate each server role and live configuration changes in the isolated local UI.
   await page.setRequestInterception(true);
   page.on('request',req=>{
     const {pathname,searchParams}=new URL(req.url());
+    if (failView && req.method()==='GET' && searchParams.get('view')===failView) {
+      failView=null;
+      return req.abort('internetdisconnected');
+    }
     const reply=body=>req.respond({status:200,contentType:'application/json',body:JSON.stringify(body)});
     if (pathname==='/api/studios') return reply({studios:[{...access,role},{...studio,role}]});
     if (pathname==='/api/profile') return reply({revision:1,profile:{theme}});
@@ -36,6 +41,17 @@ export async function checkShell(browser,origin) {
     await page.setViewport({width:840,height:550});
     await page.goto(url);
     await page.waitForSelector(search);
+    for (const [view,ready] of [['skills','.skill-cards'],['flows','.flow-picks'],['documents','.first-record']]) {
+      failView=view;
+      await clickRoute(view);
+      await page.waitForSelector('.load-error [role=alert]');
+      assert.match(await page.$eval('.load-error',el=>el.innerText),/Проверь подключение/);
+      await page.click('[data-load-retry]');
+      await page.waitForSelector(ready);
+      assert.equal(await page.evaluate(()=>location.hash),'#'+view);
+    }
+    await clickRoute('tasks');
+    await page.waitForSelector(search);
     await page.type(search,'Alpha');
     await page.evaluate(()=>{
       document.activeElement.setSelectionRange(1,3);
@@ -46,6 +62,7 @@ export async function checkShell(browser,origin) {
     await page.waitForSelector('[data-route="project/project/tasks"]');
     await page.click('[data-route="project/project/tasks"]');
     await page.waitForSelector('#task-results[data-project]');
+    assert.equal(await page.evaluate(()=>scrollY),0);
     assert.equal(await page.$eval(search,n=>n.value),'');
     await page.type(search,'another');
     await clickRoute('tasks');
