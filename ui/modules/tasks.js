@@ -158,6 +158,7 @@ function taskBoard(project) {
     ['project',project===undefined && viewState.taskFilter ? projectTitle(viewState.taskFilter) : ''],
     ['type',taskTypes[viewState.taskType]],['priority',viewState.taskPriority ? 'Приоритет: '+taskPriorities[viewState.taskPriority] : ''],['tag',viewState.taskTag],
   ].filter(([,label])=>label);
+  const addColumn=viewState.taskView==='board' ? button('Добавить колонку','task-column') : '';
   const chips=active.length ? `<div class="board-active-filters" aria-label="Активные фильтры">${active.map(([id,label])=>`<button type="button" class="filter-chip" data-action="task-filter-remove" data-id="${id}" aria-label="Убрать фильтр ${esc(label)}">${esc(label)} <span aria-hidden="true">×</span></button>`).join('')}</div>` : '';
   return `<section class="task-workspace ${viewState.compactCards?'compact-cards':''}" aria-label="Задачи">
     <div class="board-toolbar">
@@ -179,8 +180,8 @@ function taskBoard(project) {
           ${boardPopover('view',railIcon('settings')+'<span class="sr-only">Настройки карточек</span>',[
             ['hideCompleted','Скрыть завершённые'],['compactCards','Компактные карточки'],
             ['taskCardDescription','Описание'],['taskCardTags','Метки'],['taskCardDue','Срок'],
-          ].map(([key,label])=>`<label class="board-completed"><input type="checkbox" data-filter="${key}" ${viewState[key]?'checked':''}> ${label}</label>`).join(''))}
-          ${viewState.taskView==='board' ? button('Добавить колонку','task-column') : ''}${boardLinks}
+          ].map(([key,label])=>`<label class="board-completed"><input type="checkbox" data-filter="${key}" ${viewState[key]?'checked':''}> ${label}</label>`).join('')+addColumn)}
+          ${addColumn}${boardLinks}
         </div>
       </div>
       ${chips}

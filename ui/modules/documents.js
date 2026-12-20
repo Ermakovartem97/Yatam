@@ -180,6 +180,13 @@ async function mount(root,id) {
   const list=root.querySelector('.doc-list');
   const field=root.querySelector('[data-doc-search]');
   const creating=['new','team'].includes(id);
+  const toggle=root.querySelector('[data-doc-toggle]');
+  toggle.onclick=()=>{
+    const open=toggle.getAttribute('aria-expanded')!=='true';
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.textContent=open?'Скрыть список':'Все документы';
+    if (open) field.focus();
+  };
   try {
     await loadIndex();
     if (!root.isConnected) return;
@@ -222,7 +229,8 @@ export default {
   actions:{new(){ if (canWork()) { dialog.close(); navigate(route('new')); } }},
   render() {
     return heading('Документы','')+`<div class="documents">
-      <aside class="doc-nav"><input type="search" data-doc-search placeholder="Поиск по тексту" aria-label="Поиск по документам">
+      <button class="text-btn" type="button" data-doc-toggle aria-controls="doc-navigation" aria-expanded="false">Все документы</button>
+      <aside class="doc-nav" id="doc-navigation"><input type="search" data-doc-search placeholder="Поиск по тексту" aria-label="Поиск по документам">
         <div class="doc-list"></div></aside>
       <section class="doc-paper">${skeleton('Открываю документы…',4)}</section></div>`;
   },

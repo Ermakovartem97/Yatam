@@ -120,6 +120,8 @@ export function render() {
     : heading('Рабочее пространство','В этой студии пока нет включённых модулей.',
       canManageStudio()?'<button type="button" class="button" data-route="profile/modules">Настроить модули</button>':'');
 
+  const pageTitle=main.querySelector(':scope > .page-head h1, .profile-header h1');
+  main.toggleAttribute('data-title-in-bar',Boolean(pageTitle && pageTitle.textContent===title));
   if (main.dataset.page!==current.page) {
     main.dataset.page=current.page;
     if (main.querySelector('.page-head,.profile-header') && !document.documentElement.hasAttribute('data-reduce-motion') &&
@@ -128,6 +130,9 @@ export function render() {
     }
   }
 
+  const activeTab=main.querySelector('.profile-nav-button[aria-pressed=true]');
+  if (activeTab && activeTab.parentElement.scrollWidth>activeTab.parentElement.clientWidth)
+    activeTab.parentElement.scrollLeft=activeTab.offsetLeft-activeTab.parentElement.offsetLeft-12;
   const connections=main.querySelector('#profile-connections:not([hidden])');
   if (connections) void loadConnections(connections);
   main.querySelector('#profile-agents:not([hidden]) [data-agents]')?.dispatchEvent(new Event('panel-open',{bubbles:true}));

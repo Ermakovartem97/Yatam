@@ -285,6 +285,14 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('[name=github]');
   assert.equal((await a.$$('[name=github] option')).length,1);
   console.log('Integrations: picker, deployment link, mobile view and MCP grant removal passed.');
+  await a.goto(url+'#profile/settings');
+  await a.waitForSelector('#profile-settings',{visible:true});
+  await go('[data-profile-panel=appearance]');
+  assert.equal(new URL(a.url()).hash,'#profile/appearance');
+  await a.reload();
+  await a.waitForSelector('#profile-appearance',{visible:true});
+  await a.goBack();
+  await a.waitForSelector('#profile-settings',{visible:true});
   await a.goto(url+'#profile/modules');
   const projects='#module-visible-projects';
   await go(projects);

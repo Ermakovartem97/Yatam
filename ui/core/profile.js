@@ -18,7 +18,6 @@ let revision=0;
 let ready=false;
 let loading=false;
 let pendingSave=Promise.resolve();
-let profilePanel='details';
 const appearanceFor=value=>profileAppearance({...value,githubId:githubProfile?.id});
 
 async function request(method, body) {
@@ -98,12 +97,10 @@ export function profilePage(modules,requestedPanel,fromSetup) {
     !selectedStudioId?'<button type="button" class="text-btn profile-setup-back" data-studio-directory>Все студии</button>':'';
   if (!ready) return `<section class="profile-screen">${back}${header}<section class="card profile-unavailable"><p>Не удалось загрузить личный кабинет.</p><button class="button" type="button" id="profile-retry">Повторить</button><p class="profile-error" role="alert" hidden></p></section></section>`;
   const appearance=appearanceFor(profile);
-  if (canManageStudio() && (['modules','team'].includes(requestedPanel) ||
-    fromSetup && ['details','appearance','settings'].includes(requestedPanel))) profilePanel=requestedPanel;
-  if (requestedPanel==='connections') profilePanel='connections';
-  if (canWork() && requestedPanel==='agents') profilePanel='agents';
-  if (!canWork() && profilePanel==='agents') profilePanel='details';
-  const activePanel=studioAccess.archived?'team':!canManageStudio() && ['team','modules'].includes(profilePanel)?'details':profilePanel;
+  const allowed=['details','appearance','settings','connections'];
+  if (canWork()) allowed.push('agents');
+  if (canManageStudio()) allowed.push('modules','team');
+  const activePanel=studioAccess.archived?'team':allowed.includes(requestedPanel)?requestedPanel:'details';
   const hidden=panel=>panel===activePanel?'':'hidden';
   const tab=(id,label,icon)=>`<button type="button" class="profile-nav-button" data-profile-panel="${id}" aria-controls="profile-${id}" aria-pressed="${id===activePanel}">${railIcon(icon || id)}${label}</button>`;
   return `<section class="profile-screen">${back}${header}<form id="personal-profile">
@@ -205,12 +202,9 @@ function setPhoto(form,photo) {
 }
 
 function showProfilePanel(form,panel) {
-  profilePanel=panel;
-  if (location.hash.endsWith('/setup')) {
-    history.replaceState(null,'','#profile/'+panel+'/setup');
-  } else if (['modules','team','agents','connections'].includes(panel) || /^#profile\/(modules|team|agents|connections)$/.test(location.hash)) {
-    history.replaceState(null,'',['modules','team','agents','connections'].includes(panel)?'#profile/'+panel:'#profile');
-  }
+  const setup=location.hash.endsWith('/setup');
+  const hash='#profile'+(panel==='details' && !setup?'':'/'+panel)+(setup?'/setup':'');
+  if (location.hash!==hash) history.pushState(null,'',hash);
   const connections=form.querySelector('#profile-connections');
   if (panel==='connections') void loadConnections(connections);
   else connections.replaceChildren();
@@ -222,6 +216,7 @@ function showProfilePanel(form,panel) {
   for (const control of form.querySelectorAll('[data-profile-panel]')) {
     const selected=control.dataset.profilePanel===panel;
     control.setAttribute('aria-pressed',String(selected));
+    if (selected) control.scrollIntoView({block:'nearest',inline:'nearest'});
     form.querySelector('#'+control.getAttribute('aria-controls')).hidden=!selected;
   }
 }

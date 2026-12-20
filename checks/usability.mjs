@@ -186,6 +186,20 @@ export async function checkWelcome(browser,origin) {
       assert.equal((await page.$$('a[href="/?login=1"]')).length,1);
       assert.equal((await page.$$('a[href*="github.com"]')).length,1);
       assert.equal(await page.$('header button, header a'),null);
+      const contrast=()=>page.$eval('.intro-site .primary',el=>{
+        const luminance=color=>color.match(/\d+/g).slice(0,3).reduce((sum,c,i)=>{
+          const v=Number(c)/255;
+          return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        },.05);
+        const style=getComputedStyle(el);
+        const ratio=luminance(style.color)/luminance(style.backgroundColor);
+        return Math.max(ratio,1/ratio);
+      });
+      await page.mouse.move(0,0);
+      assert.ok(await contrast()>=4.5);
+      await page.hover('.intro-site .primary');
+      await page.$eval('.intro-site .primary',el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      assert.ok(await contrast()>=4.5);
       await page.focus('.sample-tabs button:nth-child(2)');
       await page.keyboard.press('Enter');
       await page.waitForSelector('.sample-tabs button:nth-child(2)[aria-pressed=true]:focus');

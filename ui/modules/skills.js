@@ -1,6 +1,6 @@
 import { aiRequest } from '../core/agents.js';
 import { personalCatalog } from '../core/connections.js';
-import { entryTabs,bindEntryTabs,esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton } from '../core/ui.js';
 import { navigate,render } from '../core/navigation.js';
 import { canWork } from '../core/studio-access.js';
 import { previewRun } from './skill-review.js';
@@ -17,14 +17,10 @@ const cards=items=>`<div class="skill-cards">${items.map(s=>`<button type="butto
 
 function library({versions,templates}) {
   const mine=[...new Map([...versions].reverse().map(v=>[v.id,v])).values()].reverse();
-  if (!mine.length && !templates.length) return firstRecord({
-    title:'Создай первый навык',
-    description:'Сохрани инструкцию для агента и проверь её на примере. Начни с чистого листа или выбери шаблон ниже.',
-    controls:`<div class="actions"><button type="button" class="button primary" data-route="skills/new">Создать навык</button>
-      ${routeLink('Подключения','profile/connections')}${routeLink('Агенты','profile/agents')}</div>`,
-    example:'Проверка формы заявки',
-    sample:`<div class="sample-skill"><span>Инструкция</span>Проверь, понятно ли, как исправить ошибку в каждом поле.<span>Результат</span>Список проверок</div>`,
-  })+'<h3>Начать с шаблона</h3>'+cards(presets);
+  if (!mine.length && !templates.length) return `<div class="skill-start">
+    <h2>Начать с шаблона</h2><button class="button" data-route="skills/new">Чистый лист</button></div>
+    ${cards(presets)}
+    <div class="editor-links">${routeLink('Мои агенты','profile/agents')}${routeLink('Подключения','profile/connections')}</div>`;
   return `<div class="skill-intro"><div><h2>Библиотека навыков</h2>
     <p>Выбери агента и документы, затем проверь запрос на примере.</p>
     ${routeLink('Подключения','profile/connections')}&emsp;${routeLink('Агенты','profile/agents')}</div>
@@ -56,9 +52,9 @@ function editor(s,data,agents,saved) {
       <section class="skill-stack" data-entry-pane="main">
       <label>Название<input name="name" required maxlength="60" value="${esc(s.name)}"></label>
       <label>Инструкция<textarea name="instruction" required maxlength="2400" rows="5" placeholder="Что сделать и в каком виде вернуть результат">${esc(s.instruction)}</textarea></label>
-      <label>Агент<select name="agent" required>${options(Object.fromEntries(agents.map(a=>[a.id,a.name])),s.agent,'Выбери агента')}</select></label>
+      <label ${agents.length?'':'hidden'}>Агент<select name="agent" required>${options(Object.fromEntries(agents.map(a=>[a.id,a.name])),s.agent,'Выбери агента')}</select></label>
       <div class="meta" data-persona></div>
-      <div class="editor-links">${routeLink('Мои агенты','profile/agents')}${routeLink('Подключения','profile/connections')}</div>
+      <div class="editor-links">${editorLink('Мои агенты','profile/agents')}${editorLink('Подключения','profile/connections')}</div>
       <label ${saved.length || s.provider?'':'hidden'}>Оплата запросов<select name="provider">${options(Object.fromEntries(saved.map(a=>[a.provider,'Мой ключ · '+a.provider])),s.provider,'Подключение агента')}</select></label>
       <label hidden>Модель<select name="model"></select></label>
       <p class="meta" data-health></p>
@@ -66,13 +62,15 @@ function editor(s,data,agents,saved) {
       <section class="skill-stack" data-entry-pane="extra" hidden>
       <h3>Документы студии</h3>
       <div class="skill-docs">${data.documents.map(d=>`<label class="skill-check"><input type="checkbox" name="sources" value="${d.id}" ${s.sources?.includes(d.id)?'checked':''}>${esc(d.title)} · v${d.version}</label>`).join('') ||
-      (data.documentsEnabled?routeLink('Выбрать документ для публикации','documents'):'Документы отключены. Сохранение сбросит выбор источников.')}</div>
+      (data.documentsEnabled?editorLink('Опубликовать документ для студии','documents'):'Документы отключены. Сохранение сбросит выбор источников.')}</div>
       <p class="meta">Только чтение. До пяти документов, по 3 200 символов из каждого.</p>
       <label>GitHub и Vercel<select name="github">${options(Object.fromEntries(data.repositories.map(g=>[g.key,g.repository])),s.sources?.find(x=>x.startsWith('github:')),'Без репозитория')}</select></label>
       <p class="meta">${data.repositories.length?'Последние коммиты, PR и статус сборки. Проверь текст до отправки.':'Разреши чтение MCP в проекте на вкладке GitHub.'}</p>
       <label class="skill-check"><input type="checkbox" name="suggest" ${s.suggest?'checked':''}>Предлагать правки выделенного текста по @упоминанию</label>
       </section>
+      <div class="editor-links">
       <button class="button primary" type="submit" ${agents.length?'':'disabled'}>${s.version?'Сохранить версию':'Сохранить навык'}</button>
+      <button class="text-btn" type="button" data-reload-options>Обновить списки</button></div>
       <p role="alert" hidden></p>
     </form>
     <div class="skill-stack">
@@ -100,9 +98,9 @@ async function mount(panel,id) {
   const preset=[...presets,...data.templates].find(p=>p.id===id);
   if (!current && !preset && id!=='new') { panel.innerHTML=library(data); return; }
   const s=current ?? {name:preset?.name,instruction:preset?.instruction,version:0};
-  const catalog=await aiRequest('agents');
-  const agents=catalog.agents.filter(a=>a.enabled);
-  const saved=catalog.credentials?.length?(await personalCatalog()).saved:[];
+  let catalog=await aiRequest('agents');
+  let agents=catalog.agents.filter(a=>a.enabled);
+  let saved=catalog.credentials?.length?(await personalCatalog()).saved:[];
   panel.innerHTML=editor(s,data,agents,saved);
   const get=selector=>panel.querySelector(selector);
   const form=get('form'),{agent,provider,model}=form.elements;
@@ -112,21 +110,21 @@ async function mount(panel,id) {
   }
   function health() {
     const a=agents.find(a=>a.id===agent.value);
-    get('[data-persona]').textContent=a?.persona || (agents.length?'':'Чтобы сохранить навык, создай или включи агента в профиле.');
+    get('[data-persona]').textContent=a?.persona || (agents.length?'':'Открой «Мои агенты» в новой вкладке. Создай или включи агента, вернись сюда и нажми «Обновить списки».');
     const payment=provider.value || (a?.personal?a.connection:'');
     const config=payment?saved.find(c=>c.provider===payment):catalog.connections.find(c=>c.alias===a?.connection);
     get('[data-health]').textContent=!a?'':!config?'Подключение недоступно. Проверь ключ.':
       payment?'Личное подключение · '+payment+' / '+(provider.value?model.value:a.personalModel):
         'Бюджет студии · '+config.provider+' / '+config.model;
   }
-  function models() {
+  function models(selected) {
     const list=saved.find(c=>c.provider===provider.value)?.models ?? [];
-    model.innerHTML=options(Object.fromEntries(list.map(m=>[m,m])),s.provider===provider.value?s.model:'','Выбери модель');
+    model.innerHTML=options(Object.fromEntries(list.map(m=>[m,m])),selected ?? (s.provider===provider.value?s.model:''),'Выбери модель');
     model.closest('label').hidden=model.disabled=!provider.value;
     model.required=!!provider.value;
     health();
   }
-  provider.onchange=models;
+  provider.onchange=()=>models();
   model.onchange=agent.onchange=health;
   models();
   const base={id:s.id,version:s.version};
@@ -150,9 +148,42 @@ async function mount(panel,id) {
   }
   hint();
   form.oninput=()=>{dirty(true);hint();};
+  get('[data-reload-options]').onclick=async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    error.hidden=true;
+    try {
+      const [next,materials]=await Promise.all([aiRequest('agents'),aiRequest('skills')]);
+      const keys=next.credentials?.length?(await personalCatalog()).saved:[];
+      if (!form.isConnected || form.inert) return;
+      const values=new FormData(form);
+      const sources=[...values.getAll('sources'),values.get('github')].filter(Boolean);
+      catalog=next;
+      saved=keys;
+      agents=next.agents.filter(a=>a.enabled);
+      const fresh=document.createElement('template');
+      fresh.innerHTML=editor({...s,agent:agent.value,provider:provider.value,sources,suggest:values.has('suggest')},materials,agents,saved);
+      const updated=fresh.content.querySelector('form');
+      agent.innerHTML=updated.elements.agent.innerHTML;
+      agent.closest('label').hidden=!agents.length;
+      if (agents.length===1 && !agent.value) agent.value=agents[0].id;
+      if (!provider.value || saved.some(c=>c.provider===provider.value)) provider.innerHTML=updated.elements.provider.innerHTML;
+      provider.closest('label').hidden=!saved.length && !provider.value;
+      get('[data-entry-pane=extra]').replaceChildren(...updated.querySelector('[data-entry-pane=extra]').childNodes);
+      get('[type=submit]').disabled=!agents.length;
+      models(values.get('model'));
+      hint();
+      if (agent.value!==values.get('agent') || sources.some(id=>!materials.documents.some(d=>d.id===id) && !materials.repositories.some(r=>r.key===id))) {
+        agent.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      button.textContent='Списки обновлены';
+      setTimeout(()=>button.textContent='Обновить списки',2000);
+    } catch (e) { warn(e); }
+    finally { button.disabled=false; }
+  };
   form.onsubmit=async event=>{
     event.preventDefault();
-    if (get('[type=submit]').hidden || form.inert || form.hasAttribute('data-studio-paused')) return;
+    if (!agents.length || get('[type=submit]').hidden || form.inert || form.hasAttribute('data-studio-paused')) return;
     const values=new FormData(form);
     form.inert=true;
     try {

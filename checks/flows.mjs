@@ -15,13 +15,14 @@ export async function checkFlows(a,origin) {
   };
   await a.setViewport({width:1320,height:840});
   await a.goto(origin+'/?studio=main#flows');
-  await go('.first-record [data-route="flows/week"]');
+  await go('.flow-picks [data-route="flows/week"]');
   await a.waitForSelector('#flow-editor');
   await a.focus('#flow-editor [name=project]');
   await a.keyboard.press('Tab');
   assert.equal(await a.evaluate(()=>document.activeElement.name),'weekday');
   await a.select('#flow-editor [name=project]','all');
   assert.match(await a.$eval('[data-sample]',n=>n.textContent),/Все задачи студии/);
+  assert.ok(await a.$eval('[data-recipient]',el=>el.textContent.includes(document.querySelector('[name=second]').selectedOptions[0].textContent)));
   await go('#flow-editor [name=share]');
   await go('#flow-editor [type=submit]');
   await a.waitForSelector('[data-enable]',{timeout:5000});

@@ -75,6 +75,10 @@ function options(values, value, placeholder) {
     Object.entries(values).map(([v,label])=>`<option value="${esc(v)}"${v===value?' selected':''}>${esc(label)}</option>`).join('');
 }
 
+export function editorLink(label,path) {
+  return `<a class="text-btn" href="#${path}" target="_blank" rel="noopener" title="Откроется в новой вкладке">${label}</a>`;
+}
+
 export function entryTabs(primary,secondary) {
   return `<div class="task-tabs entry-tabs" role="group" aria-label="Разделы формы">
     <button type="button" aria-pressed="true" data-entry-tab="main">${esc(primary)}</button>

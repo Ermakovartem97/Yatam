@@ -1,5 +1,14 @@
 .skill-space { max-width:1100px; margin:auto }
-.skill-space:has(> .first-record) { max-width:none }
+.skill-start { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap }
+.skill-start + .skill-cards { margin-block:4px 8px }
+.editor-links { align-items:center }
+.editor-links a { text-decoration:none }
+[data-mobile-summary] { display:none }
+@media(max-width:900px) {
+  .skill-layout [data-sample].flow-preview { display:none }
+  [data-mobile-summary] { display:grid; gap:12px; padding-block:16px; border-block:1px solid var(--line) }
+  [data-mobile-summary] .flow-summary + p { padding:0; border:none; margin:0 }
+}
 .skill-space,.skill-stack,.skill-review section,.skill-review article { display:grid; min-width:0; gap:12px; align-content:start; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr) }
 .skill-space [hidden],.skill-stack [hidden] { display:none!important }
 .skill-space h3,.skill-space h2 { margin:0 }
@@ -68,7 +77,7 @@
 .flow-state[data-state=on],.flow-state[data-state=done] { color:var(--green); background:var(--mint); border-color:transparent }
 .flow-state[data-state=paused] { color:var(--amber); background:var(--peach); border-color:transparent }
 @media(max-width:850px) {
-  .flow-picks button { grid-template-columns:1fr; gap:6px }
+  .flow-picks button { grid-template-columns:1fr; gap:4px; padding:12px 4px }
 }
 .flow-space .skill-intro .button { white-space:normal; height:auto; min-height:36px }
 

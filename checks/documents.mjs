@@ -60,6 +60,7 @@ export async function checkDocuments(a,b,origin) {
   await a.setViewport({width:360,height:740});
   await a.$eval(title,n=>n.value='Название'.repeat(19));
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+  await go('[data-doc-toggle]');
   await a.type('[data-doc-search]','Черновик второй');
   await a.waitForFunction(()=>document.querySelectorAll('.doc-row').length===1);
   assert.match(await a.$eval('.doc-row',n=>n.textContent),/План выпуска/);

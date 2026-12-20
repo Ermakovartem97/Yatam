@@ -124,6 +124,7 @@ export async function checkShell(browser,origin) {
       assert.equal(Boolean(await page.$('[data-route="documents/new"]')),role!=='viewer');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+' '+role+' documents');
       if (role==='member') {
+        if (await page.evaluate(()=>document.querySelector('[data-doc-toggle]')?.offsetWidth)) await page.click('[data-doc-toggle]');
         await page.click('[data-route="documents/new"]');
         const title='#document-editor [name=title]';
         await page.waitForSelector(title);

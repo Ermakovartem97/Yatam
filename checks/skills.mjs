@@ -17,7 +17,7 @@ export async function checkSkills(a,origin) {
   });
   await a.setViewport({width:1366,height:900});
   await a.goto(origin+'/?studio=main#skills');
-  await a.waitForSelector('.first-record [data-route="skills/new"]');
+  await a.waitForSelector('.skill-start [data-route="skills/new"]');
   await go('[data-route="skills/plan"]');
   await a.waitForSelector('#skill-editor',{timeout:5000});
   await a.focus('#skill-editor [name=name]');
@@ -29,6 +29,12 @@ export async function checkSkills(a,origin) {
   assert.equal(await a.$('#skill-editor summary'),null);
   await go('input[value="'+doc.id+'"]');
   await go('input[name=suggest]');
+  assert.equal(await a.$eval('#skill-editor a[href="#profile/agents"]',n=>n.target),'_blank');
+  const snapshot=()=>a.$eval('#skill-editor',form=>[...new FormData(form)]);
+  const draft=await snapshot();
+  await go('[data-reload-options]');
+  await a.waitForSelector('[data-reload-options]:enabled');
+  assert.deepEqual(await snapshot(),draft);
   await go('#skill-editor [type=submit]');
   await a.waitForSelector('[data-preview]',{visible:true,timeout:5000});
   for (const width of [1366,360]) {

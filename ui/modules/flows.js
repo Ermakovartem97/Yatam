@@ -3,7 +3,7 @@ import { studioAccess } from '../core/studio-access.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data } from '../core/store.js';
 import { navigate,render } from '../core/navigation.js';
-import { entryTabs,bindEntryTabs,esc,firstRecord,heading,options,routeLink, skeleton } from '../core/ui.js';
+import { entryTabs,bindEntryTabs,editorLink,esc,heading,options,routeLink, skeleton } from '../core/ui.js';
 
 const templates={
   week:['Итоги недели','Задачи, которые создали, изменили или обсудили за семь дней.'],
@@ -50,14 +50,9 @@ function item(r) {
 }
 
 function library(result) {
-  if (!result.items.length && !result.drafts.length) return firstRecord({
-    title:'Настрой первый сценарий',
-    description:'Выбери событие или расписание. Yatam подготовит черновик, а ты решишь, что опубликовать.',
-    controls:'<button type="button" class="button primary" data-route="flows/week">Настроить итоги недели</button>',
-    example:'Итоги недели',
-    sample:`<ol class="sample-flow"><li>Каждую пятницу</li><li>Собрать изменения в задачах</li><li>Подготовить черновик сводки</li></ol>`,
-  })+`<p class="meta">${result.cron?'Ежедневная проверка · '+zone:'События проверяются, пока открыта студия.'}</p>
-    <h3>Другие сценарии</h3>${picks(['silent','reply','steps'])}`;
+  if (!result.items.length && !result.drafts.length) return `<h2>Когда подготовить черновик?</h2>
+    ${picks(['week','silent','reply','steps'])}
+    <p class="meta">${result.cron?'Ежедневная проверка · '+zone:'События проверяются, пока открыта студия.'} Публикация вручную.</p>`;
 
   return `<div class="skill-intro"><div><h2>Сценарии студии</h2>
     <p>Выбери событие и команду. Результат останется черновиком до твоего решения.</p>
@@ -99,7 +94,8 @@ function editor(trigger,result) {
       ${select('steps','Обработка',{1:'Только анализ',2:'Анализ и редактура'},'2')}
       <div class="skill-stack" data-second>${select('second','Кто редактирует',{local:'Встроенный редактор',...agents},'local')}
       </div>
-      <div class="meta">${routeLink('Агенты студии и разрешение запусков API','profile/team')}</div>
+      <div class="editor-links">${editorLink('Агенты студии','profile/team')}
+        <button type="button" class="text-btn" data-refresh-agents>Обновить список</button></div>
       <label>Время на все шаги, с<input type="number" name="seconds" value="30" min="1" max="45" required></label>
       <div class="skill-stack" data-paid hidden>
         ${result.automatic?'':'<p class="meta">Включи запуски по расписанию в настройках команды перед активацией.</p>'}
@@ -108,7 +104,8 @@ function editor(trigger,result) {
         <p class="meta">Цена известна после ответа. Последний запрос может превысить порог. При неизвестной цене сценарий встанет на паузу.</p>
       </div>
       </section>
-      <label class="skill-check" data-consent><input type="checkbox" name="share" required>Разрешаю передать редактору только результат анализа</label>
+      <div data-mobile-summary></div>
+      <label class="skill-check" data-consent><input type="checkbox" name="share" required><span data-recipient></span></label>
       <button class="button primary" type="submit">Пробный запуск</button>
     </form>
     <section class="skill-pane skill-stack" data-sample aria-live="polite"></section></div>`;
@@ -128,6 +125,7 @@ function configure(panel,trigger,result,report) {
     if (Number(fields.calls.value)>Number(fields.steps.value)) fields.calls.value=fields.steps.value;
     const choice=field=>esc(field.selectedOptions[0]?.textContent || '');
     const source=fields.project || fields.task;
+    form.querySelector('[data-recipient]').textContent='Передать только результат анализа. Получатель — '+fields.second.selectedOptions[0].textContent;
     sample.innerHTML=`<h3>Как сработает сценарий</h3>
       <dl class="flow-summary">
         <dt>Когда</dt><dd>${fields.weekday?choice(fields.weekday):trigger==='reply'?'После комментария':'После завершения подзадач'}</dd>
@@ -138,10 +136,32 @@ function configure(panel,trigger,result,report) {
       </dl>
       <p class="meta">Пробный запуск бесплатный. Увидишь пример без обращения к ИИ. Сценарий включается отдельно.</p>
       ${paid()?'<p class="meta">После включения возможны расходы студии. Проверь лимиты перед запуском.</p>':''}`;
+    form.querySelector('[data-mobile-summary]').innerHTML=sample.innerHTML;
+    sample.classList.add('flow-preview');
     form.querySelector('[type=submit]').classList.add('primary');
   }
   reset();
-  form.oninput=reset;
+  form.oninput=e=>{
+    if (['first','second','steps'].includes(e.target.name)) fields.share.checked=false;
+    reset();
+  };
+  form.querySelector('[data-refresh-agents]').onclick=async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try {
+      const next=await aiRequest('flows');
+      if (!form.isConnected || form.inert) return;
+      for (const select of [fields.first,fields.second]) {
+        const previous=select.value;
+        select.options.length=1;
+        for (const a of next.agents) select.add(new Option(a.name+' · '+a.provider+' / '+a.model,a.id));
+        if (next.agents.some(a=>a.id===previous)) select.value=previous;
+      }
+      fields.share.checked=false;
+      reset();
+    } catch (e) { report(e); }
+    finally { button.disabled=false; }
+  };
   form.onsubmit=async e=>{
     e.preventDefault();
     if (form.inert || form.hasAttribute('data-studio-paused')) return;
@@ -153,6 +173,7 @@ function configure(panel,trigger,result,report) {
     form.inert=true;
     try {
       const {sample:text,config:c,next,rows}=await aiRequest('flows',{...body,action:'preview'});
+      sample.classList.remove('flow-preview');
       form.querySelector('[type=submit]').classList.remove('primary');
       sample.innerHTML=`<h3>${sequence(c)}</h3><div>${charges(c)}</div>
         <p class="meta">${next?'Следующее окно с '+date(next):'Один раз после события'} · ${c.seconds} с</p>

@@ -44,12 +44,20 @@
 .doc-saved { border-top:1px solid var(--line); padding-top:16px }
 .doc-saved .meta,.doc-history { margin-top:12px }
 .doc-history time { margin-left:auto; color:var(--muted) }
+[data-doc-toggle] { display:none }
 @media(max-width:800px) {
+  [data-doc-toggle] { display:block; justify-self:start; margin:4px 12px; min-height:36px }
+  [data-doc-toggle][aria-expanded=false] + .doc-nav { display:none }
+  .doc-head { margin-bottom:12px }
+  .doc-head .meta { min-width:0; flex:auto }
+  .documents .doc-head .doc-scope { flex-shrink:0 }
   .documents { grid-template-columns:minmax(0,1fr) }
   .doc-nav { border:0; border-bottom:1px solid var(--line); border-radius:12px 12px 0 0; padding:12px }
   .doc-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-height:160px }
   .doc-list header { margin-top:4px }
   .doc-list .meta { padding:4px 0 }
-  .doc-paper { padding:16px }
+  .doc-paper { padding:8px 12px 12px }
+  #document-editor input[name=title] { padding-inline:8px }
+  .doc-folder { margin:4px 0 8px }
   .doc-tools button { padding:8px 4px; font-size:var(--text-caption) }
 }

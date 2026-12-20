@@ -250,21 +250,18 @@ textarea { min-height: 75px; resize: vertical }
 .record-sample > span { justify-self:start; color:var(--purple); font-size:var(--text-label); font-weight:500 }
 .record-sample { font-size:var(--text-body); line-height:1.5 }
 .record-sample > strong { font-size:1rem }
-.project-path,.sample-flow { display:grid; gap:12px; margin:0; padding:0; color:var(--muted); list-style:none }
-.project-path > *, .sample-flow li { position:relative; padding-left:22px }
-.project-path > :not(:last-child)::after,.sample-flow li:not(:last-child)::after { content:""; position:absolute; top:.8em; bottom:calc(-12px - .8em); left:5px; width:1px; background:var(--line-strong) }
-.project-path > *::before,.sample-flow li::before { content:""; position:absolute; z-index:1; top:.4em; left:0; width:9px; height:9px; border:1px solid var(--purple); border-radius:50%; background:var(--surface) }
-.project-path strong,.sample-flow li:last-child { color:var(--ink) }
-.project-path strong::before,.sample-flow li:last-child::before { background:var(--purple) }
+.project-path { display:grid; gap:12px; margin:0; padding:0; color:var(--muted); list-style:none }
+.project-path > * { position:relative; padding-left:22px }
+.project-path > :not(:last-child)::after { content:""; position:absolute; top:.8em; bottom:calc(-12px - .8em); left:5px; width:1px; background:var(--line-strong) }
+.project-path > *::before { content:""; position:absolute; z-index:1; top:.4em; left:0; width:9px; height:9px; border:1px solid var(--purple); border-radius:50%; background:var(--surface) }
+.project-path strong { color:var(--ink) }
+.project-path strong::before { background:var(--purple) }
 .sample-task { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; color:var(--purple) }
 .sample-steps { display:grid; gap:8px; margin:8px 0 0; padding:0; color:var(--subtle); list-style:none }
 .sample-steps li { display:flex; gap:8px }
 .sample-steps li::before { content:""; flex:none; margin-top:.3em; width:10px; height:10px; border:1px solid var(--muted); border-radius:3px }
 .sample-question { border-left:2px solid var(--purple); padding-left:12px; font-size:var(--text-section) }
 .sample-page { border-top:1px solid var(--line); padding-top:12px }
-.sample-skill { display:grid; gap:4px; color:var(--subtle) }
-.sample-skill span { font-size:var(--text-caption); color:var(--purple) }
-.sample-skill span:last-child { margin-top:8px }
 .balance-example { display:grid; gap:8px; font-size:var(--text-label); color:var(--muted); font-variant-numeric:tabular-nums }
 .balance-example b { color:var(--ink); font-size:1.75rem; letter-spacing:-.04em }
 .balance-example div { display:flex; justify-content:space-between; gap:4px; flex-wrap:wrap }
@@ -471,6 +468,7 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .task-search input { width: 100%; padding-left: 27px }
 .task-search .search-glyph { position: absolute; left: 8px; top: 10px; color: var(--muted); pointer-events: none }
 .board-tools { margin-left:auto }
+#board-panel-view [data-action=task-column] { display:none }
 .board-tools .button:not(:hover):not([aria-expanded=true]) { border-color:transparent; background:transparent; color:var(--subtle) }
 .board-tools .board-popover-trigger { justify-content:center; width:36px; padding:0 }
 .board-view-switch { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--field) }
@@ -885,7 +883,23 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
   .idea-property-row { grid-template-columns: minmax(88px,.46fr) minmax(0,1fr) }
   .idea-custom-row { grid-template-columns: minmax(0,1fr) 25px; gap: 1px 5px }
   .idea-property-value { grid-row: 2; grid-column: 1/-1 }
-  .profile-nav { display: flex; flex-wrap: wrap; align-items: center }
+  .profile-layout { grid-template-columns:minmax(0,1fr); gap:12px }
+  .profile-nav { display:flex; min-width:0; overflow-x:auto; scrollbar-width:thin; gap:4px; padding-block:4px }
+  .profile-nav-button { flex:none; white-space:nowrap; min-height:40px }
+  .profile-nav-button:focus-visible { outline-offset:-2px }
+  .workspace:has(> main[data-page]:not([data-page=overview])) .widget-strip { display:none }
+  main[data-title-in-bar] { padding-top:8px }
+  main[data-title-in-bar] > .page-head h1,
+  main[data-title-in-bar] .profile-header h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  main[data-title-in-bar] > .page-head:not(:has(.actions,.sub,.eyebrow)) { min-height:0; padding:0; border:0; margin:0 }
+  main[data-title-in-bar] > .page-head,.profile-header { min-height:0; margin-bottom:8px; padding-bottom:4px }
+  main[data-page=tasks] > .page-head .actions { margin-left:auto }
+  .profile-setting:has(select) { flex-wrap:wrap }
+  .profile-setting select[name=startPage] { width:100% }
+  .board-toolbar-main .board-people { flex-wrap:nowrap; max-width:100%; overflow-x:auto; scrollbar-width:thin }
+  .board-people > button { flex:none }
+  .board-tools > [data-action=task-column] { display:none }
+  #board-panel-view [data-action=task-column] { display:inline-flex }
   .top-actions [data-action=quick] { min-height:40px; margin-left:2px; padding-inline:12px }
   .actions .button, .dialog-actions .button, .team-tabs button, .view-tab, .tab, .connection-row .button { min-height:40px }
   .profile-nav-button { gap: 5px; padding-inline: 5px; font-size:var(--text-caption) }

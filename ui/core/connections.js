@@ -24,7 +24,7 @@ export async function loadConnections(root,notice='') {
   try {
     const {ready,providers,saved}=await personalCatalog();
     if (request!==root.dataset.request || !status.isConnected) return;
-    status.textContent=notice || (ready?'':'Чтобы сохранять ключи, владельцу сервера нужно настроить AI_VAULT_KEY в Vercel.');
+    status.textContent=notice || (ready?'':'Сохранение ключей пока недоступно. Попроси владельца сервера настроить хранилище ключей.');
     const ordered=providers.filter(id=>visibleProvider(id) || saved.some(c=>c.provider===id)).sort((a,b)=>Number(saved.some(c=>c.provider===b))-Number(saved.some(c=>c.provider===a)));
     root.insertAdjacentHTML('beforeend',ordered.map(provider=>{
       const entry=saved.find(c=>c.provider===provider);
