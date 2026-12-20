@@ -93,14 +93,17 @@ function editor(s,data,agents,saved) {
 
 async function mount(panel,id) {
   const data=await aiRequest('skills');
+  if (!panel.isConnected) return;
   if (!id) { panel.innerHTML=library(data); return; }
   const current=data.versions.find(s=>s.id===id);
   const preset=[...presets,...data.templates].find(p=>p.id===id);
   if (!current && !preset && id!=='new') { panel.innerHTML=library(data); return; }
   const s=current ?? {name:preset?.name,instruction:preset?.instruction,version:0};
   let catalog=await aiRequest('agents');
+  if (!panel.isConnected) return;
   let agents=catalog.agents.filter(a=>a.enabled);
   let saved=catalog.credentials?.length?(await personalCatalog()).saved:[];
+  if (!panel.isConnected) return;
   panel.innerHTML=editor(s,data,agents,saved);
   const get=selector=>panel.querySelector(selector);
   const form=get('form'),{agent,provider,model}=form.elements;

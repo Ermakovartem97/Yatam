@@ -63,8 +63,32 @@ export async function checkOnboarding(browser,origin) {
         assert.deepEqual(await owner.$$eval('.board-task-title',nodes=>nodes.map(el=>el.textContent)),['Согласовать макет']);
       };
       await checkBoard();
+      const quick=async action=>{
+        await activate(owner,'[data-action=quick]');
+        await owner.waitForSelector('.dialog-list [data-action="'+action+'"]:focus');
+        await owner.keyboard.press('Escape');
+      };
+      await activate(owner,'[data-action=quick]');
+      await owner.waitForSelector('.dialog-list [data-action=task]:focus');
+      await owner.keyboard.press('Enter');
+      await owner.waitForSelector('.task-modal-project');
+      assert.equal(await owner.$eval('.task-modal-project',el=>el.textContent),'Запуск сайта мастерской');
+      await owner.keyboard.press('Escape');
       await owner.reload();
       await checkBoard();
+      for (const [module,action] of Object.entries({finance:'transaction',ideas:'idea-create',documents:'documents:new',tasks:'task'})) {
+        await activate(owner,'#nav [data-route="'+module+'"]');
+        await owner.waitForSelector('main[data-page="'+module+'"]');
+        await quick(action);
+      }
+      await activate(owner,'#nav [data-route=overview]');
+      await activate(owner,'main [data-action=idea-create]');
+      await owner.waitForSelector('#idea-create [name=title]:focus');
+      await owner.keyboard.press('Escape');
+      assert.match(owner.url(),/#overview$/);
+      const overview=await owner.$('main [data-customize-overview]');
+      await activate(owner,'#nav [data-route=overview]');
+      assert.ok(await overview.evaluate(el=>el.isConnected));
       await activate(owner,'#nav [data-route=projects]');
       await activate(owner,'.project-row-name');
       await checkBoard();

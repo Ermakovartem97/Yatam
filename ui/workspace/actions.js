@@ -41,6 +41,7 @@ document.addEventListener('click',async event=>{
   const {route:destination,action,id,project,kind} = control.dataset;
   if (action==='task' && Date.now()<suppressTaskClickUntil) return;
   if (destination) {
+    if (control.closest('#nav') && location.hash==='#'+destination && !main.querySelector('[role=alert]:not([hidden])')) return;
     navigate(destination);
     return;
   }
@@ -56,10 +57,15 @@ document.addEventListener('click',async event=>{
   if (action==='quick') {
     const current=route();
     const currentProject=current.page==='project' ? current.id : '';
-    const creation=enabledModules().flatMap(module=>module.create ? [module.create] : []);
+    const preferred=currentProject ? (current.tab==='finance' || current.tab==='model' ? 'finance' : 'tasks') : current.page;
+    const selectedProject=current.page==='tasks' ? viewState.taskFilter :
+      current.page==='finance' ? viewState.financeProject : '';
+    const creation=enabledModules().filter(module=>module.create)
+      .sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred))
+      .map(module=>({...module.create,project:currentProject || (module.id===preferred && selectedProject) || ''}));
     if (!creation.length) return;
     dialog.innerHTML=`<div class="dialog-inner"><h2 id="dialog-title">Что создать?</h2><div class="dialog-list">
-      ${creation.map(item=>button(item.label,item.action,item.projectScoped ? `data-project="${esc(currentProject)}"` : '')).join('')}
+      ${creation.map(item=>button(item.label,item.action,item.projectScoped ? `data-project="${esc(item.project)}"` : '')).join('')}
       </div><div class="dialog-actions"><div></div>${button('Закрыть','close')}</div></div>`;
     dialog.showModal();
   } else if (Object.hasOwn(collections,action)) openDialog(action,id,project,control.dataset.stage);

@@ -139,6 +139,10 @@ function tasksPage(_,current) {
   return heading('Задачи','',(canWork()?button('Импорт CSV','tasks:csv','','quiet'):'')+button('Новая задача','task',`data-project="${esc(viewState.taskFilter)}"`,'primary'))+taskBoard();
 }
 
+function ownerAvatar(task) {
+  return !task.assigneeId && task.owner?.trim().length===1 ? '' : taskAvatar(task.owner || '',task.assigneeId);
+}
+
 function ownerKey(task) {
   if (task.assigneeId) return 'id:'+task.assigneeId;
   return task.owner ? 'name:'+task.owner : 'unassigned';
@@ -280,7 +284,7 @@ function taskTable(visible,project) {
   return `<div class="table-scroll task-table-wrap"><table class="task-table"><thead><tr><th>Задача</th>${project===undefined?'<th>Проект</th>':''}<th>Статус</th><th>Исполнитель</th><th>Приоритет</th><th>Срок</th></tr></thead>
     <tbody>${taskBatch(visible,'list',task=>`<tr><td>${ticket(task)} <button class="row-link" data-action="task" data-id="${esc(task.id)}">${esc(task.title)}</button>${taskSignals(task)}</td>
     ${project===undefined?`<td>${esc(projectTitle(task.project))}</td>`:''}
-    <td>${badge(labels[task.stage],isDone(task)?'green':'')}</td><td><span class="board-owner">${taskAvatar(task.owner || '',task.assigneeId)}<span>${esc(task.owner || 'Без исполнителя')}</span></span></td>
+    <td>${badge(labels[task.stage],isDone(task)?'green':'')}</td><td><span class="board-owner">${ownerAvatar(task)}<span>${esc(task.owner || 'Без исполнителя')}</span></span></td>
     <td>${taskPriorities[taskPriorityOf(task)]}</td><td>${task.due ? dueText(task.due) : '—'}</td></tr>`,true)}</tbody></table></div>`;
 }
 
@@ -314,7 +318,7 @@ function taskCard(task,project) {
     ${viewState.taskCardTags && tags.length ? `<div class="board-tags">${tags.slice(0,3).map(tag=>`<span class="board-tag" title="${esc(tag)}">${esc(tag)}</span>`).join('')}${tags.length>3 ? `<span class="board-tag" aria-label="Ещё меток: ${tags.length-3}">+${tags.length-3}</span>` : ''}</div>` : ''}
     ${taskSignals(task)}
     <footer class="board-task-footer">
-      <span class="board-owner" title="${esc(owner)}">${task.owner?taskAvatar(task.owner,task.assigneeId):'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 15a6 6 0 0 1 12 0"/></svg>'}<span>${esc(owner)}</span></span>
+      <span class="board-owner" title="${esc(owner)}">${task.owner?ownerAvatar(task):'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 15a6 6 0 0 1 12 0"/></svg>'}<span>${esc(owner)}</span></span>
       ${steps.length ? `<span class="board-progress" title="Готово подзадач: ${completed} из ${steps.length}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Подзадачи"><circle cx="8" cy="8" r="6" opacity=".25"/><circle cx="8" cy="8" r="6" pathLength="100" stroke-dasharray="${100*completed/steps.length} 100" transform="rotate(-90 8 8)"/></svg>${completed}/${steps.length}</span>` : ''}
       ${viewState.taskCardDue && task.due ? `<span class="board-due ${!isDone(task) && task.due<localToday?'overdue':''}" title="Срок">${dueText(task.due)}</span>` : ''}</footer>
   </article>`;

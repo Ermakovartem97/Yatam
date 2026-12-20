@@ -2,7 +2,7 @@ import { railIcon } from '../core/rail.js';
 import { aiRequest } from '../core/agents.js';
 import { isModuleEnabled } from '../core/modules.js';
 import { data,report } from '../core/store.js';
-import { esc,heading, skeleton } from '../core/ui.js';
+import { dueText, esc, heading, skeleton } from '../core/ui.js';
 import { checkRefs,taskSignals,blocker } from './task-links.js';
 
 const types={assigned:'Назначения',mention:'Упоминания',reply:'Ответы',due:'Сроки',review:'На проверку',error:'Ошибки'};
@@ -68,11 +68,11 @@ export function syncBell(id) {
   events().then(result=>{ if (id===studio) count(result.items); }).catch(()=>{});
 }
 
-function row(r,compact=false,recent=false) {
+function row(r,compact=false) {
   const task=r.task && data.tasks.find(t=>t.id===r.task);
   if (r.task && !task) return '';
   const label=task?.title || r.title || flows[r.trigger];
-  const tags=Object.keys(r.events).filter(k=>!compact || recent || k!=='assigned' && k!=='due').map(k=>k==='due'?('Срок · '+task.due):types[k]);
+  const tags=Object.keys(r.events).map(k=>k==='due' && task?.due ? 'Срок '+dueText(task.due) : types[k]);
   const b=task && blocker(task);
   return `<article class="mail-item" data-key="${esc(r.key)}" data-read="${r.read}" data-tone="${r.events.error?'error':r.events.review?'review':'normal'}">
     <div><button class="row-link" ${task?`data-action="task" data-id="${esc(task.id)}"`:`data-route="${esc(r.route)}"`} data-mail-open>${esc(label)}</button>
@@ -109,12 +109,14 @@ async function mount(panel) {
     count(items);
     if (recent) {
       const first=items.filter(r=>!r.read).concat(items.filter(r=>r.read)).slice(0,6);
-      panel.querySelector('[data-mails]').innerHTML=first.map(r=>row(r,true,true)).join('') ||
+      panel.querySelector('[data-mails]').innerHTML=first.map(r=>row(r,true)).join('') ||
         '<div class="mail-empty"><strong>Пока тихо</strong><p class="meta">Здесь появятся назначения, ответы и упоминания.</p></div>';
       return;
     }
     if (compact) {
-      const queue=items.filter(r=>r.events.review || !r.read && (r.events.error || r.events.mention || r.events.reply));
+      const important=r=>r.events.review || r.events.error || r.events.mention || r.events.reply;
+      const queue=items.filter(r=>r.events.review || !r.read)
+        .sort((a,b)=>Number(Boolean(important(b)))-Number(Boolean(important(a))));
       const jump=document.querySelector('.attention-jump');
       if (jump) {
         jump.hidden=!queue.length;
@@ -127,7 +129,7 @@ async function mount(panel) {
       const messages=queue.slice(0,4).map(r=>row(r,true)).join('');
       panel.querySelector('[data-mails]').innerHTML=messages?
         messages+(queue.length>4?`<button class="text-btn" data-route="inbox">Ещё ${queue.length-4} в уведомлениях</button>`:''):
-        '<div class="attention-clear"><strong>Всё разобрано</strong><p class="meta">Здесь появятся упоминания, ответы команды, ошибки и результаты на проверку.</p></div>';
+        '<div class="attention-clear"><strong>Всё разобрано</strong><p class="meta">Здесь появятся новые уведомления и результаты на проверку.</p></div>';
       return;
     }
     for (const button of panel.querySelectorAll('[data-filter-mail]')) {

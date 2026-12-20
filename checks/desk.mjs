@@ -175,6 +175,8 @@ export async function checkDesk(a,origin) {
   await a.waitForSelector('[data-focus] .row-link[data-id=desk]');
   assert.equal(await a.$('[data-focus] .row-link[data-id=block]'),null);
   assert.equal(await a.$('#nav [data-route=inbox]'),null);
+  await a.waitForSelector('[data-attention] [data-mail-open][data-id=desk]');
+  assert.doesNotMatch(await a.$eval('[data-attention]',el=>el.textContent),/Всё разобрано|\d{4}-\d{2}-\d{2}/);
   await go('#bell');
   await a.waitForSelector('#notifications:popover-open [data-mail-open][data-id=desk]');
   await a.keyboard.press('Escape');
