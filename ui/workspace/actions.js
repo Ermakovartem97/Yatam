@@ -367,13 +367,15 @@ document.addEventListener('submit',async event=>{
       return;
     }
     upsert(state,key,{...existing,...values,id:recordId});
-  },form.plan?'План принят · подзадачи добавлены':undefined,[],null,form.plan?.review);
+  },form.plan?'План принят · подзадачи добавлены':!id && (kind==='project' ||
+    kind==='task' && route().tab==='start' && route().id===project)?null:undefined,[],null,form.plan?.review);
   if (ok) {
     dialog.close();
     if (kind==='project' && !id) go('project/'+recordId);
     else {
       if (kind==='service') viewState.selectedService=recordId;
       render();
+      if (kind==='task' && !id) main.querySelector('.project-setup .studio-welcome-hero .primary')?.focus();
     }
   }
 });

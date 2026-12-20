@@ -10,7 +10,7 @@ import { lockLinkedFields } from '../core/relations.js';
 const collections = {project:'projects',task:'tasks',idea:'ideas',transaction:'transactions',service:'services'};
 
 const titles = {
-  project:['Создать проект','Изменить проект'],
+  project:['Новый проект · достаточно названия','Изменить проект'],
   transaction:['Добавить операцию','Изменить операцию'],
   service:['Добавить сервис','Изменить сервис'],
 };
@@ -32,7 +32,7 @@ function openDialog(kind,id,project='',stage='') {
     return field(config.label,key,item[key] || config.default,{...config,placeholder,wide:config.wide ?? config.type==='textarea'});
   };
   const fields = {
-    project:()=>`<div class="entry-title">${projectField('name','Например, запуск сайта')}</div>
+    project:()=>`<div class="entry-title">${projectField('name','Название проекта')}</div>
       ${entryTabs('Проект','План и ссылки')}
       <section data-entry-pane="main" class="form-grid">
         ${projectField('description','Что должно получиться и для кого?')}

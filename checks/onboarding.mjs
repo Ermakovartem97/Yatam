@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setup } from './fixture.mjs';
 
 export async function checkOnboarding(browser,origin) {
-  for (const width of [320,1280]) {
+  for (const width of [320,768,1280]) {
     const cleanup=[];
     const {call}=await setup({after:fn=>cleanup.push(fn)});
     const context=await browser.createBrowserContext();
@@ -38,18 +38,37 @@ export async function checkOnboarding(browser,origin) {
       const field=await owner.waitForSelector('#studio-create-inline input',{visible:true});
       await field.type('Мастерская северного дизайна');
       await owner.keyboard.press('Enter');
-      await activate(owner,'.studio-setup [data-action=project]');
+      const nextStep=async selector=>{
+        await owner.waitForSelector(selector+':focus',{visible:true});
+        assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+          document.activeElement.getBoundingClientRect().bottom<=innerHeight));
+        await owner.keyboard.press('Enter');
+      };
+      await nextStep('.studio-setup [data-action=project]');
       await owner.waitForSelector('#edit-form [name=name]',{visible:true});
       await owner.type('#edit-form [name=name]','Запуск сайта мастерской');
       await activate(owner,'#edit-form button[type=submit]:enabled');
-      await activate(owner,'.project-setup [data-action=task]');
+      await nextStep('.project-setup [data-action=task]');
       await owner.waitForSelector('#edit-form textarea[name=title]',{visible:true});
       await owner.type('#edit-form textarea[name=title]','Согласовать макет');
       await activate(owner,'#edit-form button[type=submit]:enabled');
       const invite='.project-setup [data-route^="profile/team/setup"]';
       await owner.waitForSelector(invite,{visible:true});
       assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.match(await owner.$eval('.project-setup h2 + p',el=>el.textContent),/Д-1 · Согласовать макет/);
+      await nextStep('.project-setup [data-route$="/tasks"]');
+      const checkBoard=async ()=>{
+        await owner.waitForSelector('.board-task-title',{visible:true});
+        assert.match(owner.url(),/#project\/[^/]+\/tasks$/);
+        assert.deepEqual(await owner.$$eval('.board-task-title',nodes=>nodes.map(el=>el.textContent)),['Согласовать макет']);
+      };
+      await checkBoard();
       await owner.reload();
+      await checkBoard();
+      await activate(owner,'#nav [data-route=projects]');
+      await activate(owner,'.project-row-name');
+      await checkBoard();
+      await activate(owner,'nav.tabs [data-route$="/start"]');
       await activate(owner,invite);
       await owner.waitForSelector('[data-invite-link-role]:focus');
       await activate(owner,'[data-invite-create=link]');

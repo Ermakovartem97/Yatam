@@ -1058,18 +1058,25 @@ dialog:has(.command-panel) { margin-top: min(15vh,110px); max-width: min(94vw,57
 }
 .studio-setup { margin-top:clamp(6px,2vw,24px) }
 .studio-setup .studio-setup-name { margin-bottom:8px; color:#4e446c; font-weight:600; overflow-wrap:anywhere }
-.studio-setup-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
-.studio-setup-grid .studio-entry-card { min-height:214px }
-.studio-setup-grid .studio-entry-card .sub { overflow-wrap:anywhere }
-.studio-setup-grid .studio-entry-card .button { margin-top:5px }
+.studio-setup .studio-welcome-hero { padding:clamp(20px,3vw,36px); overflow-wrap:anywhere }
+.studio-setup .studio-welcome-hero :is(h1,h2) { margin:0 0 8px; font-size:clamp(1.5rem,3vw,2.1rem); line-height:1.15; letter-spacing:-.03em }
+.setup-options { margin-top:16px }
+.setup-option { display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:12px; padding:16px 4px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.setup-option svg { color:var(--muted) }
+.setup-option :is(h2,h3) { margin:0; font-size:var(--text-body); line-height:1.4 }
+.setup-option p { margin:4px 0 0; color:var(--muted); font-size:var(--text-label) }
+.setup-option .button { color:var(--purple) }
+@media (max-width:640px) {
+  .setup-option { grid-template-columns:20px minmax(0,1fr); align-items:start; row-gap:4px }
+  .setup-option .button { grid-column:2; justify-self:start; margin-left:-10px }
+  .studio-setup .studio-welcome-hero .button { width:100% }
+}
 .studio-setup-footer { display:flex; justify-content:flex-end; margin-top:12px }
 .profile-setup-back { margin-bottom:10px }
 .project-setup { margin-top:12px }
-.project-setup .studio-welcome-hero .button.primary { margin-top:16px; white-space:normal; background:#26213d; border-color:transparent; color:#fff }
-.project-setup .studio-welcome-hero .button.primary:hover { background:#4e446c }
-.project-setup .studio-welcome-hero .button:focus-visible { outline:2px solid #26213d; outline-offset:3px }
-.project-setup .studio-welcome-hero { padding:clamp(23px,3.8vw,40px) }
-.project-setup .studio-welcome-hero h2 { margin:0 0 8px; font-size:clamp(1.7rem,4vw,2.85rem); line-height:1.04; letter-spacing:-.05em }
+.studio-setup .studio-welcome-hero .button.primary { margin-top:16px; white-space:normal; background:#26213d; border-color:transparent; color:#fff }
+.studio-setup .studio-welcome-hero .button.primary:hover { background:#4e446c }
+.studio-setup .studio-welcome-hero .button:focus-visible { outline:2px solid #26213d; outline-offset:3px }
 .profile-github-name { display:flex; justify-content:flex-end; padding: 0 18px 8px }
 @media (max-width:640px) {
   .studio-welcome-grid { grid-template-columns:minmax(0,1fr) }

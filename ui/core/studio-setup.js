@@ -10,18 +10,18 @@ export function studioSetupScreen({name,project,projectsEnabled,hosted,home}) {
   return `<section class="studio-welcome studio-setup">
     <header class="studio-welcome-hero">
       <p class="studio-setup-name">${esc(name)}</p>
-      <h1>Настрой свою студию</h1>
-      <p>Начни с проекта и первой задачи. Модули можно настроить позже.</p>
+      <h1>${!projectsEnabled?'Проекты отключены':project?'Первый проект создан':'Создай первый проект'}</h1>
+      <p>${!projectsEnabled?'Включи модуль «Проекты» в настройках студии.':project?esc(project.name):
+        'Назови проект, например «Сайт». Затем добавь в него первую задачу.'}</p>
+      ${!projectsEnabled ? button('Настроить модули','','data-route="profile/modules/setup"','primary') :
+        project ? button('Открыть проект','','data-route="project/'+esc(project.id)+'"','primary') :
+        button('Создать проект','project','','primary')}
     </header>
-    <div class="studio-welcome-grid studio-setup-grid" aria-label="Начало работы">
-      ${setupStep('＋',project?'Первый проект создан':'Создать первый проект',
-        project ? project.name : projectsEnabled ? 'Добавь проект, чтобы собрать его задачи и расходы в одном месте.' : 'Включи модуль «Проекты» в настройках студии.',
-        project && projectsEnabled ? button('Открыть проект','','data-route="project/'+esc(project.id)+'"') :
-          projectsEnabled ? button('Создать проект','project','','primary') : button('Открыть настройки','','data-route="profile/modules/setup"'),'h2')}
-      ${setupStep('link','Пригласить коллегу',hosted ? 'Создай одноразовую ссылку для доступа к студии.' :
-        'Укажи почту коллеги и выбери его роль в студии.',button('Пригласить коллегу','','data-route="profile/team/setup"'),'h2')}
-      ${setupStep('▦','Выбрать модули','Включи то, чем будете пользоваться. Порядок модулей можно поменять перетаскиванием.',
-        button('Настроить модули','','data-route="profile/modules/setup"'),'h2')}
+    <div class="setup-options">
+      ${setupStep('team','Команда',hosted ? 'Приглашение даёт доступ ко всей студии.' :
+        'Укажи почту коллеги и выбери его роль.',button('Пригласить коллегу','','data-route="profile/team/setup"','quiet'),'h2')}
+      ${projectsEnabled?setupStep('overview','Модули','Выбери разделы и их порядок для всей команды.',
+        button('Настроить модули','','data-route="profile/modules/setup"','quiet'),'h2'):''}
     </div>
     <div class="studio-setup-footer">${button('Открыть студию','','data-route="'+esc(home)+'"','quiet')}</div>
   </section>`;

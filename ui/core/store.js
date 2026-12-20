@@ -162,7 +162,7 @@ async function persist(change, message='Изменения сохранены', 
     data=result.data?structuredClone(storedData):updated;
     if (result.data) prepareData(data);
     status.textContent = 'Сохранено';
-    showToast(message);
+    if (message) showToast(message);
     document.dispatchEvent(new Event('studio-committed'));
     return true;
   } catch (error) {

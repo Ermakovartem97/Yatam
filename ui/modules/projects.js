@@ -88,7 +88,8 @@ function mapPage(project) {
 
 function projectPage(p, tab) {
   const sections=projectSections();
-  const task=data.tasks.find(item=>item.project===p.id);
+  const tasks=data.tasks.filter(item=>item.project===p.id);
+  const task=tasks[0];
   const service=data.services.find(item=>item.project===p.id);
   const repository=githubRepository(p.githubRepository);
   const tasksEnabled=Boolean(sections.tasks);
@@ -106,7 +107,7 @@ function projectPage(p, tab) {
   return heading(p.name,p.description,badge(stages[p.stage],'status '+(p.stage==='live'?'green':'amber'))+button('Изменить','project',`data-id="${p.id}"`)+extra)
     + (p.owner || p.due || p.next ? `<div class="filters">${p.owner ? `<span class="pill">${esc(p.owner)}</span>`:''}${p.due ? `<span class="pill">Контрольная точка · ${dueText(p.due)}</span>`:''}${p.next ? `<span class="meta">${esc(p.next)}</span>`:''}</div>`:'')
     + `<nav class="tabs" aria-label="Разделы проекта">${visibleSections.map(([id,entry])=>`<button class="tab ${section===entry?'active':''}" ${section===entry?'aria-current="page"':''} data-route="project/${esc(p.id)}/${id}">${esc(entry.title)}</button>`).join('')}</nav>`
-    + (tab==='start' && showStart ? projectSetupScreen(p,{task,service,repository,tasksEnabled,canManage:canManageStudio()}) :
+    + (tab==='start' && showStart ? projectSetupScreen(p,{task,taskCount:tasks.length,service,repository,tasksEnabled,canManage:canManageStudio()}) :
       section.render(p,contextFor(section.module)));
 }
 

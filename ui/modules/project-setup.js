@@ -1,32 +1,28 @@
 import { button, esc } from '../core/ui.js';
 import { setupStep } from '../core/setup-step.js';
 
-export function projectSetupScreen(project,{task,repository,service,tasksEnabled,canManage}) {
+export function projectSetupScreen(project,{task,taskCount,repository,service,tasksEnabled,canManage}) {
   const projectPath='project/'+esc(project.id);
   const scope=`data-project="${esc(project.id)}"`;
-  const section=(name,tab)=>button(name,'',`data-route="${projectPath}/${tab}"`);
-  const tasks=tasksEnabled
-    ? task ? section('Открыть задачи','tasks') : button('Добавить задачу','task',scope,'primary')
-    : canManage ? button('Настроить модули','','data-route="profile/modules"') : '';
+  const section=(name,tab,kind='quiet')=>button(name,'',`data-route="${projectPath}/${tab}"`,kind);
+  const action=tasksEnabled
+    ? task ? section('Открыть доску проекта','tasks','primary') : button('Создать задачу','task',scope,'primary')
+    : canManage ? button('Настроить модули','','data-route="profile/modules"','primary') : '';
   return `<section class="studio-welcome studio-setup project-setup">
     <header class="studio-welcome-hero">
-      <h2>${task && tasksEnabled?'Задача на доске':'Начни работу над проектом'}</h2>
-      <p>${task && tasksEnabled && canManage?'Приглашённый коллега получит доступ ко всей студии.':'GitHub и сервисы можно подключить позже.'}</p>
-      ${task && tasksEnabled && canManage ? button('Пригласить коллегу в студию','',`data-route="profile/team/setup/${esc(project.id)}"`,'primary') : ''}
+      <h2>${!tasksEnabled?'Задачи отключены':taskCount>1?'Доска проекта':task?'Первая задача на доске':'Добавь первую задачу'}</h2>
+      <p>${!tasksEnabled?'Для работы с доской включи модуль «Задачи» в настройках студии.':taskCount>1?'Задач в проекте — '+taskCount:task
+        ? (Number.isSafeInteger(task.number)?'Д-'+task.number+' · ':'')+esc(task.title)
+        : 'Достаточно названия. Задача появится в проекте «'+esc(project.name)+'».'}</p>
+      ${action}
     </header>
-    <div class="studio-welcome-grid studio-setup-grid">
-      ${setupStep('✓',
-        task && tasksEnabled?'Первая задача добавлена':'Добавить первую задачу',
-        tasksEnabled ? task?.title || 'Запиши, что сделать первым. Задача появится на доске этого проекта.'
-          : 'Модуль «Задачи» выключен в этой студии.',tasks)}
-      ${setupStep('link',
-        repository?'Репозиторий привязан':'Привязать репозиторий GitHub',
-        repository || 'Привяжи публичный репозиторий, чтобы видеть коммиты и пулл-реквесты.',
-        section(repository?'Открыть GitHub':'Привязать репозиторий','github'))}
-      ${setupStep('▦',
-        service?'Первый сервис добавлен':'Добавить сервисы',
-        service?.name || 'Добавь хостинг, оплату или аналитику, чтобы видеть их на карте проекта.',
-        service?section('Открыть карту сервисов','map'):button('Добавить сервис','service',scope))}
+    <div class="setup-options">
+      ${canManage && task && tasksEnabled ? setupStep('team','Работа с коллегами','Приглашение даёт доступ ко всей студии.',
+        button('Пригласить коллегу','',`data-route="profile/team/setup/${esc(project.id)}"`,'quiet')) : ''}
+      ${setupStep('plug','GitHub',repository || 'Подключи публичный репозиторий, чтобы видеть коммиты и пулл-реквесты.',
+        section(repository?'Открыть GitHub':'Подключить','github'))}
+      ${setupStep('overview','Сервисы проекта',service?.name || 'На карте можно отметить хостинг, оплату и аналитику.',
+        service?section('Открыть карту','map'):button('Добавить сервис','service',scope,'quiet'))}
     </div>
   </section>`;
 }

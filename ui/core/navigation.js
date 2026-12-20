@@ -93,6 +93,13 @@ export function render() {
     ? data?.projects.find(p=>p.id===current.projectId) : undefined;
   const active=data && !profileActive ? module ? enabled.includes(module) ? module : undefined : enabled[0] : undefined;
   const mapScroll=$('.service-map')?.scrollLeft || 0;
+  // A project with only tasks should reopen on its board, not an empty service map.
+  if (current.page==='project' && !current.tab && data && projectSections().tasks &&
+      data.tasks.some(t=>t.project===current.id) && !data.services.some(s=>s.project===current.id) &&
+      !data.projects.find(p=>p.id===current.id)?.githubRepository) {
+    current.tab='tasks';
+    history.replaceState(null,'','#project/'+current.id+'/tasks');
+  }
   const restoreBoard=changeBoard(current,data && enabled.some(item=>item.id==='tasks') && !studioAccess.archived);
 
   refreshRail();
@@ -125,6 +132,8 @@ export function render() {
   const pageTitle=main.querySelector(':scope > .page-head h1, .profile-header h1');
   main.toggleAttribute('data-title-in-bar',Boolean(pageTitle && pageTitle.textContent===title));
   if (main.dataset.page!==current.page) {
+    if (document.activeElement===document.body)
+      main.querySelector('.studio-setup .studio-welcome-hero .primary')?.focus({preventScroll:true});
     main.dataset.page=current.page;
     if (main.querySelector('.page-head,.profile-header') && !document.documentElement.hasAttribute('data-reduce-motion') &&
         matchMedia('(prefers-reduced-motion:no-preference)').matches) {
