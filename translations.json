@@ -1,4 +1,6 @@
 {
+  "ссылка недоступна": "link unavailable",
+  "Репозиторий, коммит или запрос на слияние не найден": "Repository, commit or pull request not found",
   "Выбери «Подключить» в меню Yatam Connect на панели Windows": "Open the Yatam Connect menu in the Windows system tray and select Connect",
   "Остался один шаг. В окне Yatam Connect на компьютере проверь аккаунт и нажми «Разрешить»": "Check your account in the Yatam Connect desktop app and select Allow",
   "Дата устройства": "Device date",

@@ -25,6 +25,7 @@ async function githubGet(repository,path,network) {
     redirect:'error',signal:AbortSignal.timeout(6000),
   });
   if (response.status===409 && path.startsWith('/commits?')) return [];
+  if (response.status===422 && /^\/commits\/[a-f0-9]{7,40}$/i.test(path)) throw new GitHubResponseError(404);
   if (!response.ok) throw new GitHubResponseError(response.status);
   return response.json();
 }
@@ -74,8 +75,9 @@ async function readDeployment(repository,sha,network) {
   const [combined,deployments]=await Promise.all([
     read('/commits/'+sha+'/status'),read('/deployments?sha='+sha+'&per_page=10')
   ]);
-  const entry=combined?.statuses?.find?.(s=>/^vercel(?:$|[ :–-])/i.test(s.context) && vercelUrl(s.target_url,true));
-  const deploy=Array.isArray(deployments) && deployments.find(d=>d.sha===sha && Number.isSafeInteger(d.id) &&
+  const statuses=Array.isArray(combined?.statuses)?combined.statuses:[];
+  const entry=statuses.find(s=>s && /^vercel(?:$|[ :–-])/i.test(s.context) && vercelUrl(s.target_url,true));
+  const deploy=Array.isArray(deployments) && deployments.find(d=>d?.sha===sha && Number.isSafeInteger(d.id) &&
     (d.performed_via_github_app?.slug==='vercel' || d.creator?.login==='vercel[bot]'));
   const current=deploy && (await read('/deployments/'+deploy.id+'/statuses?per_page=1'))?.[0];
   const raw=current?.state || entry?.state;
@@ -144,11 +146,11 @@ async function reference(db,repo,ref,network,env) {
       githubGet(repository,'/commits/'+sha+'/check-runs?per_page=100',network).catch(()=>null),
       deployment(repository,releaseSha,network)
     ]);
-    const checks=runs?.check_runs ?? [];
-    const state=checks.some(c=>['failure','cancelled','timed_out','action_required','startup_failure'].includes(c.conclusion))?'failed':
-      checks.some(c=>c.status!=='completed')?'running':
-      checks.length && checks.every(c=>['success','skipped','neutral'].includes(c.conclusion)) && checks.some(c=>c.conclusion==='success') &&
-        runs.total_count<=checks.length?'passed':'unknown';
+    const checks=Array.isArray(runs?.check_runs)?runs.check_runs:[];
+    const state=checks.some(c=>['failure','cancelled','timed_out','action_required','startup_failure'].includes(c?.conclusion))?'failed':
+      checks.some(c=>['queued','in_progress','pending','requested','waiting'].includes(c?.status))?'running':
+      checks.length && checks.every(c=>c?.status==='completed' && ['success','skipped','neutral'].includes(c.conclusion)) && checks.some(c=>c.conclusion==='success') &&
+        runs.total_count===checks.length?'passed':'unknown';
     const result={repository,deployment:release,state,status:pull?parsePullRequests([item])[0]?.status:'commit',updatedAt:Date.now()};
     await db.prepare('INSERT OR REPLACE INTO studio_github_cache(repository,payload,updated_at) VALUES(?,?,?)')
       .bind(key,JSON.stringify(result),result.updatedAt).run();
@@ -156,7 +158,10 @@ async function reference(db,repo,ref,network,env) {
   }
   if (!inFlight.has(key)) inFlight.set(key,read().finally(()=>inFlight.delete(key)));
   try { return json(withProduction(await inFlight.get(key),env)); }
-  catch (e) { return failure('Не удалось проверить ссылку GitHub.',e.status || 503); }
+  catch (e) {
+    if (e.status===404) return failure('Репозиторий, коммит или запрос на слияние не найден.',404);
+    return failure(e instanceof GitHubResponseError?e.message:'Не удалось проверить ссылку GitHub.',503);
+  }
 }
 
 export async function projectGitHubRoute(request,url,db,email,network=fetch,initialCreator='',env={}) {

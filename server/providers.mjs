@@ -16,6 +16,12 @@ const fallback={
   Kimi:['kimi-k3.1-pro','kimi-k3.1-pro-highspeed','kimi-k2.5'],
 };
 
+function catalogFailure(status) {
+  if (status===429) return {error:'Провайдер ограничил частоту запросов.'};
+  if (status===401 || status===403) return {error:'Ключ отклонён или не даёт доступа к списку моделей.'};
+  return {error:'Провайдер не вернул модели. Повтори позже.'};
+}
+
 export async function modelCatalog(network,provider,key) {
   const base=providers.get(provider);
   if (!base || !validKey(key)) return {error:'Проверь провайдера и ключ.'};
@@ -25,17 +31,18 @@ export async function modelCatalog(network,provider,key) {
     // OpenRouter's public catalogue alone does not establish that the credential works.
     if (provider==='OpenRouter') {
       const check=await get('/key');
-      if (!check.ok || !(await check.json())?.data) return {error:'Не удалось подтвердить ключ OpenRouter.'};
+      if (!check.ok) return catalogFailure(check.status);
+      const info=(await check.json())?.data;
+      if (!info || typeof info!=='object' || Array.isArray(info)) return {error:'Не удалось подтвердить ключ OpenRouter.'};
     }
     const response=await get(provider==='Claude'?'/models?limit=1000':'/models');
-    if ([401,403].includes(response.status)) return {error:'Ключ отклонён или не даёт доступа к списку моделей.'};
     if ([404,405].includes(response.status) && Object.hasOwn(fallback,provider)) {
       return {models:fallback[provider],suggested:true};
     }
-    if (!response.ok) return {error:'Провайдер не вернул модели. Повтори позже.'};
+    if (!response.ok) return catalogFailure(response.status);
     const {data}=await response.json();
     const ids=data.filter(m=>validModel(m?.id) && !m.id.includes(key) &&
-      (!m.architecture?.output_modalities || m.architecture.output_modalities.includes('text')) &&
+      (m.architecture?.output_modalities==null || (Array.isArray(m.architecture.output_modalities) && m.architecture.output_modalities.includes('text'))) &&
       !/(embedding|whisper|moderation|dall-e|transcribe|realtime|^tts-|^gpt-image|^sora-)/i.test(m.id))
       .map(m=>m.id);
     if (!ids.length) return {error:'Не найдено доступных текстовых моделей.'};

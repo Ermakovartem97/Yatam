@@ -69,10 +69,10 @@ export function checkRefs(root) {
   for (const link of root.querySelectorAll('a[data-ref]:not([data-checked])')) {
     link.dataset.checked='';
     const url=studioEndpoint('/api/project-github')+'&project='+encodeURIComponent(link.dataset.project)+'&ref='+encodeURIComponent(link.dataset.ref);
-    if (!pending.has(url)) pending.set(url,fetch(url).then(r=>r.ok?r.json():{}).catch(()=>({})).finally(()=>pending.delete(url)));
-    pending.get(url).then(({status,state,deployment,repository})=>{
+    if (!pending.has(url)) pending.set(url,fetch(url).then(r=>r.ok?r.json():{missing:r.status===404}).catch(()=>({})).finally(()=>pending.delete(url)));
+    pending.get(url).then(({status,state,deployment,repository,missing})=>{
       if (!link.isConnected || repository && !link.href.startsWith('https://github.com/'+repository+'/')) return;
-      link.querySelector('small').textContent=' · '+[statuses[status],states[state] || 'нет связи'].filter(Boolean).join(' · ');
+      link.querySelector('small').textContent=' · '+[statuses[status],states[state] || (missing?'ссылка недоступна':'нет связи')].filter(Boolean).join(' · ');
       link.dataset.check=state || 'unknown';
       const signals=link.closest('.task-signals');
       if (deployment && !signals.querySelector('[data-sha="'+deployment.sha+'"]')) {

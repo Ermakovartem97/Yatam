@@ -75,6 +75,7 @@ function bindEmailForm(form) {
     event.preventDefault();
     if (submit.disabled) return;
     submit.disabled=reset.disabled=true;
+    email.readOnly=code.readOnly=true;
     status.hidden=false;
     delete status.dataset.error;
     status.textContent=challenge?'Проверяю код…':'Отправляю письмо…';
@@ -83,7 +84,8 @@ function bindEmailForm(form) {
       const response=await fetch('/api/auth/email',{
         method:'POST',headers:{'Content-Type':'application/json','X-Yatam-Language':document.documentElement.lang},body:JSON.stringify(body),
       });
-      const result=await response.json();
+      const result=await response.json().catch(()=>null);
+      if (!result || (response.ok && !result.authenticated && !result.challenge)) throw new Error('Не удалось войти.');
       if (!response.ok) throw new Error(result.message || 'Не удалось войти.');
       if (result.authenticated) { location.reload(); return; }
       challenge=result.challenge;
@@ -92,7 +94,7 @@ function bindEmailForm(form) {
     } catch (error) {
       status.dataset.error='';
       status.textContent=error instanceof TypeError?'Нет связи с Yatam. Попробуй ещё раз.':error.message;
-    } finally { submit.disabled=reset.disabled=false; }
+    } finally { submit.disabled=reset.disabled=false; email.readOnly=code.readOnly=false; }
   });
 }
 

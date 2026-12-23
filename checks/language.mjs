@@ -81,12 +81,39 @@ try {
   const login=await (await browser.createBrowserContext()).newPage();
   await login.evaluateOnNewDocument(()=>Object.defineProperty(navigator,'language',{value:'en-GB'}));
   await login.setRequestInterception(true);
-  login.on('request',req=>new URL(req.url()).pathname==='/api/auth/session'
+  const requests=[];
+  login.on('request',req=>{
+    if (new URL(req.url()).pathname==='/api/auth/email') {
+      requests.push(req);
+      return;
+    }
+    return new URL(req.url()).pathname==='/api/auth/session'
     ?req.respond({status:200,contentType:'application/json',body:JSON.stringify({provider:'github',authenticated:false,ready:true,emailLogin:true})})
-    :req.continue());
+    :req.continue();
+  });
   await login.goto(origin+'/');
   await login.waitForSelector('html[lang=en] .sample',{timeout:5000});
   assert.doesNotMatch(await login.evaluate(()=>document.body.innerText),/[а-яё]/i);
+  await login.goto(origin+'/?login=1');
+  const address='#email-login input[name=email]';
+  await login.waitForSelector(address);
+  await login.type(address,'example@example.test');
+  const submit='#email-login button[type=submit]';
+  for(const [index,response] of [{status:502,body:'<html>Bad gateway</html>'},{status:200,body:'{"challenge":"example"}'}].entries()){
+    const sent=login.waitForRequest(req=>req.url().endsWith('/api/auth/email'));
+    await login.click(submit);
+    await sent;
+    assert.equal(requests[index].headers()['x-yatam-language'],'en');
+    assert.equal(await login.$eval(address,input=>input.readOnly),true);
+    await requests[index].respond(response);
+    await login.waitForSelector(submit+':enabled');
+    if (!index) {
+      assert.equal(await login.$eval('#email-login [role=status]',node=>node.textContent),'Could not sign in.');
+      assert.equal(await login.$eval(address,input=>input.readOnly),false);
+    }
+  }
+  await login.waitForSelector('#email-login input[name=code]',{visible:true});
+  assert.equal(requests.length,2);
   await login.close();
   assert.deepEqual(errors,[]);
   console.log('Language round trip passed');

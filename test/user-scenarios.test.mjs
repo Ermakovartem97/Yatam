@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { modelCatalog } from '../server/providers.mjs';
 import { issueSession } from '../server/vercel-auth.mjs';
 import { setup, origin, env, empty, project, task, idea } from '../checks/fixture.mjs';
 import localWorker from '../dist/server/index.js';
@@ -1634,6 +1635,35 @@ test('1.6 · входящие, повтор сообщения, чтение, л
   await access({action:'modules',hiddenModules:['tasks']});
   assert.deepEqual((await read()).items,[]);
   assert.equal((await ask(null,'stranger')).status,403);
+});
+
+test('Ошибки каталога моделей различают отказ ключа, лимит и сбой провайдера',async()=>{
+  for (const [status,pattern] of [[401,/Ключ отклонён/],[429,/частоту/],[503,/Повтори позже/]]) {
+    for (const provider of ['OpenAI','OpenRouter']) {
+      const result=await modelCatalog(async()=>new Response(null,{status}),provider,'fixture');
+      assert.match(result.error,pattern);
+    }
+  }
+  const catalog=await modelCatalog(async()=>Response.json({data:[null,{id:'bad',architecture:{output_modalities:{}}},{id:'valid'}]}),'OpenAI','fixture');
+  assert.deepEqual(catalog.models,['valid']);
+});
+
+test('GitHub · неизвестный коммит и частичный ответ проверок не скрывают статус Vercel',async t=>{
+  const sha='b'.repeat(40);
+  const {call,write}=await setup(t,{network:async url=>{
+    if (url.endsWith('/commits/0000000')) return new Response(null,{status:422});
+    if (url.endsWith('/commits/'+sha)) return Response.json({sha});
+    if (url.includes('/check-runs')) return Response.json({total_count:1,check_runs:[null]});
+    if (url.endsWith('/status')) return Response.json({statuses:[null,{context:'Vercel',state:'success',target_url:'https://vercel.com/team/app/deploy'}]});
+    if (url.includes('/deployments?')) return Response.json([null]);
+    return Response.json({full_name:'owner/repo',private:false});
+  }});
+  await write({...empty(),projects:[{...project,githubRepository:'owner/repo'}]},0,['projects']);
+  const path='/api/project-github?studio=main&project=project&ref=commit/';
+  assert.equal((await call(path+'0000000')).status,404);
+  const result=await (await call(path+sha)).json();
+  assert.equal(result.state,'unknown');
+  assert.equal(result.deployment.state,'success');
 });
 
 test('1.6 · PR и проверки коммита не меняют задачу, ошибки API сохраняют контекст',async t=>{
