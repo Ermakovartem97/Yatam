@@ -89,7 +89,14 @@ test('GitHub users can create isolated studios, accept invitations and customise
   const network=async (target,init)=>{
     if (target==='https://api.resend.com/emails') {
       assert.equal(init.headers.Authorization,'Bearer test-email-key');
-      const {to,text,from}=JSON.parse(init.body);
+      const {to,text,from,subject}=JSON.parse(init.body);
+      if (to[0]==='owner@example.test') {
+        assert.match(subject,/sign-in code/);
+        assert.match(text,/10 minutes/);
+      } else {
+        assert.match(subject,/Код входа/);
+        assert.match(text,/10 минут/);
+      }
       assert.equal(from,env.YATAM_EMAIL_FROM);
       mail.set(to[0],text.match(/\b\d{8}\b/)[0]);
       return Response.json({id:'message'});
@@ -315,7 +322,7 @@ test('GitHub users can create isolated studios, accept invitations and customise
   assert.deepEqual(linkedProfile.profile,saved);
   assert.equal(linkedProfile.github.id,'7');
 
-  const ownerMail=await (await emailAuth({action:'send',email:'owner@example.test'})).json();
+  const ownerMail=await (await emailAuth({action:'send',email:'owner@example.test'},{Origin:origin,'X-Yatam-Language':'en'})).json();
   const ownerEmailSession=session(await emailAuth({action:'verify',challenge:ownerMail.challenge,code:mail.get('owner@example.test')}));
   assert.equal((await (await call('/api/access?studio=main',{cookie:ownerEmailSession})).json()).role,'creator');
   const locked=await (await emailAuth({action:'send',email:'locked@example.test'})).json();

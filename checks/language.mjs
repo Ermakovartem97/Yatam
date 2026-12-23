@@ -27,7 +27,24 @@ try {
   };
   await page.goto(url+'profile/settings');
   await settings(page,'ru');
+  async function checkTicket(alias){
+    await page.goto(url+'tasks');
+    const field='input[data-filter="taskSearch"]';
+    await page.waitForSelector(field,{visible:true});
+    await page.type(field,alias);
+    await page.waitForFunction((selector,query)=>document.querySelector(selector)?.value===query &&
+      document.querySelector('.board-task')?.innerText.includes('Создать проект'),{},field,alias);
+    await page.type(field,'9');
+    await page.waitForFunction(()=>!document.querySelector('.board-task'));
+    await page.focus(field);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.board-task');
+    await page.goto(url+'profile/settings');
+    await page.waitForSelector(picker,{visible:true});
+  }
+  await checkTicket('T-1');
   await change('en');
+  await checkTicket('Д-1');
   assert.equal(await page.evaluate(async ()=>{
     const {readResponse}=await import('/en/messages.js');
     const result=await readResponse(Response.json({message:'Проверь поля и настройки профиля.'},{status:400}));
@@ -55,6 +72,7 @@ try {
       const body=await page.$eval('#main',e=>e.innerText);
       assert.doesNotMatch(body.replaceAll(title,'').replaceAll('Русский',''),/[а-яё]/i,route);
       assert.match(body,/^[A-Z]/,route);
+      if (route==='finance') assert.match(body,/25,500/);
       if (route==='tasks') assert.ok(body.includes(title));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     }

@@ -65,7 +65,7 @@ export function renderWidgets() {
   const available=Object.keys(definitions).filter(id=>supported(id) && !selected.includes(id));
   $('#widget-items').innerHTML=selected.map(id=>id==='health'
     ? `<div class="widget-tile" data-widget="health" title="Доступность сервера и хранилища студии"><span class="widget-signal" aria-hidden="true"></span><span class="sr-only">${definitions.health}</span><strong></strong></div>`
-    : `<div class="widget-tile" data-widget="${id}" title="${definitions[id]} устройства">${railIcon(id)}<span class="sr-only">${definitions[id]}</span><time></time></div>`).join('');
+    : `<div class="widget-tile" data-widget="${id}" title="${id==='date'?'Дата устройства':'Местное время устройства'}">${railIcon(id)}<span class="sr-only">${definitions[id]}</span><time></time></div>`).join('');
   $('#widget-options').innerHTML=(selected.length?`<h2>На полосе</h2><ul class="widget-picker-list">${selected.map((id,index)=>{
     const label=definitions[id];
     return `<li data-widget-row="${id}" tabindex="-1"><span>${label}</span><div class="widget-controls">

@@ -36,6 +36,8 @@ const isDone = task => columns().some(column=>column.id===task.stage && column.d
 const columnChoices = (list=columns()) => Object.fromEntries(list.map(column=>[column.id,column.title]));
 
 const taskKey = task => 'Д-'+task.number;
+// Both ticket prefixes are valid in shared references regardless of UI language.
+const ticketAliases = task => Number.isSafeInteger(task.number) ? `\u0414-${task.number} T-${task.number}` : '';
 const ticket = task => Number.isSafeInteger(task.number) ? `<span class="task-ticket">${taskKey(task)}</span>` : '';
 
 const tagsFor = task => Array.isArray(task.tags) ? task.tags : [];
@@ -232,7 +234,7 @@ function taskResults(scoped,project) {
     (!viewState.taskPriority || taskPriorityOf(task)===viewState.taskPriority) &&
     (!viewState.taskTag || tagsFor(task).includes(viewState.taskTag)) &&
     (!viewState.hideCompleted || !isDone(task)) &&
-    (!search || [taskKey(task),task.title,task.description,task.owner,...tagsFor(task)].join(' ').toLocaleLowerCase('ru-RU').includes(search)));
+    (!search || [ticketAliases(task),task.title,task.description,task.owner,...tagsFor(task)].join(' ').toLocaleLowerCase('ru-RU').includes(search)));
   if (!visible.length && search) {
     return '<div class="board-no-results" role="status">По запросу ничего не найдено.'+button('Очистить поиск','task-search-clear','','quiet')+'</div>';
   }
@@ -683,6 +685,6 @@ export default {
   projectSections:{tasks:{title:'Задачи',render:project=>taskBoard(project.id),create:{label:'Новая задача',action:'task'}}},
   search:()=>data.tasks.map(task=>resolvedRecord('tasks',task)).map(task=>({
     kind:'task',id:task.id,label:task.title,detail:taskKey(task),
-    context:[taskKey(task),task.description,task.owner,task.pullRef?'PR #'+task.pullRef:'',task.commitRef,blocker(task)?.title,projectTitle(task.project),...tagsFor(task)].join(' '),
+    context:[ticketAliases(task),task.description,task.owner,task.pullRef?'PR #'+task.pullRef:'',task.commitRef,blocker(task)?.title,projectTitle(task.project),...tagsFor(task)].join(' '),
   })),
 };

@@ -188,10 +188,10 @@ function financePage() {
     title:'Доходы и расходы студии',description:'Первая операция появится в журнале и в итогах месяца. Её можно отнести к проекту или ко всей студии.',
     label:'Добавить операцию',action:canWork() && 'transaction',example:'Итог месяца',
     sample:`<div class="balance-example">
-      <b>25 500 ₽</b>
+      <b>${rub(25500)}</b>
       <div class="balance-split" aria-hidden="true"></div>
       <div><span>Осталось 85%</span><span>Расходы 15%</span></div>
-      <div><span>Выручка 30 000 ₽</span><span>4 500 ₽</span></div>
+      <div><span>Выручка ${rub(30000)}</span><span>${rub(4500)}</span></div>
     </div>`,
   });
   return heading('Финансы','',button('Добавить операцию','transaction',`data-project="${viewState.financeProject ?? ''}"`,'primary')) +
