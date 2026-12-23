@@ -106,9 +106,16 @@ export async function checkOnboarding(browser,origin) {
       await colleague.goto(link);
       await activate(colleague,'[data-invite-accept]');
       await activate(colleague,'#nav [data-route=tasks]');
-      await colleague.waitForSelector('.board-task-title',{visible:true});
-      assert.equal(await colleague.$eval('.board-task-title',e=>e.textContent),'Согласовать макет');
-      assert.match(await colleague.$eval('.board-task',e=>e.innerText),/Запуск сайта мастерской/);
+      // Read both labels in one frame after the board transition exposes the card text.
+      const card=await colleague.waitForFunction(()=>{
+        const first=document.querySelector('.board-task');
+        const title=first?.querySelector('.board-task-title');
+        const text=first?.innerText.trim();
+        return title?.getClientRects().length && text ? {title:title.textContent,text} : false;
+      });
+      const {title,text}=await card.jsonValue();
+      assert.equal(title,'Согласовать макет');
+      assert.match(text,/Запуск сайта мастерской/);
       console.log('Onboarding and colleague access passed at '+width+'px');
     } finally {
       await context.close();
