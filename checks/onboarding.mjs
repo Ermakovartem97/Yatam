@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { setup } from './fixture.mjs';
 
 export async function checkOnboarding(browser,origin) {
-  for (const width of [320,768,1280]) {
+  for (const ownerLanguage of ['ru','en']) for (const width of [320,768,1280]) {
+    const memberLanguage=ownerLanguage==='ru'?'en':'ru';
     const cleanup=[];
     const {call}=await setup({after:fn=>cleanup.push(fn)});
-    const context=await browser.createBrowserContext();
-    const createPage=async identity=>{
+    const contexts=[];
+    const createPage=async (identity,language)=>{
+      const context=await browser.createBrowserContext();
+      contexts.push(context);
       const page=await context.newPage();
+      await page.evaluateOnNewDocument(lang=>Object.defineProperty(navigator,'language',{value:lang}),language);
       await page.setViewport({width,height:800});
       page.setDefaultTimeout(5000);
       let user=identity;
@@ -25,7 +29,7 @@ export async function checkOnboarding(browser,origin) {
       });
       return page;
     };
-    const owner=await createPage('anonymous');
+    const owner=await createPage('anonymous',ownerLanguage);
     const activate=async (page,selector)=>{
       const el=await page.waitForSelector(selector,{visible:true});
       await el.focus();
@@ -55,7 +59,7 @@ export async function checkOnboarding(browser,origin) {
       const invite='.project-setup [data-route^="profile/team/setup"]';
       await owner.waitForSelector(invite,{visible:true});
       assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      assert.match(await owner.$eval('.project-setup h2 + p',el=>el.textContent),/Д-1 · Согласовать макет/);
+      assert.match(await owner.$eval('.project-setup h2 + p',el=>el.textContent),ownerLanguage==='ru'?/Д-1 · Согласовать макет/:/T-1 · Согласовать макет/);
       await nextStep('.project-setup [data-route$="/tasks"]');
       const checkBoard=async ()=>{
         await owner.waitForSelector('.board-task-title',{visible:true});
@@ -102,7 +106,7 @@ export async function checkOnboarding(browser,origin) {
       assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await activate(owner,'.profile-setup-back');
       await owner.waitForSelector(invite,{visible:true});
-      const colleague=await createPage('member');
+      const colleague=await createPage('member',memberLanguage);
       await colleague.goto(link);
       await activate(colleague,'[data-invite-accept]');
       await activate(colleague,'#nav [data-route=tasks]');
@@ -116,9 +120,15 @@ export async function checkOnboarding(browser,origin) {
       const {title,text}=await card.jsonValue();
       assert.equal(title,'Согласовать макет');
       assert.match(text,/Запуск сайта мастерской/);
-      console.log('Onboarding and colleague access passed at '+width+'px');
+      assert.equal(await colleague.$eval('.task-lane-head h2',e=>e.innerText),memberLanguage==='ru'?'К выполнению':'To do');
+      assert.equal(await colleague.$eval('.task-ticket',e=>e.innerText),memberLanguage==='ru'?'Д-1':'T-1');
+      for (const [page,lang] of [[owner,ownerLanguage],[colleague,memberLanguage]]) {
+        assert.equal(await page.evaluate(()=>document.documentElement.lang),lang);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      console.log('Onboarding and colleague access passed at '+width+'px, '+ownerLanguage+' / '+memberLanguage);
     } finally {
-      await context.close();
+      await Promise.all(contexts.map(context=>context.close()));
       cleanup.forEach(fn=>fn());
     }
   }
