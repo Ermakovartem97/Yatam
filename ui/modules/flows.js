@@ -165,7 +165,7 @@ function configure(panel,trigger,result,report) {
   form.onsubmit=async e=>{
     e.preventDefault();
     if (form.inert || form.hasAttribute('data-studio-paused')) return;
-    const body={trigger,project:fields.project?.value==='all'?null:fields.project?.value,task:fields.task?.value,
+    const body={language:document.documentElement.lang,trigger,project:fields.project?.value==='all'?null:fields.project?.value,task:fields.task?.value,
       weekday:Number(fields.weekday?.value ?? -1),counts:fields.counts.checked,dates:fields.dates.checked,
       steps:Number(fields.steps.value),team:[fields.first.value,...(multi()?[fields.second.value]:[])],
       share:multi() && fields.share.checked,output:fields.output.value,seconds:Number(fields.seconds.value),

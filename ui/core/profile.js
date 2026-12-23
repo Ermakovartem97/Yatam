@@ -10,7 +10,8 @@ import { moduleSettingsPanel } from './module-settings.js';
 import { enabledModules } from './modules.js';
 import { bindDeviceSettings, deviceSettings } from './guest-devices.js';
 
-const defaults={name:'',role:'',bio:'',accent:'violet',startPage:'',reduceMotion:false,searchShortcut:true,widgets:['date','clock']};
+import {language,applyLanguage} from '../locale.js';
+const defaults={language,name:'',role:'',bio:'',accent:'violet',startPage:'',reduceMotion:false,searchShortcut:true,widgets:['date','clock']};
 
 let profile={...defaults};
 let githubProfile;
@@ -31,6 +32,7 @@ async function request(method, body) {
   if (method==='GET') githubProfile=result.github;
   profile={...defaults,...result.profile};
   revision=result.revision;
+  if (method==='GET') applyLanguage(result.profile?.language);
   ready=true;
   if (method==='PUT') document.dispatchEvent(new Event('profile-saved'));
 }
@@ -132,6 +134,7 @@ export function profilePage(modules,requestedPanel,fromSetup,setupProject) {
       <section class="profile-panel" id="profile-appearance" aria-label="Оформление" ${hidden('appearance')}>${appearanceControls(appearance)}</section>
       <section class="profile-panel" id="profile-settings" aria-labelledby="profile-settings-title" ${hidden('settings')}>
         <h2 id="profile-settings-title">Настройки пространства</h2>
+        <label class="profile-setting">Язык интерфейса<select name="language"><option lang="ru" value="ru" ${profile.language==='ru'?'selected':''}>Русский</option><option lang="en" value="en" ${profile.language==='en'?'selected':''}>English</option></select></label>
         <label class="profile-setting">Стартовая страница<select name="startPage">${startPageOptions(modules,profile.startPage)}</select></label>
         <label class="profile-setting profile-toggle"><span>Горячая клавиша поиска <small>Ctrl / ⌘ + K</small></span><input type="checkbox" role="switch" name="searchShortcut" ${profile.searchShortcut?'checked':''}></label>
         <label class="profile-setting profile-toggle"><span>Уменьшить анимацию</span><input type="checkbox" role="switch" name="reduceMotion" ${profile.reduceMotion?'checked':''}></label>
@@ -150,7 +153,7 @@ export function profilePage(modules,requestedPanel,fromSetup,setupProject) {
 function readForm(form) {
   const fields=new FormData(form);
   return {
-    name:fields.get('name').trim(),role:fields.get('role').trim(),bio:fields.get('bio').trim(),
+    language:fields.get('language'),name:fields.get('name').trim(),role:fields.get('role').trim(),bio:fields.get('bio').trim(),
     avatar:fields.get('avatar'),avatarPhoto:fields.get('avatarPhoto'),avatarColor:fields.get('avatarColor'),
     cover:fields.get('cover'),coverColor:fields.get('coverColor'),theme:fields.get('theme'),startPage:fields.get('startPage'),
     reduceMotion:fields.has('reduceMotion'),searchShortcut:fields.has('searchShortcut'),
@@ -269,7 +272,10 @@ export function bindProfile({refresh,renderRail}) {
       await saveProfile(value);
       renderRail();
       const clean=JSON.stringify(readForm(form))===JSON.stringify(value);
-      if (clean) delete form.dataset.studioDraft;
+      if (clean) {
+        delete form.dataset.studioDraft;
+        applyLanguage(profile.language);
+      }
       form.querySelector('.profile-message').textContent=clean ? 'Сохранено' : 'Есть несохранённые изменения';
     } catch (error) {
       form.querySelector('.profile-message').textContent='';

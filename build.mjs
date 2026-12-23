@@ -1,5 +1,8 @@
 import { readFile, mkdir, writeFile, copyFile, cp, readdir, rm } from 'node:fs/promises';
 
+import {dirname} from 'node:path';
+import {addEnglish} from './localization.mjs';
+
 const files=await readdir('ui',{recursive:true,withFileTypes:true});
 const assets=Object.fromEntries(await Promise.all(files.flatMap(entry=>{
   if (!entry.isFile()) return [];
@@ -7,6 +10,8 @@ const assets=Object.fromEntries(await Promise.all(files.flatMap(entry=>{
   const mime=file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'';
   return mime?[readFile(file,'utf8').then(content=>[file==='ui/index.html'?'/':file.slice(2),[mime,content]])]:[];
 })));
+
+addEnglish(assets);
 
 // Do not distribute files left behind by renamed or removed modules.
 await Promise.all(['server','public'].map(directory=>
@@ -36,4 +41,9 @@ export default { fetch: (request, env) => worker.fetch(request, env, assets) };
   writeFile('dist/server/migrations.js','export default '+JSON.stringify(migrations)+';\n'),
   cp('ui','dist/public',{recursive:true}),
 ]);
+await Promise.all(Object.entries(assets).filter(([path])=>path.startsWith('/en/')).map(async ([path,[,source]])=>{
+  const file='dist/public'+path;
+  await mkdir(dirname(file),{recursive:true});
+  await writeFile(file,source);
+}));
 await copyFile('docs/brandbook.html','dist/public/brandbook.html');

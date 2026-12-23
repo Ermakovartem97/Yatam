@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+const executablePath=process.env.CHROME_BIN;
+const {default:puppeteer}=await import(executablePath?'puppeteer-core':'puppeteer');
+process.env.STUDIO_DB=':memory:';
+process.env.STUDIO_PORT='4292';
+await import('../local.mjs');
+const origin='http://127.0.0.1:4292';
+const url=origin+'/?studio=main#';
+const browser=await puppeteer.launch({headless:true,pipe:true,executablePath,args:['--accept-lang=ru-RU']});
+try {
+  const title='Создать проект';
+  const data={tasks:[{id:'one',title,stage:'todo',number:1}],nextTaskNumber:2,ideas:[],projects:[],services:[],models:{},transactions:[],demo:false};
+  const seed=await fetch(origin+'/api/workspace?studio=main',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data})});
+  assert.equal(seed.status,200);
+  const page=await browser.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(5000);
+  const picker='#profile-settings select[name=language]';
+  const settings=async (page,lang)=>{
+    await page.waitForSelector('html[lang='+lang+'] '+picker,{visible:true});
+    assert.equal(await page.$eval(picker,e=>e.value),lang);
+  };
+  const change=async lang=>{
+    await page.select(picker,lang);
+    await Promise.all([page.waitForNavigation(),page.click('.profile-footer button[type=submit]')]);
+    await settings(page,lang);
+  };
+  await page.goto(url+'profile/settings');
+  await settings(page,'ru');
+  await change('en');
+  assert.equal(await page.evaluate(async ()=>{
+    const {readResponse}=await import('/en/messages.js');
+    const result=await readResponse(Response.json({message:'Проверь поля и настройки профиля.'},{status:400}));
+    return result.message;
+  }),'Check profile fields and settings.');
+  const formats=await page.evaluate(async ()=>{
+    const {rub,dueText}=await import('/en/core/ui.js');
+    return [rub(1000),rub(1000000.25),dueText('2026-12-17')];
+  });
+  assert.match(formats[0],/1,000$/);
+  assert.match(formats[1],/1,000,000\.25$/);
+  assert.equal(formats[2],'Dec 17');
+  await page.reload();
+  await settings(page,'en');
+  const other=await (await browser.createBrowserContext()).newPage();
+  await other.goto(url+'profile/settings');
+  await settings(other,'en');
+  await other.close();
+  for (const width of [1280,320]){
+    await page.setViewport({width,height:850});
+    for (const route of ['overview','tasks','projects','ideas','finance','documents','skills','flows','inbox','profile/settings']){
+      await page.goto(url+route);
+      await page.waitForFunction(()=>document.querySelector('#main h1') && !document.querySelector('#main [aria-busy=true]'));
+      await new Promise(resolve=>setTimeout(resolve,140));
+      const body=await page.$eval('#main',e=>e.innerText);
+      assert.doesNotMatch(body.replaceAll(title,'').replaceAll('Русский',''),/[а-яё]/i,route);
+      assert.match(body,/^[A-Z]/,route);
+      if (route==='tasks') assert.ok(body.includes(title));
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    }
+  }
+  await change('ru');
+  const login=await (await browser.createBrowserContext()).newPage();
+  await login.evaluateOnNewDocument(()=>Object.defineProperty(navigator,'language',{value:'en-GB'}));
+  await login.setRequestInterception(true);
+  login.on('request',req=>new URL(req.url()).pathname==='/api/auth/session'
+    ?req.respond({status:200,contentType:'application/json',body:JSON.stringify({provider:'github',authenticated:false,ready:true,emailLogin:true})})
+    :req.continue());
+  await login.goto(origin+'/');
+  await login.waitForSelector('html[lang=en] .sample',{timeout:5000});
+  assert.doesNotMatch(await login.evaluate(()=>document.body.innerText),/[а-яё]/i);
+  await login.close();
+  assert.deepEqual(errors,[]);
+  console.log('Language round trip passed');
+} catch(error){console.error(error);process.exitCode=1;}
+finally { await browser.close(); process.exit(process.exitCode??0); }

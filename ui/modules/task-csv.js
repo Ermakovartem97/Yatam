@@ -1,4 +1,4 @@
-const headers={название:'title',описание:'description',статус:'stage',проект:'project',
+const headers={status:'stage',assignee:'owner',labels:'tags','due date':'due',название:'title',описание:'description',статус:'stage',проект:'project',
   срок:'due',приоритет:'priority',тип:'type',метки:'tags',исполнитель:'owner'};
 const lower=value=>value.trim().toLowerCase();
 const same=(a,b)=>lower(a)===lower(b);

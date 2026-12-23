@@ -31,6 +31,7 @@ export async function personalProfile(request, db, userId, github) {
   try { input = JSON.parse(body); } catch { return json({ message: 'Неверный формат профиля.' }, 400); }
   const { revision, profile } = input ?? {};
   if (!Number.isSafeInteger(revision) || revision < 0 || !profile ||
+      (profile.language!==undefined && !['ru','en'].includes(profile.language)) ||
       ![['name',60],['role',80],['bio',280]].every(([key,max])=>typeof profile[key]==='string' && profile[key].length<=max) ||
       !['violet','mint','amber','rose'].includes(profile.accent) ||
       typeof profile.startPage!=='string' || !/^(?:[a-z][a-z0-9-]{0,47})?$/.test(profile.startPage) ||
@@ -45,8 +46,8 @@ export async function personalProfile(request, db, userId, github) {
         new Set(profile.widgets).size!==profile.widgets.length || !profile.widgets.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]{0,31}$/.test(id))))) {
     return json({ message: 'Проверь поля и настройки профиля.' }, 400);
   }
-  const {name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
-  const saved = {name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
+  const {language,name,role,bio,accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme} = profile;
+  const saved = {language,name:name.trim(),role:role.trim(),bio:bio.trim(),accent,startPage,reduceMotion,searchShortcut,widgets,hiddenOverview,overviewLayout,avatar,avatarPhoto,avatarColor,cover,coverColor,theme};
   const payload = JSON.stringify(saved);
   const result = revision === 0
     ? await db.prepare('INSERT OR IGNORE INTO personal_profiles VALUES (?, 1, ?)').bind(userId,payload).run()

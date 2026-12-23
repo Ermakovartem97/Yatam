@@ -48,7 +48,7 @@ globalThis.fetch=(url,options)=>{
 await import('../local.mjs');
 const origin='http://127.0.0.1:4215';
 const endpoint=origin+'/api/workspace?studio=main';
-const browser=await puppeteer.launch({headless:true,pipe:true,executablePath});
+const browser=await puppeteer.launch({headless:true,pipe:true,executablePath,args:['--accept-lang=ru-RU']});
 const folder=await mkdtemp(join(tmpdir(),'yatam-ci-'));
 const csv=join(folder,'tasks.csv');
 try {

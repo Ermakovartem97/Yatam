@@ -29,10 +29,10 @@ export function proposedSteps(answer,task) {
 
 export function proposedFields(answer,task) {
   const changes={};
-  const names={Название:'title',Описание:'description',Приоритет:'priority'};
-  const priorities={низкий:'low',обычный:'normal',высокий:'high'};
+  const names={Title:'title',Description:'description',Priority:'priority',Название:'title',Описание:'description',Приоритет:'priority'};
+  const priorities={low:'low',normal:'normal',high:'high',низкий:'low',обычный:'normal',высокий:'high'};
   for (const line of planLines(answer)) {
-    const pair=line.trim().match(/^(Название|Описание|Приоритет):\s*(.+)$/);
+    const pair=line.trim().match(/^(Title|Description|Priority|Название|Описание|Приоритет):\s*(.+)$/);
     if (!pair) continue;
     const field=names[pair[1]];
     let value=pair[2].trim();

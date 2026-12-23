@@ -12,9 +12,9 @@ const resendConfigured=env=>Boolean(env.RESEND_API_KEY && env.YATAM_EMAIL_FROM);
 const gmailConfigured=env=>Boolean(/^[a-z0-9.]+@gmail\.com$/i.test(env.GMAIL_SMTP_USER ?? '') && env.GMAIL_SMTP_APP_PASSWORD);
 export const emailLoginEnabled=env=>Boolean(env.GITHUB_CLIENT_SECRET && (resendConfigured(env) || gmailConfigured(env)));
 
-async function deliverCode(email,code,id,env,network) {
-  const subject='Код входа в Yatam';
-  const text=`Код входа в Yatam: ${code}\n\nКод действует 10 минут. Если ты не запрашивал вход, просто проигнорируй это письмо.`;
+async function deliverCode(email,code,id,env,network,english) {
+  const subject=english?'Your Yatam sign-in code':'Код входа в Yatam';
+  const text=english?`Your Yatam sign-in code: ${code}\n\nThis code expires in 10 minutes. If you did not request it, ignore this email.`:`Код входа в Yatam: ${code}\n\nКод действует 10 минут. Если ты не запрашивал вход, просто проигнорируй это письмо.`;
   if (resendConfigured(env)) {
     const response=await network('https://api.resend.com/emails',{
       method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':id},
@@ -50,7 +50,7 @@ async function sendCode(db,request,email,env,network) {
     .bind(id,email,source,mac(secret,'email-proof:'+id+':'+code),now,now+lifetime,
       email,now-minute,email,now-15*minute,source,now-hour,now-hour).run();
   if (!issued.meta.changes) return failure('Слишком много запросов. Подожди немного или используй последний код из письма.',429);
-  const delivered=await deliverCode(email,code,id,env,network).catch(()=>false);
+  const delivered=await deliverCode(email,code,id,env,network,request.headers.get('x-yatam-language')==='en').catch(()=>false);
   if (!delivered) {
     await db.prepare('UPDATE studio_email_challenges SET used=1 WHERE id=?').bind(id).run();
     return unavailable();

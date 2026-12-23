@@ -16,5 +16,8 @@
   "dependencies": {
     "@libsql/client": "0.18.0",
     "nodemailer": "10.6.6"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
   }
 }

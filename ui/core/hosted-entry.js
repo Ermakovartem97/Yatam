@@ -81,7 +81,7 @@ function bindEmailForm(form) {
     try {
       const body=challenge?{action:'verify',challenge,code:code.value}:{action:'send',email:email.value};
       const response=await fetch('/api/auth/email',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+        method:'POST',headers:{'Content-Type':'application/json','X-Yatam-Language':document.documentElement.lang},body:JSON.stringify(body),
       });
       const result=await response.json();
       if (!response.ok) throw new Error(result.message || 'Не удалось войти.');
