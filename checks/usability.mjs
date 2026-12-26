@@ -204,7 +204,8 @@ export async function checkWelcome(browser,origin) {
     for (const width of [1151,360]) {
       await page.setViewport({width,height:width===1151?1261:800});
       assert.equal((await page.$$('a[href="/?login=1"]')).length,1);
-      assert.equal((await page.$$('a[href*="github.com"]')).length,1);
+      assert.equal((await page.$$('#source a[href^="https://github.com/"][href*="/tree/"]')).length,1);
+      assert.equal((await page.$$('#source a[rel~="license"][href$="/LICENSE"]')).length,1);
       assert.equal(await page.$('header button, header a'),null);
       const contrast=()=>page.$eval('.intro-site .primary',el=>{
         const luminance=color=>color.match(/\d+/g).slice(0,3).reduce((sum,c,i)=>{

@@ -147,7 +147,8 @@ export function profilePage(modules,requestedPanel,fromSetup,setupProject) {
       <div class="profile-footer"><p class="profile-message" role="status"></p><p class="profile-error" role="alert" hidden></p><button type="submit" class="button primary">Сохранить</button></div>
       </div>
     </div>
-  </form></section>`;
+  </form>
+  <footer class="meta">Yatam · <a href="https://github.com/Ermakovartem97/Yatam/tree/main" target="_blank" rel="noopener">Исходный код</a> · <a href="https://github.com/Ermakovartem97/Yatam/blob/main/LICENSE" rel="license noopener" target="_blank">AGPL-3.0-only</a></footer></section>`;
 }
 
 function readForm(form) {

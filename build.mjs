@@ -11,6 +11,16 @@ const assets=Object.fromEntries(await Promise.all(files.flatMap(entry=>{
   return mime?[readFile(file,'utf8').then(content=>[file==='ui/index.html'?'/':file.slice(2),[mime,content]])]:[];
 })));
 
+// Point to the exact deployed source. Forks can supply their own public GitHub repository.
+const repository=process.env.YATAM_SOURCE_REPO || process.env.VERCEL_GIT_REPO_OWNER && process.env.VERCEL_GIT_REPO_SLUG &&
+  process.env.VERCEL_GIT_REPO_OWNER+'/'+process.env.VERCEL_GIT_REPO_SLUG || 'Ermakovartem97/Yatam';
+const revision=process.env.YATAM_SOURCE_SHA || process.env.VERCEL_GIT_COMMIT_SHA || 'main';
+if (!/^[\w-]+\/[\w.-]+$/.test(repository) || !/^(?:main|[a-f0-9]{40})$/i.test(revision)) throw Error('Invalid source repository or commit');
+const notices=['/about.html','/connect.html','/core/profile.js'];
+for (const path of notices) {
+  assets[path][1]=assets[path][1].replace(/github\.com\/Ermakovartem97\/Yatam\/(tree|blob)\/main/g,
+    (_,kind)=>'github.com/'+repository+'/'+kind+'/'+revision);
+}
 addEnglish(assets);
 
 // Do not distribute files left behind by renamed or removed modules.
@@ -41,7 +51,7 @@ export default { fetch: (request, env) => worker.fetch(request, env, assets) };
   writeFile('dist/server/migrations.js','export default '+JSON.stringify(migrations)+';\n'),
   cp('ui','dist/public',{recursive:true}),
 ]);
-await Promise.all(Object.entries(assets).filter(([path])=>path.startsWith('/en/')).map(async ([path,[,source]])=>{
+await Promise.all(Object.entries(assets).filter(([path])=>path.startsWith('/en/') || notices.includes(path)).map(async ([path,[,source]])=>{
   const file='dist/public'+path;
   await mkdir(dirname(file),{recursive:true});
   await writeFile(file,source);

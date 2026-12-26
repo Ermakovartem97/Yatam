@@ -568,6 +568,7 @@ main:has(.task-workspace) { max-width: none; padding-bottom: 12px }
 .journal-amount { display:inline-block; min-height:32px; min-width:32px; padding:0; border: 0; border-radius: 2px; background: transparent; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: .18em; white-space: nowrap }
 .journal-amount:hover { text-decoration-style: solid; text-decoration-color: currentColor }
 .finance-toolbar + .kpis { margin:12px 0 }
+.profile-screen > footer { margin-top:24px; padding-top:16px; border-top:1px solid var(--line) }
 .profile-screen { max-width: 918px; margin: 11px auto 0 }
 .profile-layout { display: grid; grid-template-columns: 152px minmax(0,1fr); gap: 24px; align-items: start }
 .profile-nav { display: grid; gap: 3px }

@@ -24,6 +24,7 @@ export function authLayout(title,content) {
     <section class="hosted-login-card" aria-labelledby="auth-title">
       <h1 id="auth-title">${esc(title)}</h1>
       ${content}
+      <a class="meta" href="/about.html#source" target="_blank" rel="noopener">Исходный код · AGPL-3.0-only</a>
     </section>
   </div>`;
 }

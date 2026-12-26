@@ -13,6 +13,23 @@ try {
   const seed=await fetch(origin+'/api/workspace?studio=main',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:0,data})});
   assert.equal(seed.status,200);
   const page=await browser.newPage(),errors=[];
+  for (const [lang,label] of [['ru','Исходный код'],['en','Source code']]){
+    for (const width of [320,1280]){
+      await page.setViewport({width,height:850});
+      await page.goto(origin+'/about.html?lang='+lang);
+      const links=await page.$$eval('#source a',nodes=>nodes.map(a=>[a.innerText,a.href]));
+      assert.equal(links[0][0],label);
+      assert.equal(links[1][0],'AGPL-3.0-only');
+      assert.match(links[0][1],/^https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/(main|[0-9a-f]{40})$/);
+      assert.equal(links[1][1],links[0][1].replace('/tree/','/blob/')+'/LICENSE');
+      await page.focus('#source a');
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(()=>document.activeElement.relList.contains('license') && document.documentElement.scrollWidth<=innerWidth));
+      await page.goto(origin+'/connect.html?lang='+lang);
+      assert.deepEqual(await page.$$eval('main p a',nodes=>nodes.map(a=>[a.innerText,a.href])),links);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+  }
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(5000);
   const picker='#profile-settings select[name=language]';
@@ -72,6 +89,7 @@ try {
       const body=await page.$eval('#main',e=>e.innerText);
       assert.doesNotMatch(body.replaceAll(title,'').replaceAll('Русский',''),/[а-яё]/i,route);
       assert.match(body,/^[A-Z]/,route);
+      if (route==='profile/settings') assert.match(body,/Source code · AGPL-3.0-only/);
       if (route==='finance') assert.match(body,/25,500/);
       if (route==='tasks') assert.ok(body.includes(title));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -97,6 +115,7 @@ try {
   await login.goto(origin+'/?login=1');
   const address='#email-login input[name=email]';
   await login.waitForSelector(address);
+  assert.equal(await login.$eval('a[href="/about.html#source"]',a=>a.innerText),'Source code · AGPL-3.0-only');
   await login.type(address,'example@example.test');
   const submit='#email-login button[type=submit]';
   for(const [index,response] of [{status:502,body:'<html>Bad gateway</html>'},{status:200,body:'{"challenge":"example"}'}].entries()){
