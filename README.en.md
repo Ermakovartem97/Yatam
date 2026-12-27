@@ -6,6 +6,16 @@ Yatam is a modular workspace for small teams. Track projects and tasks, discuss 
 
 ![Example project board with sample data in Russian](docs/screenshots/tasks.jpg)
 
+## From a plan to a task list
+
+Imagine your team is launching a website. The domain is already connected. You still need to test the contact form and set up analytics.
+
+1. Create a task called “Launch the website” and describe what is already done.
+2. If you have an agent connected, ask the assistant for a subtask plan. Review the prompt before sending it. Your model provider may charge for the request.
+3. Select only the steps you still need, add them as subtasks and discuss them with your team.
+
+You can also use the board without AI. [Release notes](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md) are in Russian.
+
 ## Run locally
 
 Use Node.js 24 and npm.
